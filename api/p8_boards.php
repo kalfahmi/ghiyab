@@ -621,3 +621,12 @@ function backupRestore_($u, $p) {
     return ['tables' => $t, 'rows' => $n, 'backup' => $pre];
   });
 }
+function backupDelete_($u, $p) {
+  if ($u->role !== 'admin') err_('لمسؤول النظام فقط');
+  if (($p['confirm'] ?? '') !== 'حذف') err_('لم يُؤكَّد الحذف');
+  $files = [];
+  if (truthy_($p['all'] ?? '')) $files = glob(bkDir_() . '/*.json.gz') ?: [];
+  else { $name = basename(str_($p['file'] ?? '')); if (!preg_match('/^[A-Za-z0-9_.-]+\.json\.gz$/', $name)) err_('اسم الملف غير صالح'); $files = [bkDir_() . '/' . $name]; }
+  $n = 0; foreach ($files as $f) if (is_file($f) && @unlink($f)) $n++;
+  return ['deleted' => $n];
+}

@@ -497,7 +497,7 @@ function pledgeDel_($u, $p) {
 $WIPE_SHEETS = ['Daily', 'DailyArc', 'AdminRounds', 'Periods', 'PeriodsArc', 'PeriodRounds', 'Actions', 'FollowUps', 'Referrals', 'TeacherAbsence', 'PeriodAbs', 'TeacherFlags', 'Substitutes', 'Pledges', 'Visits', 'Dismissals'];
 function backupAll_($label) {
   global $SHEETS;
-  $dir = (cfg_()['backupDir'] ?? (dirname(cacheDir_()) . '/ghiyab-backups'));
+  $dir = bkDir_();
   if (!is_dir($dir)) @mkdir($dir, 0700, true);
   $data = []; foreach (array_keys($SHEETS) as $n) $data[$n] = readOne_($n);
   $f = $dir . '/' . $label . '_' . date('Y-m-d_H-i-s') . '.json.gz';
@@ -586,3 +586,38 @@ function todayList_($u, $p) {
 }
 /* علامة التسجيل التلقائي (auto:k:pts) داخلية ولا تُعرض */
 function refNote_($n) { return preg_match(BEH_AUTO_RE, $n ?: '') ? '' : $n; }
+
+/* النسخ الاحتياطية: عرض، إنشاء، استرجاع (لمسؤول النظام) */
+function bkDir_() { return cfg_()['backupDir'] ?? (dirname(cacheDir_()) . '/ghiyab-backups'); }
+function backupList_($u, $p) {
+  if ($u->role !== 'admin') err_('لمسؤول النظام فقط');
+  $out = [];
+  foreach (glob(bkDir_() . '/*.json.gz') ?: [] as $f) $out[] = ['file' => basename($f), 'size' => filesize($f), 'at' => date('Y-m-d H:i', filemtime($f)), 't' => filemtime($f)];
+  usort($out, function ($a, $b) { return $b['t'] - $a['t']; });
+  return ['list' => array_slice($out, 0, 60)];
+}
+function backupNow_($u, $p) {
+  if ($u->role !== 'admin') err_('لمسؤول النظام فقط');
+  return ['backup' => backupAll_('manual')];
+}
+function backupRestore_($u, $p) {
+  global $SHEETS;
+  if ($u->role !== 'admin') err_('لمسؤول النظام فقط');
+  if (($p['confirm'] ?? '') !== 'استرجاع') err_('لم يُؤكَّد الاسترجاع');
+  $name = basename(str_($p['file'] ?? ''));
+  if (!preg_match('/^[A-Za-z0-9_.-]+\.json\.gz$/', $name)) err_('اسم الملف غير صالح');
+  $f = bkDir_() . '/' . $name;
+  if (!is_file($f)) err_('النسخة غير موجودة');
+  $data = json_decode((string)@gzdecode((string)file_get_contents($f)), true);
+  if (!is_array($data) || !isset($data['Students']) || !isset($data['Users'])) err_('ملف النسخة تالف أو غير صالح');
+  $pre = backupAll_('before-restore');
+  return withLock_(function () use ($data, $SHEETS, $pre) {
+    $t = 0; $n = 0;
+    foreach (array_keys($SHEETS) as $s) {
+      if (!isset($data[$s]) || !is_array($data[$s])) continue;
+      rewriteOne_($s, array_map(function ($o) { return (object)$o; }, $data[$s])); $t++; $n += count($data[$s]);
+    }
+    resetCache_();
+    return ['tables' => $t, 'rows' => $n, 'backup' => $pre];
+  });
+}

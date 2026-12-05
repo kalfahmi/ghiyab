@@ -134,7 +134,9 @@ function isHoliday_($date) {
   }
   return false;
 }
-const TEST_OPEN_ALL = true;
+const TEST_OPEN_ALL = false; // انتهى الرصد التجريبي
+const REC_CLOSE_HOUR = 14;  // يُغلق رصد اليوم (الغياب اليومي، التأخر الصباحي، رصد الحصص) الساعة 2 ظهراً
+function recClosed_($u, $date) { return !TEST_OPEN_ALL && $date === today_() && !in_array($u->role, ['admin', 'deputy'], true) && (int)explode(':', hhmm_())[0] >= REC_CLOSE_HOUR; }
 function canRec_($date) { return isStudyDay_($date); }
 function canRecU_($u, $date) { return canRec_($date); }
 function isStudyDay_($date) {

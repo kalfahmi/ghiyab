@@ -324,6 +324,7 @@ function saveDaily_($u, $p) {
   if ($u->role === 'teacher' || $u->role === 'counselor' || $u->role === 'late') err_('رصد الغياب اليومي للإداريين');
   $k = $p['classKey'] ?? null; $date = normDate_($p['date'] ?? '') ?: today_(); $round = str_(truthy_($p['round'] ?? '') ? $p['round'] : 1);
   if (!canRecU_($u, $date)) err_('هذا اليوم ليس يوماً دراسياً – لا يمكن رصد الغياب');
+  if (recClosed_($u, $date)) err_('انتهى وقت رصد الغياب اليومي (حتى الساعة 2 ظهراً)');
   if (!canSee_($u, $k)) err_('لا تملك صلاحية على هذا الفصل');
   $absent = []; $excused = [];
   foreach (($p['absent'] ?? []) as $id) $absent[(string)$id] = 1;
@@ -375,6 +376,7 @@ function classPeriod_($u, $p) {
 function savePeriod_($u, $p) {
   $k = $p['classKey'] ?? null; $date = perDate_($u, $p); $per = str_(truthy_($p['period'] ?? '') ? $p['period'] : 1);
   if (!canRecU_($u, $date)) err_('هذا اليوم ليس يوماً دراسياً – لا يمكن رصد الحصة');
+  if (recClosed_($u, $date)) err_('انتهى وقت رصد الحصص (حتى الساعة 2 ظهراً)');
   if (!canSee_($u, $k)) err_('لا تملك صلاحية على هذا الفصل');
   if ($u->role === 'teacher' && $date === today_() && teacherAbsentToday_($u)) err_('أنت متغيب اليوم – لا يمكنك رصد الحصص');
   if ($u->role === 'teacher' && $date === today_()) {
@@ -550,7 +552,7 @@ function markLate_($u, $p) {
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب خارج صلاحيتك');
   $date = evDate_($u, $p); $past = $date !== today_();
   if (!canRecU_($u, $date)) err_('اليوم ليس يوماً دراسياً');
-  if (!$past && !TEST_OPEN_ALL && $u->role !== 'admin' && (int)explode(':', hhmm_())[0] >= 12) err_('انتهى وقت رصد التأخر (حتى الساعة 12 ظهراً)');
+  if (!$past && recClosed_($u, $date)) err_('انتهى وقت رصد التأخر (حتى الساعة 2 ظهراً)');
   return withLock_(function () use ($u, $p, $s, $date) {
     $d = read_('Daily'); $row = first_($d, function ($r) use ($date, $s) { return $r->date === $date && $r->studentId === $s->id; }); $t = now_();
     if (truthy_($p['undo'] ?? '')) {

@@ -385,7 +385,7 @@ function behRefSweep_() {
   if (!any_(read_('Referrals'), $need)) return 0;
   return withLock_(function () use ($need) {
     global $BEH_STEPS, $BEH_PTS;
-    $all = read_('Referrals'); $n = 0; $marks = []; $sm = studentMap_();
+    $all = read_('Referrals'); $n = 0; $marks = []; $toC_ = []; $sm = studentMap_();
     foreach ($all as $r) {
       if (!$need($r)) continue;
       $s = $sm[$r->studentId] ?? null; if (!$s) continue;
@@ -400,8 +400,9 @@ function behRefSweep_() {
         append_('Referrals', [toRow_('Referrals', newRef_(today_(), $s->id, 'counselor', counselorsFor_($s->classKey), $by, $rsn))]);
       }
       $marks[$r->id] = 'auto:' . $k . ':' . $pts; $n++;
+      if ($v['id'] === '1-9') $toC_[$r->id] = 1; // عدم حل الواجبات تُسجَّل ضعفاً دراسياً
     }
-    if ($n) { $fresh = read_('Referrals'); foreach ($fresh as $x) if (isset($marks[$x->id])) $x->note = $marks[$x->id]; rewrite_('Referrals', $fresh); }
+    if ($n) { $fresh = read_('Referrals'); foreach ($fresh as $x) if (isset($marks[$x->id])) { $x->note = $marks[$x->id]; if (isset($toC_[$x->id])) $x->kind = 'C'; } rewrite_('Referrals', $fresh); }
     return $n;
   });
 }

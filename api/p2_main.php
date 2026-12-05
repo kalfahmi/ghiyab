@@ -42,8 +42,9 @@ function dash_($u, $p) {
   $byClass = array_slice($byClass, 0, 8);
   $heat = []; for ($i = 0; $i < 5; $i++) $heat[] = [0, 0, 0, 0, 0, 0, 0];
   $hs = addDays_($date, -28);
+  $dayAbs = []; foreach (read_('Daily') as $r) if ($r->status === 'A' && strcmp($r->date, $hs) >= 0) $dayAbs[$r->date . '|' . $r->studentId] = 1; // الغائب يوماً كاملاً لا يُحسب غياباً بين الحصص
   foreach (read_('Periods') as $r) {
-    if ($r->status !== 'A' || strcmp($r->date, $hs) < 0 || !isset($stu[$r->studentId])) continue;
+    if ($r->status !== 'A' || strcmp($r->date, $hs) < 0 || !isset($stu[$r->studentId]) || isset($dayAbs[$r->date . '|' . $r->studentId])) continue;
     $w = wday_($r->date); $pi = num_($r->period) - 1;
     if ($w > 4 || !is_int($pi) && !is_float($pi) || is_nan((float)$pi) || $pi < 0 || $pi > 6) continue;
     $heat[$w][(int)$pi]++;

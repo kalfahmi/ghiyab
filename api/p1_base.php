@@ -76,7 +76,7 @@ function online_($u, $p) {
   try { $m = json_decode(kvGet_('ONL') ?: '{}', true) ?: []; } catch (Throwable $e) {}
   foreach (read_('Users') as $x) $names[$x->username] = $x;
   $list = [];
-  foreach ($m as $k => $v) { $k = (string)$k; if ($t - $v <= 300000 && isset($names[$k])) $list[] = ['name' => $names[$k]['name'], 'role' => $ROLE_NAMES[$names[$k]['role']] ?? '', 'ago' => (int)floor(($t - $v) / 60000)]; }
+  foreach ($m as $k => $v) { $k = (string)$k; if ($t - $v <= 300000 && isset($names[$k])) $list[] = ['name' => $names[$k]->name, 'role' => $ROLE_NAMES[$names[$k]->role] ?? '', 'ago' => (int)floor(($t - $v) / 60000)]; }
   ssort_($list, function ($a, $b) { return $a['ago'] - $b['ago']; });
   return ['list' => $list];
 }

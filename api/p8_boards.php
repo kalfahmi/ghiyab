@@ -90,7 +90,7 @@ function attExcuse_($u, $p) {
   global $ATT_EXC_TYPES;
   attAcc_($u, true);
   $s = stuOf_($u, $p);
-  $date = normDate_($p['date'] ?? ''); $type = trim(str_($p['type'] ?? '')); $note = trim(str_($p['note'] ?? '')); $t = today_();
+  $date = normDate_($p['date'] ?? ''); $type = jsTrim_(str_($p['type'] ?? '')); $note = jsTrim_(str_($p['note'] ?? '')); $t = today_();
   if ($date === '' || strcmp($date, $t) > 0) err_('تاريخ غير صحيح');
   if (!in_array($type, $ATT_EXC_TYPES, true)) err_('اختر نوع العذر');
   if (!truthy_($p['proof'] ?? '')) err_('أكّد أنك اطلعت على المستند المثبت للعذر');
@@ -293,7 +293,7 @@ function behScores_() {
 function behComp_($u, $p) {
   if ($u->role !== 'counselor' && $u->role !== 'admin') err_('التعويض من صلاحية المرشد الطلابي');
   $s = stuOf_($u, $p);
-  $part = str_($p['part'] ?? '') === '20' ? '20' : '80'; $nf = num_($p['pts'] ?? ''); $n = is_nan((float)$nf) ? NAN : floor($nf); $reason = trim(str_($p['reason'] ?? ''));
+  $part = str_($p['part'] ?? '') === '20' ? '20' : '80'; $nf = num_($p['pts'] ?? ''); $n = is_nan((float)$nf) ? NAN : floor($nf); $reason = jsTrim_(str_($p['reason'] ?? ''));
   if ($reason === '') err_('اكتب سبب التعويض');
   if (!($n >= 1)) err_('أدخل عدد درجات صحيحاً');
   $n = (int)$n;
@@ -389,7 +389,7 @@ function waitAck_($u, $p) {
 }
 function withDepUser_($S) {
   $o = $S;
-  $strip = function ($x) { return trim(preg_replace('/^أ\.?\s*/u', '', str_($x ?? ''))); };
+  $strip = function ($x) { return jsTrim_(preg_replace('/^أ\.?\s*/u', '', str_($x ?? ''))); };
   $dn = $strip($S['deputyName'] ?? '');
   $us = af_(read_('Users'), function ($x) use ($S) { return $x->role === 'deputy' && $x->active !== '0' && $x->username !== ($S['eduDeputyUser'] ?? null); });
   $m = first_($us, function ($x) use ($strip, $dn) { $n = $strip($x->name); return $n !== '' && $dn !== '' && (idx_($dn, $n) >= 0 || idx_($n, $dn) >= 0); }) ?: ($us[0] ?? null);
@@ -401,7 +401,7 @@ function withDepUser_($S) {
 function pledgeSave_($u, $p) {
   attAcc_($u, true);
   $s = stuOf_($u, $p);
-  $parent = sl_(trim(str_($p['parent'] ?? '')), 0, 80); $pid = substr(preg_replace('/\D/', '', str_($p['pid'] ?? '')), 0, 12); $sig = str_($p['sig'] ?? '');
+  $parent = sl_(jsTrim_(str_($p['parent'] ?? '')), 0, 80); $pid = substr(preg_replace('/\D/', '', str_($p['pid'] ?? '')), 0, 12); $sig = str_($p['sig'] ?? '');
   if ($parent === '') err_('اكتب اسم ولي الأمر');
   if (strpos($sig, 'data:image/png;base64,') !== 0 || strlen($sig) > 45000) err_('التوقيع غير صالح أو كبير الحجم');
   $kinds = ['pledgeA' => 1, 'pledgeL' => 1, 'pledgeB' => 1, 'stuA' => 1, 'stuL' => 1, 'stuB' => 1];

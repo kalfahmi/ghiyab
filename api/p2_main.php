@@ -172,14 +172,14 @@ function visits_($u, $p) {
 function visitSave_($u, $p) {
   global $ROLE_NAMES;
   visitAcc_($u);
-  $v = sl_(trim(str_($p['visitor'] ?? '')), 0, 80); $r = sl_(trim(str_($p['reason'] ?? '')), 0, 300); $s = null;
+  $v = sl_(jsTrim_(str_($p['visitor'] ?? '')), 0, 80); $r = sl_(jsTrim_(str_($p['reason'] ?? '')), 0, 300); $s = null;
   if ($v === '') err_('اكتب اسم الزائر');
   if ($r === '') err_('اكتب سبب الزيارة');
   if (truthy_($p['studentId'] ?? '')) {
     $s = first_(students_(), function ($x) use ($p) { return $x->id === $p['studentId']; });
     if (!$s) err_('الطالب غير موجود');
   }
-  $rel = sl_(trim(str_($p['rel'] ?? '')), 0, 40);
+  $rel = sl_(jsTrim_(str_($p['rel'] ?? '')), 0, 40);
   if ($s && $rel === '') err_('اكتب صلة القرابة');
   return withLock_(function () use ($s, $rel, $v, $r, $u) {
     append_('Visits', [toRow_('Visits', ['rel' => $s ? $rel : '', 'id' => 'v' . nowMs_(), 'date' => today_(), 'time' => sl_(now_(), 11, 16), 'visitor' => $v, 'reason' => $r,
@@ -227,7 +227,7 @@ function dism_($u, $p) {
 function dismSave_($u, $p) {
   global $ROLE_NAMES;
   dismAcc_($u);
-  $s = first_(dismStu_($u), function ($x) use ($p) { return $x->id === ($p['studentId'] ?? null); }); $tm = trim(str_($p['time'] ?? ''));
+  $s = first_(dismStu_($u), function ($x) use ($p) { return $x->id === ($p['studentId'] ?? null); }); $tm = jsTrim_(str_($p['time'] ?? ''));
   if (!$s) err_('اختر الطالب');
   if (!isStudyDay_(today_())) err_('اليوم ليس يوماً دراسياً');
   if (hm_($tm) === null) err_('اكتب وقت الانصراف');
@@ -238,7 +238,7 @@ function dismSave_($u, $p) {
   }
   return withLock_(function () use ($s, $tm, $p, $u, $mins, $ROLE_NAMES) {
     append_('Dismissals', [toRow_('Dismissals', ['id' => 'd' . nowMs_(), 'date' => today_(), 'studentId' => $s->id, 'studentName' => $s->name, 'classLabel' => classInfo_($s->classKey)['label'],
-      'time' => sl_($tm, 0, 5), 'note' => sl_(trim(str_($p['note'] ?? '')), 0, 200), 'role' => $ROLE_NAMES[$u->role] ?? $u->role, 'mins' => $mins, 'by' => $u->username, 'at' => now_()])]);
+      'time' => sl_($tm, 0, 5), 'note' => sl_(jsTrim_(str_($p['note'] ?? '')), 0, 200), 'role' => $ROLE_NAMES[$u->role] ?? $u->role, 'mins' => $mins, 'by' => $u->username, 'at' => now_()])]);
     lateAuto_([$s->id], $u->username, today_());
     try { kvDel_('BA_' . $u->username); } catch (Throwable $e) {}
     return ['ok' => true];
@@ -549,7 +549,7 @@ function markLate_($u, $p) {
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب خارج صلاحيتك');
   $date = evDate_($u, $p); $past = $date !== today_();
   if (!canRecU_($u, $date)) err_('اليوم ليس يوماً دراسياً');
-  if (!$past && !TEST_OPEN_ALL && $u->role !== 'admin' && (int)date('G') >= 12) err_('انتهى وقت رصد التأخر (حتى الساعة 12 ظهراً)');
+  if (!$past && !TEST_OPEN_ALL && $u->role !== 'admin' && (int)explode(':', hhmm_())[0] >= 12) err_('انتهى وقت رصد التأخر (حتى الساعة 12 ظهراً)');
   return withLock_(function () use ($u, $p, $s, $date) {
     $d = read_('Daily'); $row = first_($d, function ($r) use ($date, $s) { return $r->date === $date && $r->studentId === $s->id; }); $t = now_();
     if (truthy_($p['undo'] ?? '')) {

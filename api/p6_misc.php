@@ -11,7 +11,7 @@ function saveSig_($u, $p) {
 }
 function followCase_($u, $p) {
   if (!in_array($u->role, ['deputy', 'counselor', 'admin', 'principal'], true)) err_('غير مصرح');
-  $note = trim(str_($p['note'] ?? '')); if ($note === '') err_('اكتب ما تم');
+  $note = jsTrim_(str_($p['note'] ?? '')); if ($note === '') err_('اكتب ما تم');
   $r = first_(read_('Referrals'), function ($x) use ($p) { return $x->id === str_($p['id'] ?? null); }); if (!$r) err_('الإحالة غير موجودة');
   $s = first_(students_(), function ($x) use ($r) { return $x->id === $r->studentId; }); if (!$s || !canSee_($u, $s->classKey)) err_('خارج صلاحيتك');
   append_('Actions', [toRow_('Actions', ['date' => today_(), 'studentId' => $r->studentId, 'action' => 'متابعة الحالة – ' . $note, 'by' => $u->username, 'at' => now_(), 'kind' => $r->kind ?: ''])]);
@@ -80,7 +80,7 @@ function periodEnded_($date, $per) {
 }
 function findStudents_($u, $p) {
   if ($u->role === 'teacher') err_('غير متاح');
-  $q = trim(str_($p['q'] ?? '')); $k = str_($p['classKey'] ?? ''); $sc = [];
+  $q = jsTrim_(str_($p['q'] ?? '')); $k = str_($p['classKey'] ?? ''); $sc = [];
   foreach (scope_($u) as $c) $sc[$c] = 1;
   $l = af_(students_(), function ($s) use ($sc, $k, $q) { return isset($sc[$s->classKey]) && ($k === '' || $s->classKey === $k) && ($q === '' || idx_($s->name, $q) >= 0 || idx_(str_($s->id), $q) === 0); });
   $out = array_map(function ($s) { return ['id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label']]; }, array_slice($l, 0, 60));

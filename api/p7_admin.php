@@ -127,8 +127,8 @@ function saveUser_($u, $p) {
       $x = (object)['username' => 'u' . substr(str_replace('-', '', uuid_()), 0, 10), 'salt' => newSalt_()];
       $all[] = $x;
     }
-    $x->name = trim(str_($p['name'])); $x->role = $p['role']; $x->classes = trim(str_($p['classes'] ?? '')); $x->active = ($p['active'] ?? null) === false ? '0' : '1';
-    foreach (['fullName', 'nid', 'mobile', 'rank', 'spec', 'job', 'jobNo', 'degree', 'email'] as $k) if (isset($p[$k])) $x->$k = trim(str_($p[$k]));
+    $x->name = jsTrim_(str_($p['name'])); $x->role = $p['role']; $x->classes = jsTrim_(str_($p['classes'] ?? '')); $x->active = ($p['active'] ?? null) === false ? '0' : '1';
+    foreach (['fullName', 'nid', 'mobile', 'rank', 'spec', 'job', 'jobNo', 'degree', 'email'] as $k) if (isset($p[$k])) $x->$k = jsTrim_(str_($p[$k]));
     if (isset($p['noWait'])) $x->noWait = truthy_($p['noWait']) ? '1' : '';
     if (truthy_($p['password'] ?? '')) { $x->salt = newSalt_(); $x->hash = hash_($x->salt, str_($p['password'])); pwMark_($x->username, false); }
     rewrite_('Users', $all);
@@ -158,10 +158,10 @@ function saveStudent_($u, $p) {
   if ((!isMgr_($u) || depCls_($u)) && !canSee_($u, ck_($p['grade'] ?? '', $p['cls'] ?? ''))) err_('خارج صلاحيتك');
   if (!truthy_($p['id'] ?? '') || !truthy_($p['name'] ?? '') || !n0_($p['grade'] ?? '') || !n0_($p['cls'] ?? '')) err_('أكمل الهوية والاسم والصف والفصل');
   return withLock_(function () use ($p) {
-    $id = trim(str_($p['id']));
+    $id = jsTrim_(str_($p['id']));
     $all = read_('Students'); $x = first_($all, function ($s) use ($id) { return $s->id === $id; });
     if (!$x) { $x = (object)['id' => $id]; $all[] = $x; }
-    $x->name = trim(str_($p['name'])); $x->grade = str_(num_($p['grade'])); $x->cls = str_(num_($p['cls'])); $x->phone = normPhone_($p['phone'] ?? ''); $x->active = ($p['active'] ?? null) === false ? '0' : '1';
+    $x->name = jsTrim_(str_($p['name'])); $x->grade = str_(num_($p['grade'])); $x->cls = str_(num_($p['cls'])); $x->phone = normPhone_($p['phone'] ?? ''); $x->active = ($p['active'] ?? null) === false ? '0' : '1';
     rewrite_('Students', $all);
     return ['ok' => true];
   });
@@ -291,12 +291,12 @@ function importStudents_($u, $p) {
     $all = read_('Students'); $byId = []; $seen = []; $added = 0; $updated = 0;
     foreach ($all as $s) $byId[$s->id] = $s;
     foreach ($rows as $r) {
-      $id = trim(str_($r['id'] ?? ''));
+      $id = jsTrim_(str_($r['id'] ?? ''));
       if ($id === '' || !n0_($r['grade'] ?? '') || !n0_($r['cls'] ?? '')) continue;
       $seen[$id] = 1;
       $x = $byId[$id] ?? null;
       if (!$x) { $x = (object)['id' => $id, 'phone' => '']; $all[] = $x; $byId[$id] = $x; $added++; } else $updated++;
-      if (truthy_($r['name'] ?? '')) $x->name = trim(str_($r['name']));
+      if (truthy_($r['name'] ?? '')) $x->name = jsTrim_(str_($r['name']));
       $x->grade = str_(num_($r['grade'])); $x->cls = str_(num_($r['cls'])); $x->active = '1';
     }
     $importedGrades = [];
@@ -313,7 +313,7 @@ function importPhones_($u, $p) {
     $all = read_('Students'); $byId = []; $ok = 0;
     foreach ($all as $s) $byId[$s->id] = $s;
     foreach (($p['rows'] ?? []) ?: [] as $r) {
-      $x = $byId[trim(str_($r['id'] ?? ''))] ?? null; $ph = normPhone_($r['phone'] ?? '');
+      $x = $byId[jsTrim_(str_($r['id'] ?? ''))] ?? null; $ph = normPhone_($r['phone'] ?? '');
       if ($x && $ph !== '') { $x->phone = $ph; $ok++; }
     }
     rewrite_('Students', $all);
@@ -325,7 +325,7 @@ function normName_($s) {
   $s = str_($s ?? '');
   $s = preg_replace('/[أإآ]/u', 'ا', $s); $s = str_replace('ة', 'ه', $s); $s = str_replace('ى', 'ي', $s);
   $s = preg_replace('/^(أ|ا|د)\.\s*/u', '', $s); $s = preg_replace('/\s+/u', ' ', $s);
-  return trim($s);
+  return jsTrim_($s);
 }
 function importSchedule_($u, $p) {
   mgr_($u);
@@ -334,7 +334,7 @@ function importSchedule_($u, $p) {
   $out = []; $unknown = [];
   foreach (($p['rows'] ?? []) ?: [] as $r) {
     $day = n0_($r['day'] ?? ''); $per = n0_($r['period'] ?? ''); $k = ck_($r['grade'] ?? '', $r['cls'] ?? '');
-    $t = ($map[trim(str_($r['teacher'] ?? ''))] ?? null) ?: ($map[normName_($r['teacher'] ?? '')] ?? null);
+    $t = ($map[jsTrim_(str_($r['teacher'] ?? ''))] ?? null) ?: ($map[normName_($r['teacher'] ?? '')] ?? null);
     if (!($day >= 1 && $day <= 5) || !($per >= 1 && $per <= 8) || !n0_($r['grade'] ?? '') || !n0_($r['cls'] ?? '')) continue;
     if (!$t) { $unknown[str_($r['teacher'] ?? 'undefined')] = 1; continue; }
     $out[] = (object)['day' => str_($day), 'period' => str_($per), 'classKey' => $k, 'teacher' => $t];
@@ -359,7 +359,7 @@ function saveCalendar_($u, $p) {
     global $_cache;
     $cur = settings_(); $inc = ($p['settings'] ?? []) ?: [];
     foreach ($DEFAULT_SETTINGS as $k => $_) {
-      if (array_key_exists($k, $inc)) $cur[$k] = preg_match('/(Start|End)$/', $k) ? normDate_($inc[$k]) : trim(str_($inc[$k]));
+      if (array_key_exists($k, $inc)) $cur[$k] = preg_match('/(Start|End)$/', $k) ? normDate_($inc[$k]) : jsTrim_(str_($inc[$k]));
     }
     foreach (['term', 'termStart', 'termEnd', 'termDays'] as $k) unset($cur[$k]);
     rewrite_('Settings', array_map(function ($k) use ($cur) { return (object)['key' => (string)$k, 'value' => $cur[$k]]; }, jsKeys_($cur)));

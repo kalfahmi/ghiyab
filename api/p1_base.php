@@ -107,7 +107,7 @@ function termOf_($date, $S = null) {
   foreach ($ts as $t) if ($t['start'] !== '') return $t;
   return ['n' => 0, 'name' => '', 'start' => '', 'end' => '', 'days' => n0_(($S ?? [])['termDays'] ?? 0)];
 }
-function now_() { return date('Y-m-d H:i'); }
+function now_() { global $TODAY_OVERRIDE; return $TODAY_OVERRIDE !== null ? $TODAY_OVERRIDE . ' ' . hhmm_() : date('Y-m-d H:i'); }
 function today_() { global $TODAY_OVERRIDE; return $TODAY_OVERRIDE ?? date('Y-m-d'); }
 function hhmm_() { global $HHMM_OVERRIDE; return $HHMM_OVERRIDE ?? date('H:i'); }
 function nowMs_() { return (int)floor(microtime(true) * 1000); }
@@ -118,7 +118,7 @@ function fd_($d) { return $d->format('Y-m-d'); }
 function addDays_($s, $n) { $d = pd_($s); $d->modify(($n >= 0 ? '+' : '') . $n . ' day'); return fd_($d); }
 function wday_($s) { return (int)pd_($s)->format('w'); }
 function normDate_($s) {
-  $s = trim((string)($s ?? ''));
+  $s = jsTrim_((string)($s ?? ''));
   if (!preg_match('/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/', $s, $m)) return '';
   return $m[1] . '-' . pad2_($m[2]) . '-' . pad2_($m[3]);
 }
@@ -250,7 +250,7 @@ function allClasses_() {
 function parseSpec_($spec) {
   $parts = preg_split('/[,،;\s]+/u', str_($spec ?? ''));
   $out = [];
-  foreach ($parts as $x) { $x = trim(preg_replace('/\//', '-', $x, 1)); if ($x !== '') $out[] = $x; }
+  foreach ($parts as $x) { $x = jsTrim_(preg_replace('/\//', '-', $x, 1)); if ($x !== '') $out[] = $x; }
   return $out;
 }
 function scope_($u) {
@@ -360,7 +360,7 @@ function lastActions_() {
 }
 function userNames_() { global $_cache; if (isset($_cache['_un'])) return $_cache['_un']; $m = []; foreach (read_('Users') as $u) $m[$u->username] = sn_($u->name); return $_cache['_un'] = $m; }
 function sn_($n) {
-  $s = trim(str_($n ?? '')); $pre = '';
+  $s = jsTrim_(str_($n ?? '')); $pre = '';
   if (preg_match('/^((أ|د)\.\s*)/u', $s, $m)) { $pre = $m[1]; $s = mb_substr($s, mb_strlen($m[1])); }
   $w = array_values(array_filter(preg_split('/\s+/u', $s), function ($x) { return $x !== '' && $x !== 'بن' && $x !== 'ابن' && $x !== 'آل'; }));
   $t = [];

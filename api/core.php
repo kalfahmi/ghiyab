@@ -4,6 +4,7 @@
  * كل ورقة جدول بنفس الأعمدة (نصوص)، وتُقرأ وتُكتب بنفس منطق الكود الأصلي.
  */
 date_default_timezone_set('Asia/Riyadh');
+require_once __DIR__ . '/timsort.php';
 mb_internal_encoding('UTF-8');
 
 const TZ = 'Asia/Riyadh';
@@ -139,7 +140,7 @@ function readRaw_($name) {
   $out = [];
   foreach (db_()->query('SELECT ' . $sel . ' FROM ' . q_(tbl_($name)) . ' ORDER BY _r') as $r) {
     $o = []; $blank = true;
-    foreach ($head as $h) { $v = trim((string)$r[$h]); $o[$h] = $v; if ($v !== '') $blank = false; }
+    foreach ($head as $h) { $v = jsTrim_((string)$r[$h]); $o[$h] = $v; if ($v !== '') $blank = false; }
     if (!$blank) $out[] = (object)$o;
   }
   return $out;
@@ -247,6 +248,7 @@ function uuid_() {
   return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-' . substr($h, 12, 4) . '-' . substr($h, 16, 4) . '-' . substr($h, 20);
 }
 /* String(x) كما في JS */
+function jsTrim_($s) { return preg_replace('/^[\s\p{Z}\x{FEFF}]+|[\s\p{Z}\x{FEFF}]+$/u', '', (string)$s) ?? trim((string)$s); }
 function str_($v) {
   if ($v === null) return 'null';
   if ($v === true) return 'true';
@@ -269,7 +271,7 @@ function num_($v) {
   if ($v === null || $v === false) return 0;
   if ($v === true) return 1;
   if (is_array($v)) { if (!$v) return 0; if (count($v) === 1) return num_(reset($v)); return NAN; }
-  $s = trim((string)$v);
+  $s = jsTrim_((string)$v);
   if ($s === '') return 0;
   if (is_numeric($s) && !preg_match('/^[+-]?0x/i', $s)) { $f = (float)$s; return ($f == (int)$f && abs($f) < PHP_INT_MAX && strpbrk($s, '.eE') === false) ? (int)$f : $f; }
   if (preg_match('/^0x[0-9a-f]+$/i', $s)) return hexdec($s);
@@ -297,13 +299,7 @@ function sl_($s, $a, $b = null) { $s = (string)$s; $len = mb_strlen($s); if ($a 
 function idx_($hay, $needle) { $p = mb_strpos((string)$hay, (string)$needle); return $p === false ? -1 : $p; }
 function inArr_($v, $arr) { return in_array($v, $arr, true); }
 /* ترتيب مستقر مثل Array.prototype.sort في V8 */
-function ssort_(&$arr, $cmp) {
-  $i = 0; $tmp = [];
-  foreach ($arr as $v) $tmp[] = [$i++, $v];
-  usort($tmp, function ($x, $y) use ($cmp) { $r = $cmp($x[1], $y[1]); if (is_float($r) && is_nan($r)) $r = 0; return $r < 0 ? -1 : ($r > 0 ? 1 : $x[0] - $y[0]); });
-  $arr = array_map(function ($x) { return $x[1]; }, $tmp);
-  return $arr;
-}
+function ssort_(&$arr, $cmp) { V8Sort::sort($arr, $cmp); return $arr; }
 function sorted_($arr, $cmp = null) { $arr = array_values($arr); if ($cmp === null) $cmp = function ($a, $b) { return strcmp(str_($a), str_($b)); }; ssort_($arr, $cmp); return $arr; }
 function fmtNow_($fmt) { return date($fmt); }
 function err_($msg) { throw new Exception($msg); }

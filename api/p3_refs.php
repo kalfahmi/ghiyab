@@ -11,7 +11,7 @@ function quickRef_($u, $p) {
   if (!(isMgr_($u) || $u->role === 'staff')) err_('غير مسموح');
   $s = first_(students_(), function ($x) use ($p) { return $x->id === ($p['id'] ?? null); });
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
-  $kind = ($p['kind'] ?? '') === 'B' ? 'B' : 'A'; $reason = trim(str_($p['reason'] ?? ''));
+  $kind = ($p['kind'] ?? '') === 'B' ? 'B' : 'A'; $reason = jsTrim_(str_($p['reason'] ?? ''));
   if ($reason === '') err_('السبب مطلوب');
   return withLock_(function () use ($u, $p, $s, $kind, $reason) {
     $refs = read_('Referrals');
@@ -63,7 +63,7 @@ function periodExcuse_($u, $p) {
   if (!(isMgr_($u) || $u->role === 'staff')) err_('غير مسموح');
   $s = first_(students_(), function ($x) use ($p) { return $x->id === ($p['id'] ?? null); });
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
-  $txt = trim(str_($p['text'] ?? '')); $per = num_($p['period'] ?? null);
+  $txt = jsTrim_(str_($p['text'] ?? '')); $per = num_($p['period'] ?? null);
   if ($txt === '') err_('اكتب أين كان الطالب');
   if (!truthy_($per)) err_('الحصة غير محددة');
   return withLock_(function () use ($u, $s, $txt, $per) {
@@ -145,7 +145,7 @@ function addAction_($u, $p) {
   $acts = []; foreach ($raw as $a) if (!in_array($a, $acts, true)) $acts[] = $a;
   if (!$acts) err_('اختر إجراءً واحداً على الأقل');
   foreach ($acts as $a) if (!in_array($a, $ok, true)) err_('الإجراء «' . str_($a) . '» غير متاح لدورك');
-  $note = trim(str_($p['note'] ?? '')); $pk = $p['kind'] ?? ''; $kind = $pk === 'B' ? 'B' : ($pk === 'A' ? 'A' : ($pk === 'C' ? 'C' : '')); $reason = trim(str_($p['reason'] ?? ''));
+  $note = jsTrim_(str_($p['note'] ?? '')); $pk = $p['kind'] ?? ''; $kind = $pk === 'B' ? 'B' : ($pk === 'A' ? 'A' : ($pk === 'C' ? 'C' : '')); $reason = jsTrim_(str_($p['reason'] ?? ''));
   if (in_array(ACT_TO_DEPUTY, $acts, true)) {
     if ($kind === '') err_('اختر نوع الإحالة: سلوك أو مواظبة أو ضعف دراسي');
     if ($reason === '') err_('اكتب سبب الإحالة');

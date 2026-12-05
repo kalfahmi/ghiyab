@@ -57,7 +57,7 @@ function handleReferral_($u, $p) {
     if (!canHandleRef_($u, $r)) err_('هذه الإحالة ليست موجهة إليك');
     if ($r->status !== 'open') err_('هذه الإحالة معالَجة مسبقاً');
     if ($r->target !== 'counselor') err_('إحالة الوكيل تُعالَج بتسجيل إجراءات الوكيل من بطاقة الطالب');
-    $tr = af_(array_map('str_', $p['treat'] ?? []), function ($x) use ($COUNSELOR_TREATS) { return in_array($x, $COUNSELOR_TREATS, true); }); $nt = trim(str_($p['note'] ?? ''));
+    $tr = af_(array_map('str_', $p['treat'] ?? []), function ($x) use ($COUNSELOR_TREATS) { return in_array($x, $COUNSELOR_TREATS, true); }); $nt = jsTrim_(str_($p['note'] ?? ''));
     if (!$tr && $nt === '') err_('اختر نوع المعالجة');
     $r->status = 'done'; $r->note = implode('، ', $tr) . ($tr && $nt !== '' ? ' – ' : '') . $nt; $r->doneBy = $u->username; $r->doneAt = now_();
     rewrite_('Referrals', $all);

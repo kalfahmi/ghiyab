@@ -163,7 +163,7 @@ function flagPeriod_($u, $p) {
 function teacherReport_($u, $p) {
   eduOnly_($u);
   $per = truthy_($p['per'] ?? '') ? $p['per'] : 'week'; $R = range_($per, $p); $t0 = today_(); $to = strcmp($R['to'], $t0) < 0 ? $R['to'] : $t0;
-  $T = $R['T'] ?: termOf_($R['from']); $days = strcmp($R['from'], $to) <= 0 ? studyDays_(clampStart_($R['from']), $to) : []; $base = ($T && n0_($T['days'])) ?: (count($days) ?: 1);
+  $T = $R['T'] ?: termOf_($R['from']); $days = strcmp($R['from'], $to) <= 0 ? studyDays_(clampStart_($R['from']), $to) : []; $base = ($T ? n0_($T['days']) : 0) ?: (count($days) ?: 1);
   $teachers = af_(read_('Users'), function ($x) { return $x->role === 'teacher' && $x->active !== '0'; });
   ssort_($teachers, function ($a, $b) { return localeCmp_($a->name, $b->name); });
   $dset = []; foreach ($days as $d) $dset[$d] = 1;

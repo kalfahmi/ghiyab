@@ -111,6 +111,15 @@ header('Content-Type: text/html; charset=utf-8');
 header('X-Robots-Tag: noindex');
 $key = cfg_()['setupKey'] ?? '';
 $msg = '';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && empty($_FILES) && empty($_POST)) {
+  // نقل مباشر: JSON {key, sheets: {Name: [[header...], [row]...]}}
+  header('Content-Type: application/json; charset=utf-8');
+  $in = json_decode(file_get_contents('php://input'), true);
+  if ($key === '' || !is_array($in) || !hash_equals($key, (string)($in['key'] ?? ''))) { http_response_code(403); echo '{"error":"forbidden"}'; exit; }
+  try { echo json_encode(importWorkbook_($in['sheets'] ?? []), JSON_UNESCAPED_UNICODE); }
+  catch (Throwable $e) { error_log('[ghiyab import] ' . $e->getMessage()); echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE); }
+  exit;
+}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
   if ($key === '' || !hash_equals($key, (string)($_POST['key'] ?? ''))) { http_response_code(403); $msg = 'مفتاح الإعداد غير صحيح أو الصفحة مغلقة.'; }
   elseif (empty($_FILES['book']['tmp_name']) || !is_uploaded_file($_FILES['book']['tmp_name'])) $msg = 'اختر ملف xlsx.';

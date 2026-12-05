@@ -11,6 +11,7 @@ set_error_handler(function ($no, $str, $file, $line) {
   return true; // تُتجاهل التحذيرات كما يتجاهل JavaScript الخصائص غير المعرفة
 });
 require __DIR__ . '/core.php';
+if (!empty(cfg_()['today'])) { $GLOBALS['TODAY_OVERRIDE'] = cfg_()['today']; $GLOBALS['HHMM_OVERRIDE'] = cfg_()['hhmm'] ?? '09:30'; } // للاختبار فقط
 foreach (['p1_base', 'p2_main', 'p3_refs', 'p4_followup', 'p5_reports', 'p6_misc', 'p7_admin', 'p8_boards'] as $__f) require __DIR__ . '/' . $__f . '.php';
 
 $ACTIONS = [

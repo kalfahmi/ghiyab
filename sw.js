@@ -1,5 +1,5 @@
-// يحفظ واجهة التطبيق فقط — بيانات الغياب تبقى في Google Sheets
-const CACHE = 'absence-shell-v1';
+// يحفظ واجهة التطبيق فقط للفتح السريع — البيانات تأتي دائماً من الخادم (api/)
+const CACHE = 'absence-shell-v2';
 const SHELL = ['./', './index.html', './manifest.json',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon-32.png'];
 self.addEventListener('install', e => {
@@ -11,8 +11,9 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
   e.respondWith(fetch(e.request).then(r => {
-    const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r;
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    return r;
   }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html'))));
 });

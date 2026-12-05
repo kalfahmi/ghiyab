@@ -3,6 +3,6 @@ Options -Indexes
 <FilesMatch "\.(php|ser|json|gz|sqlite|log)$">
   Require all denied
 </FilesMatch>
-<Files "api.php">
+<FilesMatch "^(api|import)\.php$">
   Require all granted
-</Files>
+</FilesMatch>

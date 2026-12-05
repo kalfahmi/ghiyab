@@ -433,6 +433,7 @@ function myDayTable(){var m=STATE.my,s=STATE.p;if(!m||!m.total)return '';
 function perClass(k){STATE.p.classKey=k;renderPeriod();}
 function perNo(n){STATE.p.period=n;renderPeriod();}
 function renderPeriod(){loading();call('classPeriod',{classKey:STATE.p.classKey,period:STATE.p.period}).then(function(d){STATE.p.data=d;drawPeriod();}).catch(fail);}
+function dRoleLbl(r){return r==='teacher'?'معلم الحصة الأولى':r==='deputy'?'الوكيل':r==='principal'?'مدير المدرسة':r==='admin'?'مسؤول النظام':r==='counselor'?'المرشد الطلابي':'الإداري المسؤول';}
 function drawPeriod(){
   var s=STATE.p,d=s.data,html='',my=STATE.my&&STATE.my.total;
   if(my){var mc=STATE.my.cells[s.period];html+=myDayTable()+'<div class="note ok" style="font-size:16px"><b>الحصة '+s.period+(mc&&mc.classKey===s.classKey?' – الفصل '+mc.label+(mc.sub?' (انتظار بدلاً عن '+h(mc.sub)+')':''):'')+'</b></div>';}
@@ -441,14 +442,14 @@ function drawPeriod(){
   html+='</div>'+classChips(s.classKey,'perClass');}
   if(!my&&BOOT.mySubs&&BOOT.mySubs.length) html+='<div class="note org"><b>حصص الانتظار اليوم:</b> '+BOOT.mySubs.map(function(x){return '<button class="chip" style="margin:3px" onclick="STATE.p.classKey=\''+x.classKey+'\';STATE.p.period='+x.period+';renderPeriod()">الحصة '+x.period+' – '+x.label+' (بدلاً عن '+h(x.forName)+')</button>';}).join('')+'</div>';
   var nA=d.students.filter(function(x){return x.daily==='A';}).length;
-  if(nA) html+='<div class="note red" style="font-size:17px;font-weight:800">يوجد '+nA+' طالب رُصد غيابه من قبل الإداري المسؤول. الرجاء التأكد من حضوره قبل تغيير حالته.</div>';
-  html+='<div class="note red" style="font-size:18px;font-weight:800;border:2.5px solid #C62828;color:#B71C1C">⚠️ إذا سجّلت الطالب الغائب من الإداري حاضراً يتحول إلى <u>متأخر</u> ولا يُحتسب غياباً.</div>';
+  if(nA) html+='<div class="note red" style="font-size:17px;font-weight:800">يوجد '+nA+' طالب رُصد غيابه اليوم (في الرصد اليومي أو الحصة الأولى). الرجاء التأكد من حضوره قبل تغيير حالته.</div>';
+  html+='<div class="note red" style="font-size:18px;font-weight:800;border:2.5px solid #C62828;color:#B71C1C">⚠️ إذا سجّلت الطالب المرصود غيابه حاضراً يتحول إلى <u>متأخر</u> ولا يُحتسب غياباً.</div>';
   if(d.saved) html+='<div class="note ok">رُصدت هذه الحصة: '+h(d.saved.by)+' – '+h(d.saved.at.slice(11))+'</div>';
   html+='<div class="list rl">'+d.students.map(function(x,i){
     var st=x.status, cls=st, lab={A:'غائب',L:'متأخر',E:'مستأذن'}[st]||'حاضر', note='';
     var big='';
     if(x.daily==='A'&&st==='P'){cls='L';lab='متأخر';note='سيُسجَّل متأخراً ولا يُحتسب غائباً';}
-    else if(x.daily==='A') big='غائب – رُصد من قبل الإداري المسؤول'+(x.dailyBy?' ('+h(x.dailyBy)+')':'')+'. الرجاء التأكد من حضوره قبل تغيير الحالة';
+    else if(x.daily==='A') big='غائب – رُصد من قبل '+dRoleLbl(x.dailyRole)+(x.dailyBy?' ('+h(x.dailyBy)+')':'')+'. الرجاء التأكد من حضوره قبل تغيير الحالة';
     else if(x.daily==='L') note='متأخر';
     else if(x.daily==='E') note='مستأذن';
     var tr=BOOT.actions.indexOf('تحويل للوكيل')>=0?'<button class="act" onclick="event.stopPropagation();perRefer('+i+',this)">إحالة للوكيل</button>':'';
@@ -457,7 +458,7 @@ function drawPeriod(){
   $('view').innerHTML=html;
 }
 function togglePer(i){var x=STATE.p.data.students[i];
-  if(x.daily==='A'&&x.status==='A'&&!confirm('هذا الطالب رُصد غيابه من قبل الإداري المسؤول.\nهل تأكدت من حضوره؟ سيُسجَّل متأخراً.'))return;
+  if(x.daily==='A'&&x.status==='A'&&!confirm('هذا الطالب رُصد غيابه من قبل '+dRoleLbl(x.dailyRole)+'.\nهل تأكدت من حضوره؟ سيُسجَّل متأخراً.'))return;
   x.status={P:'A',A:'L',L:'E',E:'P'}[x.status]||'P';drawPeriod();pAuto();}
 function perRefer(i){var x=STATE.p.data.students[i];referDeputy(x.id,x.name);}
 function savePer(b){

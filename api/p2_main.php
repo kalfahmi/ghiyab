@@ -359,15 +359,15 @@ function exAfter_($date, $per, $hhmm) { $ps = periodStart_($date, $per); $m = hm
 function classPeriod_($u, $p) {
   $k = $p['classKey'] ?? null; $date = perDate_($u, $p); $per = str_(truthy_($p['period'] ?? '') ? $p['period'] : 1);
   if (!canSee_($u, $k)) err_('لا تملك صلاحية على هذا الفصل');
-  $daily = []; $pa = []; $dAt = []; $dBy = []; $names = userNames_();
-  foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k) { $daily[$r->studentId] = $r->status; $dAt[$r->studentId] = sl_(str_($r->at ?: ''), 11, 16); $dBy[$r->studentId] = ($names[$r->by] ?? '') ?: $r->by; }
+  $daily = []; $pa = []; $dAt = []; $dBy = []; $dRole = []; $names = userNames_(); $roles = []; foreach (read_('Users') as $x) $roles[$x->username] = $x->role;
+  foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k) { $daily[$r->studentId] = $r->status; $dAt[$r->studentId] = sl_(str_($r->at ?: ''), 11, 16); $dBy[$r->studentId] = ($names[$r->by] ?? '') ?: $r->by; $dRole[$r->studentId] = $roles[$r->by] ?? ''; }
   foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per) $pa[$r->studentId] = $r->status;
   $saved = first_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return $r->date === $date && $r->classKey === $k && $r->period === $per; });
   $students = [];
   foreach (students_() as $s) if ($s->classKey === $k) {
     $d = $daily[$s->id] ?? 'P';
     $cur = $saved ? ($pa[$s->id] ?? 'P') : ($d === 'A' ? 'A' : ($d === 'E' && exAfter_($date, $per, $dAt[$s->id] ?? '') ? 'E' : 'P'));
-    $students[] = ['id' => $s->id, 'name' => $s->name, 'daily' => $d, 'dailyBy' => $dBy[$s->id] ?? '', 'status' => $cur];
+    $students[] = ['id' => $s->id, 'name' => $s->name, 'daily' => $d, 'dailyBy' => $dBy[$s->id] ?? '', 'dailyRole' => $dRole[$s->id] ?? '', 'status' => $cur];
   }
   return ['date' => $date, 'classKey' => $k, 'period' => $per, 'periods' => periodsOn_($date), 'saved' => $saved ? ['by' => (userNames_()[$saved->by] ?? '') ?: $saved->by, 'at' => $saved->at] : null, 'students' => $students];
 }

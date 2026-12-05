@@ -2282,7 +2282,7 @@ function drawBehDoc(s,kind,x){
 
 /* ---------- v68: إحالة المعلم بقائمة المخالفات ---------- */
 var BEH_CAT = [
-  [1, ['عدم التقيد بالزي المدرسي', 'عدم حضور الاصطفاف الصباحي (والطالب متواجد داخل المدرسة)', 'التأخر عن الاصطفاف الصباحي أو العبث أثناءه (والطالب متواجد داخل المدرسة)', 'التأخر في الدخول إلى الحصص', 'تناول الأطعمة أو المشروبات أثناء الدرس بدون استئذان', 'النوم داخل الفصل', 'تكرار خروج ودخول الطلبة من البوابة قبل وقت الحضور والانصراف', 'التجمهر أمام بوابة المدرسة']],
+  [1, ['عدم التقيد بالزي المدرسي', 'عدم حضور الاصطفاف الصباحي (والطالب متواجد داخل المدرسة)', 'التأخر عن الاصطفاف الصباحي أو العبث أثناءه (والطالب متواجد داخل المدرسة)', 'التأخر في الدخول إلى الحصص', 'تناول الأطعمة أو المشروبات أثناء الدرس بدون استئذان', 'النوم داخل الفصل', 'تكرار خروج ودخول الطلبة من البوابة قبل وقت الحضور والانصراف', 'التجمهر أمام بوابة المدرسة', 'عدم حل الواجبات']],
   [2, ['عدم حضور الحصة الدراسية أو الهروب منها', 'الدخول أو الخروج من الفصل دون استئذان', 'دخول فصل آخر دون استئذان', 'إثارة الفوضى داخل الفصل والمدرسة وفي وسائل النقل المدرسي', 'الشجار أو الاشتراك في مضاربة جماعية', 'الإشارة بحركات مخلة بالأدب تجاه الطلبة', 'التلفظ بكلمات نابية على الطلبة أو تهديدهم أو السخرية منهم', 'إلحاق الضرر المتعمد بممتلكات الطلبة', 'العبث بتجهيزات المدرسة أو مبانيها (والكتابة على الجدران)', 'امتهان الكتب الدراسية']],
   [3, ['إلحاق الضرر المتعمد بتجهيزات المدرسة أو مبانيها', 'سرقة شيء من ممتلكات الطلبة أو المدرسة', 'التعرض لأحد الطلبة بالضرب', 'التصوير أو التسجيل الصوتي للطلبة', 'الهروب من المدرسة', 'التوقيع عن ولي الأمر من غير علمه على المكاتبات المتبادلة بين المدرسة وولي الأمر', 'إحضار أو استخدام المواد أو الألعاب الخطرة إلى المدرسة (كالألعاب النارية والبخاخات الغازية والمواد الكيماوية)']],
   [4, ['الإساءة أو الاستهزاء بشيء من شعائر الإسلام', 'الإساءة للدولة أو رموزها', 'التحرش الجنسي', 'إشعال النار داخل المدرسة', 'حيازة السجائر بأنواعها', 'التدخين بأنواعه داخل المدرسة', 'حيازة آلة حادة (مثل السكاكين)', 'الجرائم المعلوماتية بكافة أنواعها', 'المظاهر أو الصور أو الشعارات التي تدل على الشذوذ الجنسي أو الترويج لها', 'التنمر بجميع أنواعه وأشكاله', 'حيازة أو عرض المواد الإعلامية الممنوعة (المقروءة أو المسموعة أو المرئية)']]
@@ -2711,12 +2711,16 @@ function pFlushNow(force){
 <script>
 (function(){
 var DG=['','الأولى','الثانية','الثالثة','الرابعة'];
+function degPick(id,rid){return '<div><b>حدّد درجة المخالفة لتطبيق إجراءاتها:</b><div class="chips" style="margin-top:6px">'+[1,2,3,4].map(function(g){return '<button class="chip" onclick="behRefDeg(\''+id+'\',\''+rid+'\','+g+',this)">الدرجة '+g+'</button>';}).join('')+'</div></div>';}
+window.behRefDeg=function(id,rid,g,b){if(!confirm('تسجيل المخالفة من الدرجة '+DG[g]+' وتطبيق إجراءاتها حسب الدليل؟'))return;b.disabled=true;
+  call('behRefDeg',{rid:rid,deg:g}).then(function(r){toast('سُجّلت المخالفة – الإجراء '+r.k+(r.pts?' – حُسم '+r.pts:''));CC={};
+    if($('attOv'))return call('behBoard',{}).then(function(d){STATE.bh=d;attClose();drawBeh();behOpen(id);});pageStudent();}).catch(function(e){fail(e);b.disabled=false;});};
 function refBox(id,o){
-  if(o.gen)return '<div class="note blue" style="display:flex;flex-direction:column;gap:8px"><b>إحالة بانتظار الوكيل</b><div>سبب الإحالة: '+h(o.reason||'')+'</div><button class="btn sm" style="align-self:flex-start" onclick="behRefClose(\''+id+'\',this)">إغلاق الإحالة</button></div>';
+  if(o.gen)return '<div class="note blue" style="display:flex;flex-direction:column;gap:8px"><b>إحالة بانتظار الوكيل</b><div>سبب الإحالة: '+h(o.reason||'')+'</div>'+degPick(id,o.rid)+'<button class="btn sec sm" style="align-self:flex-start" onclick="behRefClose(\''+id+'\',this)">إغلاق الإحالة دون تسجيل مخالفة</button></div>';
   var items=String(o.step||'').split('، ').filter(Boolean);
   return '<div style="border:2px solid #F0A04B;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#FFF8EF">'+
    '<b style="font-size:15px">إحالة من المعلم – '+h(o.t)+'</b>'+
-   '<div class="muted">مخالفة من الدرجة '+DG[o.deg]+' · المرة '+o.n+' · الإجراء '+o.k+(o.by?' · أحالها '+h(o.by):'')+'</div>'+
+   '<div class="muted">سبب الإحالة: '+h(o.reason||'')+'</div><div class="muted">مخالفة من الدرجة '+DG[o.deg]+' · المرة '+o.n+' · الإجراء '+o.k+(o.by?' · أحالها '+h(o.by):'')+'</div>'+
    (o.logged?'<div class="note ok">سُجّلت المخالفة على الطالب'+(o.pts?' وحُسمت '+o.pts+' درجة من السلوك':' (بلا حسم)')+(o.toC?'، وحُوّل الطالب للموجه الطلابي حسب الدليل':'')+'.</div>':'<div class="note org">لم تُسجَّل بعد: يُحسم '+o.pts+' درجة عند الاعتماد.</div>')+
    '<div><b>إجراءات الوكيل حسب الدليل (الإجراء '+o.k+'):</b><ul style="margin:6px 0;padding-right:20px;line-height:1.9">'+items.map(function(t){return '<li>'+h(t)+'</li>';}).join('')+'</ul></div>'+
    '<div class="grid"><button class="btn sec" onclick="attClose();stuPledgeDlg(\''+id+'\',\'stuB\','+JSON.stringify(o.t).replace(/"/g,'&quot;')+')">✍ تعهد الطالب</button><button class="btn sec" onclick="attClose();summonDlg(\''+id+'\')">📨 استدعاء ولي الأمر</button><button class="btn" onclick="behRefClose(\''+id+'\',this)">'+(o.logged?'✔ إغلاق الإحالة بعد اتخاذ الإجراء':'✔ اعتماد الإجراء وحسم الدرجات')+'</button></div></div>';
@@ -2735,7 +2739,9 @@ behOpen=function(id){_bo(id);var o=((STATE.bh||{}).open||{})[id],ov=$('attOv');i
   card.insertAdjacentHTML('beforeend','<button class="btn sec sm" style="align-self:flex-start" onclick="this.remove();$(\'bhNewWrap\').style.display=\'flex\'">➕ تسجيل مخالفة أخرى</button>');
 };
 var _bc=behCard;
-behCard=function(s){var b=s.bref;if(!b||b.gen||!b.logged)return _bc(s);
+behCard=function(s){var b=s.bref;
+  if(b&&b.gen)return '<div class="card" style="display:flex;flex-direction:column;gap:10px"><h3>إحالة بانتظار الوكيل</h3><div class="note blue">سبب الإحالة: '+h(b.reason||'')+'</div>'+degPick(s.id||STATE.sid,b.rid)+'<button class="btn sec" onclick="behCardApply(this)">إغلاق الإحالة دون تسجيل مخالفة</button></div>';
+  if(!b||!b.logged)return _bc(s);
   var items=String(b.step||'').split('، ').filter(Boolean);
   return '<div class="card" style="display:flex;flex-direction:column;gap:10px"><h3>إحالة سلوكية – '+h(b.t)+' (المرة '+b.n+')</h3><div class="note blue">سبب الإحالة: '+h(b.reason||'')+'</div>'+
    '<div class="note ok">سُجّلت المخالفة (الدرجة '+DG[b.deg]+' · م'+b.id+')'+(b.pts?' وحُسمت '+b.pts+' درجة':'')+(b.toC?'، وحُوّل الطالب للموجه الطلابي':'')+'.</div>'+

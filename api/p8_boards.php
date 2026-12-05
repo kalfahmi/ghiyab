@@ -258,6 +258,9 @@ $BEH_LIST = [
 ];
 $BEH_VIOL = [];
 foreach ($BEH_LIST as $g) foreach ($g[1] as $i => $t) $BEH_VIOL[] = ['id' => $g[0] . '-' . ($i + 1), 'deg' => $g[0], 't' => $t];
+// إضافات المدرسة: «عدم حل الواجبات» (درجة أولى) + «مخالفة أخرى» لكل درجة يختارها الوكيل لإحالة سببها خارج القائمة
+$BEH_VIOL[] = ['id' => '1-9', 'deg' => 1, 't' => 'عدم حل الواجبات'];
+foreach ([1, 2, 3, 4] as $d) $BEH_VIOL[] = ['id' => $d . '-0', 'deg' => $d, 't' => 'مخالفة أخرى من الدرجة ' . $d];
 const BEH_RE = '/^\[سلوك\] د(\d)\/م(\d+-\d+)\/ت(\d)\/خ(\d+)/u';
 const SC_BASE = 80, SC_POS = 20;
 const COMP_RE = '/^\[تعويض\] (80|20)\/(\d+): /u';
@@ -355,10 +358,27 @@ function behLog_($u, $p) {
 function behRefVio_($r) {
   global $BEH_VIOL;
   if (!$r || preg_match('/متغيب عن الحصة/u', $r->reason ?: '')) return null;
-  return first_($BEH_VIOL, function ($x) use ($r) { return idx_(str_($r->reason ?: ''), $x['t']) >= 0; });
+  if (preg_match(BEH_AUTO_RE, $r->note ?: '', $m) && !empty($m[3])) return viol_($m[3]);
+  $v = first_($BEH_VIOL, function ($x) use ($r) { return idx_(str_($r->reason ?: ''), $x['t']) >= 0; });
+  if (!$v && preg_match('/الواجبات|حل الواجب|الواجب المنزلي/u', $r->reason ?: '')) $v = viol_('1-9');
+  return $v;
+}
+/* الوكيل يحدد درجة إحالة سببها خارج القائمة: تُسجَّل «مخالفة أخرى من الدرجة» وتُطبَّق إجراءاتها، وتبقى الإحالة مفتوحة */
+function behRefDeg_($u, $p) {
+  mgr_($u);
+  $deg = (int)($p['deg'] ?? 0); if ($deg < 1 || $deg > 4) err_('اختر الدرجة');
+  $r = first_(read_('Referrals'), function ($x) use ($p) { return $x->id === ($p['rid'] ?? null) && $x->status === 'open' && $x->target === 'deputy'; });
+  if (!$r) err_('الإحالة غير موجودة أو أُغلقت');
+  if (preg_match(BEH_AUTO_RE, $r->note ?: '')) err_('سُجّلت مخالفة هذه الإحالة مسبقاً');
+  $res = behLog_($u, ['id' => $r->studentId, 'vid' => $deg . '-0']);
+  withLock_(function () use ($r, $res, $deg) {
+    $all = read_('Referrals'); foreach ($all as $x) if ($x->id === $r->id) $x->note = 'auto:' . $res['k'] . ':' . $res['pts'] . ':' . $deg . '-0';
+    rewrite_('Referrals', $all);
+  });
+  return $res;
 }
 const BEH_TOC_RE = '/لموجه الطلابي|لجنة التوجيه/u'; // يطابق «الموجه» و«للموجه»
-const BEH_AUTO_RE = '/^auto:(\d+):(\d+)$/';
+const BEH_AUTO_RE = '/^auto:(\d+):(\d+)(?::(\d+-\d+))?$/';
 /* تسجيل المخالفة تلقائياً عند الإحالة: الحسم حسب التكرار، والتحويل للموجه إن نصّ الدليل عليه. تبقى الإحالة مفتوحة لبقية إجراءات الوكيل. */
 function behRefSweep_() {
   $need = function ($r) { return $r->target === 'deputy' && $r->status === 'open' && !preg_match(BEH_AUTO_RE, $r->note ?: '') && behRefVio_($r); };

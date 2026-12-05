@@ -46,7 +46,11 @@ function api($token, $action, $p) {
     onlineTouch_($user);
     $fn = $ACTIONS[$action] ?? null;
     if (!$fn) return ['error' => 'إجراء غير معروف'];
-    return $fn($user, $p);
+    $sweep = function () { try { behRefSweep_(); } catch (Throwable $e) { error_log('[ghiyab] behRefSweep: ' . $e->getMessage()); } };
+    $sweep();
+    $out = $fn($user, $p);
+    if (in_array($action, ['quickRef', 'addAction', 'behViol'], true)) $sweep();
+    return $out;
   } catch (Throwable $e) {
     if (!($e instanceof Exception) || $e instanceof PDOException || $e instanceof ErrorException) error_log('[ghiyab] ' . $action . ': ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());
     $msg = $e instanceof PDOException ? 'خطأ في قاعدة البيانات، حاول مرة أخرى' : $e->getMessage();

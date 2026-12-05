@@ -13,7 +13,7 @@ function cases_($u, $p) {
     if (!($r->kind === $ck && $r->target === 'deputy' && isset($stu[$r->studentId]) && strcmp($r->date, $R['from']) >= 0 && strcmp($r->date, $R['to']) <= 0)) continue;
     $s = $stu[$r->studentId];
     $list[] = ['date' => $r->date, 'name' => $s->name, 'grade' => $s->grade, 'label' => classInfo_($s->classKey)['label'], 'reason' => $r->reason, 'target' => $r->target,
-      'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'resp' => refResp_($r, $names, $users, $s->classKey), 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => $r->note, 'toC' => any_($cref, function ($c) use ($r) { return $c->studentId === $r->studentId && strcmp($c->date, $r->date) >= 0; })];
+      'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'resp' => refResp_($r, $names, $users, $s->classKey), 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => refNote_($r->note), 'toC' => any_($cref, function ($c) use ($r) { return $c->studentId === $r->studentId && strcmp($c->date, $r->date) >= 0; })];
   }
   $cmp = function ($a, $b) { return strcmp($a['date'], $b['date']) < 0 ? -1 : (strcmp($a['date'], $b['date']) > 0 ? 1 : $a['grade'] - $b['grade']); };
   ssort_($list, $cmp);
@@ -69,7 +69,7 @@ function studentRecord_($u, $p) {
   $att = array_map(function ($d) use ($days) { $o = $days[$d]; $pp = $o->periods; ssort_($pp, function ($a, $b) { return $a['p'] - $b['p']; }); $o->periods = $pp; return $o; }, $dk);
   $rf = af_(read_('Referrals'), function ($r) use ($s) { return $r->studentId === $s->id && $r->target === 'deputy'; });
   ssort_($rf, function ($a, $b) { return strcmp($a->date, $b->date) < 0 ? -1 : 1; });
-  $refs = array_map(function ($r) use ($names, $users, $s) { return ['date' => $r->date, 'kind' => $r->kind, 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'resp' => refResp_($r, $names, $users, $s->classKey), 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => $r->note]; }, $rf);
+  $refs = array_map(function ($r) use ($names, $users, $s) { return ['date' => $r->date, 'kind' => $r->kind, 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'resp' => refResp_($r, $names, $users, $s->classKey), 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => refNote_($r->note)]; }, $rf);
   $acts = array_map(function ($a) use ($names) { return ['date' => $a->date, 'at' => $a->at ?: $a->date, 'action' => $a->action, 'by' => ($names[$a->by] ?? '') ?: $a->by, 'kind' => $a->kind ?: actKind_(explode(' – ', $a->action)[0])]; }, af_(af_(read_('Actions'), function ($a) use ($s) { return $a->studentId === $s->id; }), dupAct_()));
   foreach (read_('Referrals') as $r) if ($r->studentId === $s->id && $r->target === 'counselor' && $r->status === 'done' && truthy_($r->note)) $acts[] = ['date' => sl_(str_($r->doneAt ?: $r->date), 0, 10), 'at' => $r->doneAt ?: $r->date, 'action' => 'معالجة المرشد الطلابي – ' . $r->note, 'by' => ($names[$r->doneBy] ?? '') ?: $r->doneBy, 'kind' => $r->kind];
   ssort_($acts, function ($a, $b) { return strcmp($a['at'], $b['at']) < 0 ? -1 : (strcmp($a['at'], $b['at']) > 0 ? 1 : 0); });

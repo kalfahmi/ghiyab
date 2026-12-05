@@ -2708,5 +2708,43 @@ function pFlushNow(force){
 }
 (function(){var _pc=perClass,_pn=perNo;perClass=function(k){pFlushNow();_pc(k);};perNo=function(n){pFlushNow();_pn(n);};})();
 </script><script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});</script>
+<script>
+(function(){
+var DG=['','الأولى','الثانية','الثالثة','الرابعة'];
+function refBox(id,o){
+  if(o.gen)return '<div class="note blue" style="display:flex;flex-direction:column;gap:8px"><b>إحالة بانتظار الوكيل</b><div>سبب الإحالة: '+h(o.reason||'')+'</div><button class="btn sm" style="align-self:flex-start" onclick="behRefClose(\''+id+'\',this)">إغلاق الإحالة</button></div>';
+  var items=String(o.step||'').split('، ').filter(Boolean);
+  return '<div style="border:2px solid #F0A04B;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#FFF8EF">'+
+   '<b style="font-size:15px">إحالة من المعلم – '+h(o.t)+'</b>'+
+   '<div class="muted">مخالفة من الدرجة '+DG[o.deg]+' · المرة '+o.n+' · الإجراء '+o.k+(o.by?' · أحالها '+h(o.by):'')+'</div>'+
+   (o.logged?'<div class="note ok">سُجّلت المخالفة على الطالب'+(o.pts?' وحُسمت '+o.pts+' درجة من السلوك':' (بلا حسم)')+(o.toC?'، وحُوّل الطالب للموجه الطلابي حسب الدليل':'')+'.</div>':'<div class="note org">لم تُسجَّل بعد: يُحسم '+o.pts+' درجة عند الاعتماد.</div>')+
+   '<div><b>إجراءات الوكيل حسب الدليل (الإجراء '+o.k+'):</b><ul style="margin:6px 0;padding-right:20px;line-height:1.9">'+items.map(function(t){return '<li>'+h(t)+'</li>';}).join('')+'</ul></div>'+
+   '<div class="grid"><button class="btn sec" onclick="attClose();stuPledgeDlg(\''+id+'\',\'stuB\','+JSON.stringify(o.t).replace(/"/g,'&quot;')+')">✍ تعهد الطالب</button><button class="btn sec" onclick="attClose();summonDlg(\''+id+'\')">📨 استدعاء ولي الأمر</button><button class="btn" onclick="behRefClose(\''+id+'\',this)">'+(o.logged?'✔ إغلاق الإحالة بعد اتخاذ الإجراء':'✔ اعتماد الإجراء وحسم الدرجات')+'</button></div></div>';
+}
+window.behRefClose=function(id,b){var o=((STATE.bh||{}).open||{})[id];if(!o)return;
+  if(!confirm(o.gen||o.logged?'إغلاق الإحالة؟':'اعتماد الإجراء '+o.k+' وحسم '+o.pts+' درجة وإغلاق الإحالة؟'))return;b.disabled=true;
+  call('behApply',{id:id,vid:o.gen?'':o.id,rid:o.rid}).then(function(){toast('أُغلقت الإحالة');CC={};return call('behBoard',{});}).then(function(d){STATE.bh=d;attClose();drawBeh();behOpen(id);}).catch(function(e){fail(e);b.disabled=false;});};
+var _bo=behOpen;
+behOpen=function(id){_bo(id);var o=((STATE.bh||{}).open||{})[id],ov=$('attOv');if(!o||!ov||BOOT.user.role==='counselor')return;
+  var hist=$('bhHist');if(!hist)return;hist.insertAdjacentHTML('beforebegin',refBox(id,o));
+  var deg=$('bhDeg');if(!deg)return;var card=deg.parentNode,title=deg.previousElementSibling,wrap=document.createElement('div');
+  wrap.id='bhNewWrap';wrap.style.cssText='display:none;flex-direction:column;gap:10px';
+  [title,deg,$('bhVio'),$('bhPrev'),$('bhAct')].forEach(function(n){if(n)wrap.appendChild(n);});
+  var dt=$('bhDate');if(dt&&dt.parentNode)wrap.insertBefore(dt.parentNode,wrap.firstChild);
+  card.appendChild(wrap);
+  card.insertAdjacentHTML('beforeend','<button class="btn sec sm" style="align-self:flex-start" onclick="this.remove();$(\'bhNewWrap\').style.display=\'flex\'">➕ تسجيل مخالفة أخرى</button>');
+};
+var _bc=behCard;
+behCard=function(s){var b=s.bref;if(!b||b.gen||!b.logged)return _bc(s);
+  var items=String(b.step||'').split('، ').filter(Boolean);
+  return '<div class="card" style="display:flex;flex-direction:column;gap:10px"><h3>إحالة سلوكية – '+h(b.t)+' (المرة '+b.n+')</h3><div class="note blue">سبب الإحالة: '+h(b.reason||'')+'</div>'+
+   '<div class="note ok">سُجّلت المخالفة (الدرجة '+DG[b.deg]+' · م'+b.id+')'+(b.pts?' وحُسمت '+b.pts+' درجة':'')+(b.toC?'، وحُوّل الطالب للموجه الطلابي':'')+'.</div>'+
+   '<div><b>الإجراء '+b.k+' حسب الدليل:</b><ul style="margin:6px 0;padding-right:20px;line-height:1.9">'+items.map(function(t){return '<li>'+h(t)+'</li>';}).join('')+'</ul></div>'+
+   '<div class="grid"><button class="btn sec" onclick="behCardPledge()">✍ تعهد الطالب</button><button class="btn sec" onclick="summonDlg(STATE.sid)">📨 استدعاء ولي الأمر</button><button class="btn" onclick="behCardApply(this)">✔ إغلاق الإحالة بعد اتخاذ الإجراء</button></div></div>';};
+var _ba=behCardApply;
+behCardApply=function(b){var x=STATE.bref;if(!x||!x.logged)return _ba(b);if(!confirm('إغلاق الإحالة؟'))return;b.disabled=true;
+  call('behApply',{id:STATE.sid,vid:x.id,rid:x.rid}).then(function(){toast('أُغلقت الإحالة');CC={};pageStudent();}).catch(function(e){fail(e);b.disabled=false;});};
+})();
+</script>
 </body>
 </html>

@@ -326,7 +326,9 @@ function behBoard_($u, $p) {
     if (!isset($rb[$r->studentId])) $rb[$r->studentId] = ['n' => 0, 'last' => ''];
     $rb[$r->studentId]['n']++; if (strcmp($r->date, $rb[$r->studentId]['last']) > 0) $rb[$r->studentId]['last'] = $r->date;
   }
-  return ['rb' => (object)jsObj_($rb), 'sco' => (object)jsObj_($sco), 'base' => SC_BASE, 'pos' => SC_POS, 'st' => $st, 'list' => $list, 'viol' => $BEH_VIOL, 'steps' => (object)$BEH_STEPS, 'pts' => (object)$BEH_PTS, 'note' => $BEH_NOTE];
+  $open = [];
+  foreach (read_('Referrals') as $r) if ($r->target === 'deputy' && $r->status === 'open' && isset($sm[$r->studentId]) && isset($sc[$sm[$r->studentId]->classKey]) && !isset($open[$r->studentId])) { $o = behRefOf_($r->studentId); if ($o) $open[$r->studentId] = $o; }
+  return ['open' => (object)jsObj_($open), 'rb' => (object)jsObj_($rb), 'sco' => (object)jsObj_($sco), 'base' => SC_BASE, 'pos' => SC_POS, 'st' => $st, 'list' => $list, 'viol' => $BEH_VIOL, 'steps' => (object)$BEH_STEPS, 'pts' => (object)$BEH_PTS, 'note' => $BEH_NOTE];
 }
 function behLog_($u, $p) {
   global $BEH_STEPS, $BEH_PTS;
@@ -339,7 +341,7 @@ function behLog_($u, $p) {
     $cnt = cnt_(behRecs_()[$s->id] ?? [], function ($x) use ($v) { return $x['vid'] === $v['id']; });
     $steps = $BEH_STEPS[$v['deg']]; $k = min($cnt + 1, count($steps)); $pts = $BEH_PTS[$v['deg']][$k - 1];
     append_('Actions', [toRow_('Actions', ['date' => $ev, 'studentId' => $s->id, 'action' => '[سلوك] د' . $v['deg'] . '/م' . $v['id'] . '/ت' . $k . '/خ' . $pts . ': ' . $v['t'] . ' – الإجراء ' . $k, 'by' => $u->username, 'at' => now_(), 'kind' => ''])]);
-    $toC = (bool)preg_match('/الموجه الطلابي|لجنة التوجيه/u', $steps[$k - 1]); $refd = false;
+    $toC = (bool)preg_match(BEH_TOC_RE, $steps[$k - 1]); $refd = false;
     if ($toC && !any_(read_('Referrals'), function ($r) use ($s) { return $r->studentId === $s->id && $r->target === 'counselor' && $r->status === 'open'; })) {
       $rsn = 'مخالفة سلوكية: ' . $v['t'] . ' – الإجراء ' . $k;
       append_('Actions', [toRow_('Actions', ['date' => today_(), 'studentId' => $s->id, 'action' => ACT_TO_COUNSELOR . ' – ' . $rsn, 'by' => $u->username, 'at' => now_(), 'kind' => 'B'])]);
@@ -349,19 +351,58 @@ function behLog_($u, $p) {
     return ['ok' => true, 'k' => $k, 'pts' => $pts, 'n' => $cnt + 1, 'step' => $steps[$k - 1], 't' => $v['t'], 'deg' => $v['deg'], 'date' => $ev, 'toC' => $toC, 'refd' => $refd];
   });
 }
+/* مخالفة الدليل المذكورة في سبب إحالة الوكيل (أو null) */
+function behRefVio_($r) {
+  global $BEH_VIOL;
+  if (!$r || preg_match('/متغيب عن الحصة/u', $r->reason ?: '')) return null;
+  return first_($BEH_VIOL, function ($x) use ($r) { return idx_(str_($r->reason ?: ''), $x['t']) >= 0; });
+}
+const BEH_TOC_RE = '/لموجه الطلابي|لجنة التوجيه/u'; // يطابق «الموجه» و«للموجه»
+const BEH_AUTO_RE = '/^auto:(\d+):(\d+)$/';
+/* تسجيل المخالفة تلقائياً عند الإحالة: الحسم حسب التكرار، والتحويل للموجه إن نصّ الدليل عليه. تبقى الإحالة مفتوحة لبقية إجراءات الوكيل. */
+function behRefSweep_() {
+  $need = function ($r) { return $r->target === 'deputy' && $r->status === 'open' && !preg_match(BEH_AUTO_RE, $r->note ?: '') && behRefVio_($r); };
+  if (!any_(read_('Referrals'), $need)) return 0;
+  return withLock_(function () use ($need) {
+    global $BEH_STEPS, $BEH_PTS;
+    $all = read_('Referrals'); $n = 0; $marks = []; $sm = studentMap_();
+    foreach ($all as $r) {
+      if (!$need($r)) continue;
+      $s = $sm[$r->studentId] ?? null; if (!$s) continue;
+      $v = behRefVio_($r);
+      $cnt = cnt_(behRecs_()[$s->id] ?? [], function ($x) use ($v) { return $x['vid'] === $v['id']; });
+      $steps = $BEH_STEPS[$v['deg']]; $k = min($cnt + 1, count($steps)); $pts = $BEH_PTS[$v['deg']][$k - 1];
+      $by = $r->by ?: 'system'; $ev = $r->date ?: today_();
+      append_('Actions', [toRow_('Actions', ['date' => $ev, 'studentId' => $s->id, 'action' => '[سلوك] د' . $v['deg'] . '/م' . $v['id'] . '/ت' . $k . '/خ' . $pts . ': ' . $v['t'] . ' – الإجراء ' . $k, 'by' => $by, 'at' => now_(), 'kind' => ''])]);
+      if (preg_match(BEH_TOC_RE, $steps[$k - 1]) && !any_(read_('Referrals'), function ($x) use ($s) { return $x->studentId === $s->id && $x->target === 'counselor' && $x->status === 'open'; })) {
+        $rsn = 'مخالفة سلوكية: ' . $v['t'] . ' – الإجراء ' . $k;
+        append_('Actions', [toRow_('Actions', ['date' => today_(), 'studentId' => $s->id, 'action' => ACT_TO_COUNSELOR . ' – ' . $rsn, 'by' => $by, 'at' => now_(), 'kind' => 'B'])]);
+        append_('Referrals', [toRow_('Referrals', newRef_(today_(), $s->id, 'counselor', counselorsFor_($s->classKey), $by, $rsn))]);
+      }
+      $marks[$r->id] = 'auto:' . $k . ':' . $pts; $n++;
+    }
+    if ($n) { $fresh = read_('Referrals'); foreach ($fresh as $x) if (isset($marks[$x->id])) $x->note = $marks[$x->id]; rewrite_('Referrals', $fresh); }
+    return $n;
+  });
+}
 function behRefOf_($sid) {
-  global $BEH_VIOL, $BEH_STEPS, $BEH_PTS;
+  global $BEH_STEPS, $BEH_PTS;
   $r = first_(read_('Referrals'), function ($x) use ($sid) { return $x->studentId === $sid && $x->target === 'deputy' && $x->status === 'open'; });
   if (!$r || preg_match('/متغيب عن الحصة/u', $r->reason ?: '')) return null;
-  $v = first_($BEH_VIOL, function ($x) use ($r) { return idx_(str_($r->reason ?: ''), $x['t']) >= 0; });
+  $v = behRefVio_($r);
   if (!$v) return ['rid' => $r->id, 'gen' => 1, 'reason' => $r->reason];
-  $cnt = cnt_(behRecs_()[$sid] ?? [], function ($x) use ($v) { return $x['vid'] === $v['id']; }); $steps = $BEH_STEPS[$v['deg']]; $k = min($cnt + 1, count($steps));
+  $cnt = cnt_(behRecs_()[$sid] ?? [], function ($x) use ($v) { return $x['vid'] === $v['id']; }); $steps = $BEH_STEPS[$v['deg']];
+  if (preg_match(BEH_AUTO_RE, $r->note ?: '', $m)) { $k = min((int)$m[1], count($steps)); $toC = (bool)preg_match(BEH_TOC_RE, $steps[$k - 1]);
+    return ['rid' => $r->id, 'id' => $v['id'], 'deg' => $v['deg'], 't' => $v['t'], 'n' => max($cnt, 1), 'k' => $k, 'pts' => (int)$m[2], 'step' => $steps[$k - 1], 'reason' => $r->reason, 'logged' => 1, 'toC' => $toC, 'by' => (first_(read_('Users'), function ($x) use ($r) { return $x->username === $r->by; }) ?: (object)['name' => $r->by])->name, 'date' => $r->date]; }
+  $k = min($cnt + 1, count($steps));
   return ['rid' => $r->id, 'id' => $v['id'], 'deg' => $v['deg'], 't' => $v['t'], 'n' => $cnt + 1, 'k' => $k, 'pts' => $BEH_PTS[$v['deg']][$k - 1], 'step' => $steps[$k - 1], 'reason' => $r->reason];
 }
 function behApply_($u, $p) {
   mgr_($u);
   $vid = truthy_($p['vid'] ?? '') ? $p['vid'] : null;
-  $res = $vid ? behLog_($u, ['id' => $p['id'] ?? null, 'vid' => $vid]) : ['k' => 0, 'pts' => 0];
+  $r0 = first_(read_('Referrals'), function ($x) use ($p) { return $x->id === ($p['rid'] ?? null) && $x->status === 'open'; });
+  if ($vid && $r0 && preg_match(BEH_AUTO_RE, $r0->note ?: '', $m)) $res = ['k' => (int)$m[1], 'pts' => (int)$m[2], 'pre' => 1];
+  else $res = $vid ? behLog_($u, ['id' => $p['id'] ?? null, 'vid' => $vid]) : ['k' => 0, 'pts' => 0];
   withLock_(function () use ($u, $p, $vid, $res) {
     $all = read_('Referrals'); $r = first_($all, function ($x) use ($p) { return $x->id === ($p['rid'] ?? null) && $x->status === 'open'; });
     if ($r) { $r->status = 'done'; $r->note = $vid ? 'الإجراء ' . $res['k'] . ' – حسم ' . $res['pts'] . ' درجة' : 'أُغلقت الإحالة بعد اتخاذ الإجراء'; $r->doneBy = $u->username; $r->doneAt = now_(); rewrite_('Referrals', $all); }
@@ -522,3 +563,5 @@ function todayList_($u, $p) {
   ssort_($out, function ($a, $b) { $c = strcmp($a['label'], $b['label']); return $c < 0 ? -1 : ($c > 0 ? 1 : localeCmp_($a['name'], $b['name'])); });
   return ['list' => $out];
 }
+/* علامة التسجيل التلقائي (auto:k:pts) داخلية ولا تُعرض */
+function refNote_($n) { return preg_match(BEH_AUTO_RE, $n ?: '') ? '' : $n; }

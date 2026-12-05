@@ -124,7 +124,7 @@ function student_($u, $p) {
   $viol = ['A' => 0, 'B' => 0, 'C' => 0];
   foreach ($myRefs as $r) if ($r->target === 'deputy' && isset($viol[$r->kind])) $viol[$r->kind]++;
   $refs = array_reverse(array_map(function ($r) use ($names, $u, $KIND_NAMES) {
-    return ['id' => $r->id, 'date' => $r->date, 'kind' => $r->kind, 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'toName' => truthy_($r->toUser) ? implode('، ', array_map(function ($x) use ($names) { return ($names[$x] ?? '') ?: $x; }, explode(',', $r->toUser))) : '', 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => $r->note, 'doneBy' => ($names[$r->doneBy] ?? '') ?: $r->doneBy, 'canHandle' => $r->status === 'open' && canHandleRef_($u, $r)];
+    return ['id' => $r->id, 'date' => $r->date, 'kind' => $r->kind, 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'toName' => truthy_($r->toUser) ? implode('، ', array_map(function ($x) use ($names) { return ($names[$x] ?? '') ?: $x; }, explode(',', $r->toUser))) : '', 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => refNote_($r->note), 'doneBy' => ($names[$r->doneBy] ?? '') ?: $r->doneBy, 'canHandle' => $r->status === 'open' && canHandleRef_($u, $r)];
   }, $myRefs));
   return [
     'id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'gradeName' => $GRADE_NAMES[$s->grade] ?? null, 'cls' => $s->cls, 'phone' => $s->phone,

@@ -22,7 +22,7 @@ function referrals_($u, $p) {
     if (!isset($stu[$r->studentId]) || !canSeeRef_($u, $r)) continue;
     $s = $stu[$r->studentId]; $x = $st[$s->id] ?? [];
     $list[] = ['id' => $r->id, 'date' => $r->date, 'studentId' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'phone' => $s->phone, 'target' => $r->target,
-      'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => $r->note, 'kind' => $r->kind, 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason,
+      'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => refNote_($r->note), 'kind' => $r->kind, 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason,
       'doneBy' => ($names[$r->doneBy] ?? '') ?: $r->doneBy, 'doneAt' => $r->doneAt, 'resp' => refResp_($r, $names, $users, $s->classKey), 'canHandle' => canHandleRef_($u, $r), 'absent' => ($x['absent'] ?? 0) ?: 0, 'pct' => ($x['pct'] ?? 0) ?: 0, 'streak' => ($x['streak'] ?? 0) ?: 0];
   }
   ssort_($list, function ($a, $b) { return (($a['status'] === 'open' ? 0 : 1) - ($b['status'] === 'open' ? 0 : 1)) ?: (strcmp($b['date'], $a['date']) > 0 ? 1 : (strcmp($b['date'], $a['date']) < 0 ? -1 : 0)); });

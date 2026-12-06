@@ -202,8 +202,9 @@ function teachersDay_($u, $p) {
   global $ROLE_NAMES;
   mgr_($u);
   $date = normDate_($p['date'] ?? '') ?: today_(); $w = wday_($date); $n = periodsOn_($date);
-  $allS = isEdu_($u) && truthy_($p['all'] ?? ''); $RO = ['teacher' => 0, 'principal' => 1, 'deputy' => 2, 'counselor' => 3, 'staff' => 4, 'viewer' => 4];
-  $teachers = af_(read_('Users'), function ($x) use ($allS, $u, $RO) { return $x->active !== '0' && ($x->role === 'teacher' ? ($allS || myTeacher_($u, $x->username)) : ($allS && ($RO[$x->role] ?? 0) > 0)); });
+  $allS = isEdu_($u) && truthy_($p['all'] ?? ''); $RO = ['teacher' => 0, 'principal' => 1, 'deputy' => 2, 'counselor' => 3, 'staff' => 4, 'viewer' => 4, 'late' => 5, 'admin' => 6];
+  // edu managers (admin/principal/edu deputy) see every user, any role, active or not
+  $teachers = af_(read_('Users'), function ($x) use ($allS, $u) { return truthy_($x->username) && ($allS || ($x->active !== '0' && $x->role === 'teacher' && myTeacher_($u, $x->username))); });
   ssort_($teachers, function ($a, $b) use ($RO) { return (($RO[$a->role] ?? 0) - ($RO[$b->role] ?? 0)) ?: localeCmp_($a->name, $b->name); });
   $abs = []; $subs = []; $names = userNames_(); $dc = depCls_($u);
   foreach (read_('TeacherAbsence') as $r) if ($r->date === $date) $abs[$r->teacher] = $r;
@@ -217,13 +218,13 @@ function teachersDay_($u, $p) {
     $mine = af_($sched, function ($r) use ($t) { return $r->teacher === $t->username; });
     ssort_($mine, function ($a, $b) { return num_($a->period) - num_($b->period); });
     $a = $abs[$t->username] ?? null; $sv = $a ? ($a->status ?: 'A') : '';
-    return ['username' => $t->username, 'name' => sn_($t->name), 'role' => $t->role, 'roleName' => $ROLE_NAMES[$t->role] ?? null,
+    return ['username' => $t->username, 'name' => sn_($t->name) . ($t->active === '0' ? ' (موقوف)' : ''), 'role' => $t->role, 'roleName' => roleName_($t), 'active' => $t->active !== '0',
       'absent' => $a !== null && $sv === 'A', 'excused' => $a !== null && $a->status === 'E', 'late' => $a !== null && $a->status === 'L', 'early' => $a !== null && $a->status === 'X',
       'saved' => $sv, 'lateMin' => $a && $a->status === 'L' ? lateMin_($date, $a->time) : 0, 'time' => $a ? ($a->time ?: '') : '', 'count' => count($mine),
       'periods' => !$a ? [] : am_(af_($mine, function ($r) use ($a, $date, $dc) { return offP_($a, $date, $r->period) && (!$dc || !empty($dc[$r->classKey])); }), function ($r) use ($subs, $reads, $names, $teachers, $abs, $date, $busy) {
         $key = $r->classKey . '|' . $r->period; $sub = $subs[$key] ?? '';
         return ['period' => num_($r->period), 'classKey' => $r->classKey, 'label' => classInfo_($r->classKey)['label'], 'sub' => $sub, 'readAt' => $reads[$key] ?? '', 'subName' => ($names[$sub] ?? '') ?: '',
-          'free' => am_(af_($teachers, function ($o) use ($abs, $date, $r, $busy, $sub) { return $o->role === 'teacher' && $o->noWait !== '1' && !offP_($abs[$o->username] ?? null, $date, $r->period) && (empty($busy[$o->username . '|' . $r->period]) || $o->username === $sub); }), function ($o) { return ['u' => $o->username, 'name' => sn_($o->name)]; })];
+          'free' => am_(af_($teachers, function ($o) use ($abs, $date, $r, $busy, $sub) { return $o->role === 'teacher' && $o->active !== '0' && $o->noWait !== '1' && !offP_($abs[$o->username] ?? null, $date, $r->period) && (empty($busy[$o->username . '|' . $r->period]) || $o->username === $sub); }), function ($o) { return ['u' => $o->username, 'name' => sn_($o->name)]; })];
       })];
   }, $teachers);
   return ['date' => $date, 'studyDay' => canRecU_($u, $date), 'periods' => $n, 'teachers' => $list];

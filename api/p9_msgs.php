@@ -127,8 +127,13 @@ function pushUnsub_($u, $p) {
     return ['ok' => true];
   });
 }
-function pushTest_($u, $p) { return ['sent' => pushTo_([$u->username])]; }
-function pushTo_($users) {
+function pushTest_($u, $p) {
+  $mine = array_values(array_filter(read_('PushSubs'), function ($x) use ($u) { return $x->username === $u->username; }));
+  $ep = str_($p['endpoint'] ?? ''); $diag = [];
+  $sent = pushTo_([$u->username], $diag);
+  return ['sent' => $sent, 'subs' => count($mine), 'thisDevice' => $ep !== '' && count(array_filter($mine, function ($x) use ($ep) { return $x->endpoint === $ep; })) > 0, 'diag' => $diag];
+}
+function pushTo_($users, &$diag = null) {
   $want = array_flip($users); $subs = array_values(array_filter(read_('PushSubs'), function ($x) use ($want) { return isset($want[$x->username]) && pushHostOk_($x->endpoint); }));
   if (!$subs || !function_exists('curl_multi_init')) return 0;
   [$k, $pub] = vapid_(); $jwt = []; $mh = curl_multi_init(); $hs = [];
@@ -144,6 +149,7 @@ function pushTo_($users) {
   $ok = 0; $dead = [];
   foreach ($hs as $i => $ch) {
     $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    if (is_array($diag)) $diag[] = ['host' => parse_url($subs[$i]->endpoint, PHP_URL_HOST), 'code' => $code, 'err' => curl_error($ch), 'body' => substr((string)curl_multi_getcontent($ch), 0, 300)];
     if ($code >= 200 && $code < 300) $ok++; elseif ($code === 404 || $code === 410) $dead[$subs[$i]->endpoint] = 1;
     elseif ($code) error_log('[ghiyab] push ' . $code . ' ' . substr((string)curl_multi_getcontent($ch), 0, 200));
     curl_multi_remove_handle($mh, $ch); curl_close($ch);

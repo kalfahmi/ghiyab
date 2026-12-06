@@ -2864,12 +2864,25 @@ window.pushEnable=function(b){var st=pushState();
   if(b)b.disabled=true;
   Notification.requestPermission().then(function(p){if(p!=='granted'){toast('لم يُسمح بالإشعارات. فعّلها من إعدادات المتصفح للموقع');if(b)b.disabled=false;return;}
     return pushSync().then(function(){toast('تم تفعيل الإشعارات على هذا الجهاز');var m=document.querySelector('.mdl.pushask');if(m)m.remove();if(PAGE==='msgs')msgDraw();});}).catch(function(e){if(b)b.disabled=false;fail(e&&e.message||e);});};
-window.pushTest=function(b){b.disabled=true;call('pushTest',{}).then(function(r){b.disabled=false;toast(r.sent?'أُرسل إشعار تجريبي، سيصل خلال ثوانٍ':'لم يُرسل: الجهاز غير مسجّل، اضغط تفعيل الإشعارات');}).catch(function(e){b.disabled=false;fail(e);});};
+window.pushTest=function(b){if(b)b.disabled=true;var L=[],add=function(k,v,ok){L.push('<div class="row between" style="padding:4px 0;border-bottom:1px solid #F1F4F6"><span>'+k+'</span><b style="color:'+(ok===false?'#C0392B':ok===true?'#1E7B3C':'inherit')+';direction:ltr">'+h(v)+'</b></div>');};
+  var show=function(){if(b)b.disabled=false;var m=document.querySelector('.mdl.pdiag');if(m)m.remove();m=document.createElement('div');m.className='mdl pdiag';m.innerHTML='<div class="box2"><h3>🔧 فحص الإشعارات</h3><div style="font-size:13px">'+L.join('')+'</div><div class="muted">صوّر هذه النافذة وأرسلها إن لم يصل الإشعار.</div><div class="row"><button class="btn sec" onclick="this.closest(\'.mdl\').remove()">إغلاق</button></div></div>';document.body.appendChild(m);};
+  add('الجهاز',navigator.userAgent.replace(/^Mozilla\/5\.0 /,'').slice(0,90));
+  add('يدعم الإشعارات',pushOk()?'نعم':'لا',pushOk());add('مثبت كتطبيق',standalone()?'نعم':'لا');
+  if(!pushOk()){show();return;}
+  add('إذن الإشعارات',Notification.permission,Notification.permission==='granted');
+  var reg,ep='';
+  navigator.serviceWorker.getRegistration().then(function(r){reg=r;add('عامل الخدمة',r&&r.active?'يعمل':'غير مسجّل',!!(r&&r.active));if(!r)throw 'لا يوجد عامل خدمة';
+    return r.showNotification('🔔 اختبار محلي',{body:'إن ظهر هذا فالجهاز يعرض الإشعارات',icon:'./icon-192.png',tag:'ghiyab-local',dir:'rtl',lang:'ar'}).then(function(){add('إشعار محلي','أُرسل (هل ظهر؟)',true);},function(e){add('إشعار محلي','فشل: '+(e&&e.message||e),false);});
+  }).then(function(){if(Notification.permission!=='granted')throw 'لم يُسمح بالإشعارات';return pushSync().then(function(){add('تسجيل الجهاز في الخادم','تم',true);},function(e){add('تسجيل الجهاز في الخادم','فشل: '+(e&&e.message||e),false);throw e;});
+  }).then(function(){return reg.pushManager.getSubscription();}).then(function(x){ep=x?x.endpoint:'';add('خدمة الإشعارات',ep?new URL(ep).host:'لا يوجد',!!ep);
+    return call('pushTest',{endpoint:ep});}).then(function(r){add('أجهزتك المسجلة',r.subs,r.subs>0);add('هذا الجهاز مسجّل',r.thisDevice?'نعم':'لا',r.thisDevice);
+    (r.diag||[]).forEach(function(d){add('رد '+d.host,d.code?(d.code+(d.code>=200&&d.code<300?' ✔':'')):('خطأ اتصال: '+d.err),d.code>=200&&d.code<300);if(d.body&&!(d.code>=200&&d.code<300))add('التفاصيل',d.body.slice(0,160),false);});
+    show();}).catch(function(e){add('توقف الفحص',String(e&&e.message||e),false);show();});};
 window.pushCard=function(){var st=pushState();
-  if(st==='granted')return '<div class="note ok row between"><span>🔔 الإشعارات مفعّلة على هذا الجهاز</span><button class="btn sec sm" onclick="pushTest(this)">إشعار تجريبي</button></div>';
-  if(st==='denied')return '<div class="note org">🔕 الإشعارات محظورة على هذا الجهاز. اسمح بها من إعدادات المتصفح أو التطبيق للموقع kalfahmi.com ثم أعد فتح التطبيق.</div>';
+  if(st==='granted')return '<div class="note ok row between"><span>🔔 الإشعارات مفعّلة على هذا الجهاز</span><button class="btn sec sm" onclick="pushTest(this)">🔧 إشعار تجريبي وفحص</button></div>';
+  if(st==='denied')return '<div class="note org">🔕 الإشعارات محظورة على هذا الجهاز. اسمح بها من إعدادات المتصفح أو التطبيق للموقع kalfahmi.com ثم أعد فتح التطبيق. <button class="btn sec sm" onclick="pushTest(this)">🔧 فحص</button></div>';
   if(st==='no')return '';
-  return '<div class="note blue row between"><span>🔔 فعّل الإشعارات لتصلك رسائل الإدارة على جهازك حتى لو كان التطبيق مغلقاً'+(st==='ios'?' (على الآيفون: أضف التطبيق للشاشة الرئيسية أولاً)':'')+'</span><button class="btn sm" onclick="pushEnable(this)">تفعيل الإشعارات</button></div>';};
+  return '<div class="note blue row between"><span>🔔 فعّل الإشعارات لتصلك رسائل الإدارة على جهازك حتى لو كان التطبيق مغلقاً'+(st==='ios'?' (على الآيفون: أضف التطبيق للشاشة الرئيسية أولاً)':'')+'</span><span class="row" style="gap:6px"><button class="btn sm" onclick="pushEnable(this)">تفعيل الإشعارات</button><button class="btn sec sm" onclick="pushTest(this)">🔧 فحص</button></span></div>';};
 function pushAsk(){var st=pushState();if(st==='granted'){pushSync().catch(function(){});return;}if(st!=='default')return;
   try{var t=+localStorage.getItem('push_later')||0;if(Date.now()-t<3*864e5)return;}catch(e){}
   if(document.querySelector('.mdl'))return;

@@ -109,7 +109,7 @@ function sortUsers_($arr) {
 function listUsers_() {
   global $ROLE_NAMES;
   return array_map(function ($x) use ($ROLE_NAMES) {
-    $o = ['username' => $x->username, 'name' => $x->name, 'role' => $x->role, 'roleName' => $ROLE_NAMES[$x->role] ?? null, 'classes' => $x->classes, 'active' => $x->active !== '0'];
+    $o = ['username' => $x->username, 'name' => $x->name, 'role' => $x->role, 'roleName' => roleName_($x), 'classes' => $x->classes, 'active' => $x->active !== '0'];
     foreach (['fullName', 'nid', 'mobile', 'rank', 'spec', 'job', 'jobNo', 'degree', 'email', 'noWait'] as $k) $o[$k] = ($x->$k ?? '') ?: '';
     return $o;
   }, sortUsers_(read_('Users')));
@@ -118,9 +118,10 @@ function saveUser_($u, $p) {
   global $ROLE_NAMES;
   mgr_($u);
   if ($u->role === 'deputy') err_('إدارة المستخدمين غير متاحة للوكيل');
+  $isLab = ($p['role'] ?? '') === 'lab'; if ($isLab) $p['role'] = LAB_BASE;
   if (!truthy_($p['name'] ?? '') || !isset($ROLE_NAMES[$p['role'] ?? ''])) err_('أكمل الاسم والدور');
   if ($p['role'] === 'admin' && $u->role !== 'admin' && $u->role !== 'principal') err_('إضافة مسؤول نظام للمدير ومسؤول النظام فقط');
-  return withLock_(function () use ($u, $p) {
+  return withLock_(function () use ($u, $p, $isLab) {
     $all = read_('Users'); $x = first_($all, function ($a) use ($p) { return $a->username === ($p['username'] ?? null); });
     if (!$x) {
       if (!truthy_($p['password'] ?? '')) err_('أدخل رقماً سرياً للمستخدم الجديد');
@@ -129,6 +130,7 @@ function saveUser_($u, $p) {
     }
     $x->name = jsTrim_(str_($p['name'])); $x->role = $p['role']; $x->classes = jsTrim_(str_($p['classes'] ?? '')); $x->active = ($p['active'] ?? null) === false ? '0' : '1';
     foreach (['fullName', 'nid', 'mobile', 'rank', 'spec', 'job', 'jobNo', 'degree', 'email'] as $k) if (isset($p[$k])) $x->$k = jsTrim_(str_($p[$k]));
+    if ($isLab) $x->job = LAB_JOB; elseif (($x->job ?? '') === LAB_JOB) $x->job = '';
     if (isset($p['noWait'])) $x->noWait = truthy_($p['noWait']) ? '1' : '';
     if (truthy_($p['password'] ?? '')) { $x->salt = newSalt_(); $x->hash = hash_($x->salt, str_($p['password'])); pwMark_($x->username, false); }
     rewrite_('Users', $all);
@@ -380,7 +382,7 @@ function weakPw_($u, $p) {
     if ($x->active === '0') continue;
     $def = hash_equals((string)$x->hash, hash_($x->salt, '123456'));
     if (!$def && !empty($done[$x->username])) continue;
-    $out[] = ['name' => $x->name, 'roleName' => $ROLE_NAMES[$x->role] ?? '', 'def' => $def];
+    $out[] = ['name' => $x->name, 'roleName' => roleName_($x), 'def' => $def];
   }
   return ['list' => $out, 'total' => count(af_(read_('Users'), function ($x) { return $x->active !== '0'; }))];
 }

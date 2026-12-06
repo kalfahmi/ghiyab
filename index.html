@@ -652,10 +652,10 @@ function drawAdminTabs(){
   $('view').innerHTML='<div class="tabs">'+t.map(function(x){return '<button class="chip'+(STATE.at===x[0]?' on':'')+'" onclick="STATE.at=\''+x[0]+'\';drawAdminTabs()">'+x[1]+'</button>';}).join('')+'</div><div id="adm"><div class="loading">جارٍ التحميل…</div></div>';
   ({users:admUsers,students:admStudents,import:admImport,calendar:admCalendar,schedule:admSchedule,teachers:admTeachers})[STATE.at]();
 }
-var ROLES={admin:'مسؤول النظام',principal:'مدير المدرسة',deputy:'وكيل',staff:'إداري',counselor:'المرشد الطلابي',teacher:'معلم',viewer:'إداري (تقارير فقط)'};
+var ROLES={admin:'مسؤول النظام',principal:'مدير المدرسة',deputy:'وكيل',staff:'إداري',counselor:'المرشد الطلابي',teacher:'معلم',lab:'محضر مختبر',viewer:'إداري (تقارير فقط)'};
 function admUsers(){call('users').then(function(list){STATE.users=list;drawUsers();}).catch(fail);}
 function drawUsers(edit){
-  var u=edit||{username:'',name:'',role:'teacher',classes:'',active:true};
+  var u=edit||{username:'',name:'',role:'teacher',classes:'',active:true};if(u.job==='محضر مختبر'&&u.role==='teacher')u=Object.assign({},u,{role:'lab'});
   var html='<div class="card" style="display:flex;flex-direction:column;gap:10px"><h3>'+(u.username?'تعديل مستخدم':'إضافة مستخدم')+'</h3><div class="grid2">'+
     '<label class="f">الاسم<input id="un" class="inp" value="'+h(u.name)+'"></label>'+
     '<label class="f">الدور<select id="ur" class="inp">'+Object.keys(ROLES).filter(function(r){return r!=='admin'||BOOT.user.role==='admin'||BOOT.user.role==='principal';}).map(function(r){return '<option value="'+r+'"'+(u.role===r?' selected':'')+'>'+ROLES[r]+'</option>';}).join('')+'</select></label>'+
@@ -799,7 +799,7 @@ function drawHol(){
 }
 function saveCal(b){
   var keys=['t1Start','t1End','t1Days','t2Start','t2End','t2Days','orangeDays','redDays','pctLimit','regularDays','periodsLong','periodsShort','schoolName','deputyTitle','deputyName','principalTitle','principalName','sig3Title','sig3Name','dataStart'],s={};
-  keys.forEach(function(k){s[k]=$('s_'+k).value;});s.timesLong=tvals('tl_');s.timesShort=tvals('ts_');
+  keys.forEach(function(k){s[k]=$('s_'+k).value;});s.timesLong=tvals('tl_');s.timesShort=tvals('ts_');if($('tl_end'))s.lastLong=$('tl_end').value;if($('ts_end'))s.lastShort=$('ts_end').value;
   b.disabled=true;call('saveCalendar',{settings:s,holidays:STATE.hol}).then(function(){toast('تم حفظ الإعدادات');call('bootstrap').then(function(x){BOOT=x;});}).catch(fail).then(function(){b.disabled=false;});
 }
 function admTeachers(){STATE.td=STATE.td||BOOT.today;call('teachersDay',{date:STATE.td}).then(drawTeachers).catch(fail);}
@@ -842,7 +842,7 @@ function admSchedule(){
 if(TOKEN) start(); else initLogin();
 /* ---------- إشعارات القائمة ---------- */
 var BADGE_T=null;
-function updBadges(){if(!TOKEN||!BOOT||BOOT.user.role==='teacher'||BOOT.user.role==='staff'||BOOT.user.role==='viewer'||BOOT.user.role==='late'||document.visibilityState==='hidden')return;call('badges').then(function(b){[['referrals',b.refs],['followup',b.periods],['alerts',b.alerts||0]].forEach(function(x){var e=$('dot_'+x[0]);if(e){e.textContent=x[1]>99?'99+':x[1];e.style.display=x[1]?'':'none';}});}).catch(function(){});}
+function updBadges(){if(!TOKEN||!BOOT||BOOT.user.role==='teacher'||BOOT.user.role==='staff'||BOOT.user.role==='viewer'||BOOT.user.role==='late'||document.visibilityState==='hidden')return;call('badges').then(function(b){[['referrals',b.refs],['followup',b.periods],['alerts',b.alerts||0]].forEach(function(x){var e=$('dot_'+x[0]);if(e){e.textContent=x[1]>99?'99+':x[1];e.style.display=x[1]?'':'none';}});if(window.dmApply)dmApply(b);}).catch(function(){});}
 
 /* ---------- المحالون: عرض المدير ---------- */
 function drawRefsP(){
@@ -937,7 +937,8 @@ function srDocPages(d){
 function timesHtml(){var S=BOOT.settings||{},L=String(S.timesLong||'').split(','),Sh=String(S.timesShort||'').split(','),nl=+S.periodsLong||7,ns=+S.periodsShort||6;
   var r='<h3>أوقات بداية الحصص</h3><div class="muted">تُحتسب الحصة «غير مرصودة» بعد مرور 10 دقائق من بدايتها. إن تُركت فارغة تُحتسب حصص اليوم كلها.</div><div class="scroll"><table class="tbl"><tr><th>الحصة</th><th>الأحد والاثنين</th><th>بقية الأيام</th></tr>';
   for(var i=0;i<Math.max(nl,ns);i++)r+='<tr><td><b>'+(i+1)+'</b></td><td>'+(i<nl?'<input type="time" class="inp" style="width:auto" id="tl_'+i+'" value="'+h(L[i]||'')+'">':'—')+'</td><td>'+(i<ns?'<input type="time" class="inp" style="width:auto" id="ts_'+i+'" value="'+h(Sh[i]||'')+'">':'—')+'</td></tr>'+(i===2&&Math.max(nl,ns)>3?'<tr><td colspan="3" style="text-align:center;background:#FBEFD5;color:#7A5200;font-weight:700">☕ وقت الفسحة</td></tr>':'');
-  return r+'</table></div>';}
+  r+='<tr><td><b>نهاية الحصة الأخيرة</b></td><td><input type="time" class="inp" style="width:auto" id="tl_end" value="'+h(S.lastLong||'')+'"></td><td><input type="time" class="inp" style="width:auto" id="ts_end" value="'+h(S.lastShort||'')+'"></td></tr>';
+  return r+'</table></div><div class="muted">نهاية الحصة الأخيرة (السابعة يومي الأحد والاثنين والسادسة في بقية الأيام). بقية الحصص تنتهي بعد 40 دقيقة من بدايتها.</div>';}
 function tvals(p){var a=[];for(var i=0;$(p+i);i++)a.push($(p+i).value);while(a.length&&!a[a.length-1])a.pop();return a.join(',');}
 
 /* ---------- سجل طالب من التقارير ---------- */
@@ -2715,6 +2716,30 @@ function pFlushNow(force){
 (function(){var _pc=perClass,_pn=perNo;perClass=function(k){pFlushNow();_pc(k);};perNo=function(n){pFlushNow();_pn(n);};})();
 </script><script>if('serviceWorker' in navigator)window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js');});</script>
 <script>
+
+/* اختيار المستخدم من قائمة منسدلة + زر مستخدم جديد */
+(function(){var _du2=drawUsers;
+drawUsers=function(e){_du2(e);var a=$('adm');if(!a||!STATE.users)return;
+  var form=a.querySelector('.card'),list=a.querySelector('.list');
+  if(e)STATE.unew=0;var show=!!e||STATE.unew;
+  if(form&&!show)form.style.display='none';
+  if(list){var d=document.createElement('details');d.className='card';d.innerHTML='<summary style="cursor:pointer;font-weight:700">عرض كل المستخدمين ('+STATE.users.length+')</summary>';list.parentNode.insertBefore(d,list);d.appendChild(list);}
+  var cur=e&&e.username?e.username:'';
+  var opts='<option value="">— اختر مستخدماً لتعديل بياناته —</option>'+STATE.users.map(function(x,i){return '<option value="'+i+'"'+(x.username===cur?' selected':'')+'>'+h(x.name)+' · '+h(x.roleName||'')+(x.active?'':' (موقوف)')+'</option>';}).join('');
+  var pick='<div class="card" id="uPick"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><select class="inp" style="flex:1;min-width:220px" onchange="if(this.value!==\'\')drawUsers(STATE.users[+this.value])">'+opts+'</select><button class="btn" onclick="STATE.unew=1;drawUsers()">➕ مستخدم جديد</button></div>'+
+    (e&&e.username&&e.username!==BOOT.user.username&&e.role!=='admin'?'<div style="margin-top:8px"><button class="btn sec sm" style="color:#C0392B" onclick="delUser(\''+h(e.username)+'\')">حذف هذا المستخدم</button></div>':'')+'</div>';
+  if(form)form.insertAdjacentHTML('beforebegin',pick);else a.insertAdjacentHTML('afterbegin',pick);
+  if(show&&form){var c=form.querySelector('.btn.sec[onclick="drawUsers()"]');if(!c){var sv=form.querySelector('.btn[onclick^="saveUser"]');if(sv)sv.insertAdjacentHTML('afterend','<button class="btn sec" onclick="STATE.unew=0;drawUsers()">إلغاء</button>');}else c.setAttribute('onclick','STATE.unew=0;drawUsers()');}
+};})();
+/* تنبيه: انتهت الحصة الأولى ولم يُرصد الغياب اليومي */
+(function(){
+function dmBanner(){var v=$('view'),m=STATE.dmiss||[];if(!v||PAGE!=='alerts')return;var o=$('dmBan');if(o)o.remove();if(!m.length)return;
+  v.insertAdjacentHTML('afterbegin','<div id="dmBan" class="note" style="background:#FDECEA;color:#9B1C1C;border-color:#F5B7B1"><b>⚠ انتهت الحصة الأولى ولم يُرصد الغياب اليومي في '+m.length+' فصلاً:</b> '+m.map(h).join('، ')+'</div>');}
+window.dmApply=function(b){STATE.dmiss=(b&&b.dmiss)||[];var e=$('dot_alerts');if(!e)return;var w=$('dmw');
+    if(STATE.dmiss.length){if(!w){e.insertAdjacentHTML('afterend','<span id="dmw" title="انتهت الحصة الأولى ولم يُرصد الغياب اليومي" style="margin-inline-start:4px">⚠️</span>');}}else if(w)w.remove();dmBanner();};
+var _dA=drawAlerts;drawAlerts=function(){_dA.apply(this,arguments);dmBanner();};
+})();
+
 (function(){
 var DG=['','الأولى','الثانية','الثالثة','الرابعة'];
 function degPick(id,rid){return '<div><b>حدّد درجة المخالفة لتطبيق إجراءاتها:</b><div class="chips" style="margin-top:6px">'+[1,2,3,4].map(function(g){return '<button class="chip" onclick="behRefDeg(\''+id+'\',\''+rid+'\','+g+',this)">الدرجة '+g+'</button>';}).join('')+'</div></div>';}

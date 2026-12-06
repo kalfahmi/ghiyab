@@ -7,12 +7,15 @@ $DEFAULT_SETTINGS = [
   'termStart' => '', 'termEnd' => '', 'termDays' => '30',
   't1Start' => '', 't1End' => '', 't1Days' => '30', 't2Start' => '', 't2End' => '', 't2Days' => '86',
   'orangeDays' => '3', 'redDays' => '5', 'pctLimit' => '10', 'regularDays' => '5',
-  'periodsLong' => '7', 'periodsShort' => '6', 'timesLong' => '', 'timesShort' => '',
+  'periodsLong' => '7', 'periodsShort' => '6', 'timesLong' => '', 'timesShort' => '', 'lastLong' => '', 'lastShort' => '',
   'deputyTitle' => 'وكيل شؤون الطلاب', 'deputyName' => 'أ. هزاع الشمراني',
   'principalTitle' => 'مدير المدرسة', 'principalName' => 'د. محمد الربعي',
   'sig3Title' => '', 'sig3Name' => '', 'dataStart' => '2026-11-29', 'pastOpen' => '0',
 ];
 $ROLE_NAMES = ['admin' => 'مسؤول النظام', 'principal' => 'مدير المدرسة', 'deputy' => 'وكيل', 'staff' => 'إداري', 'counselor' => 'المرشد الطلابي', 'teacher' => 'معلم', 'viewer' => 'إداري (تقارير فقط)', 'late' => 'إداري (رصد التأخر)'];
+const LAB_JOB = 'محضر مختبر';
+const LAB_BASE = 'teacher'; // صلاحيات محضر المختبر = صلاحيات هذا الدور
+function roleName_($x) { global $ROLE_NAMES; return (($x->job ?? '') === LAB_JOB && $x->role === LAB_BASE) ? LAB_JOB : ($ROLE_NAMES[$x->role] ?? ''); }
 $GRADE_NAMES = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
 $DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
 const ACT_TO_DEPUTY = 'تحويل للوكيل', ACT_TO_COUNSELOR = 'تحويل للمرشد الطلابي', ACT_CONTACT = 'تم التواصل مع ولي الأمر';
@@ -76,7 +79,7 @@ function online_($u, $p) {
   try { $m = json_decode(kvGet_('ONL') ?: '{}', true) ?: []; } catch (Throwable $e) {}
   foreach (read_('Users') as $x) $names[$x->username] = $x;
   $list = [];
-  foreach ($m as $k => $v) { $k = (string)$k; if ($t - $v <= 300000 && isset($names[$k])) $list[] = ['name' => $names[$k]->name, 'role' => $ROLE_NAMES[$names[$k]->role] ?? '', 'ago' => (int)floor(($t - $v) / 60000)]; }
+  foreach ($m as $k => $v) { $k = (string)$k; if ($t - $v <= 300000 && isset($names[$k])) $list[] = ['name' => $names[$k]->name, 'role' => roleName_($names[$k]), 'ago' => (int)floor(($t - $v) / 60000)]; }
   ssort_($list, function ($a, $b) { return $a['ago'] - $b['ago']; });
   return ['list' => $list];
 }
@@ -186,7 +189,7 @@ function hash_($salt, $pass) { return base64_encode(hash('sha256', $salt . '|' .
 function loginNames_() {
   global $ROLE_NAMES;
   $out = [];
-  foreach (sortUsers_(read_('Users')) as $u) if ($u->active !== '0') $out[] = ['u' => $u->username, 'name' => $u->name, 'role' => $ROLE_NAMES[$u->role] ?? ''];
+  foreach (sortUsers_(read_('Users')) as $u) if ($u->active !== '0') $out[] = ['u' => $u->username, 'name' => $u->name, 'role' => roleName_($u)];
   return $out;
 }
 function login_($p) {

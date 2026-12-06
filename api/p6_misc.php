@@ -70,13 +70,21 @@ function offP_($rec, $date, $per) {
   return $start + 10 > $leave;
 }
 const PERIOD_LEN = 40;
+/* نهاية الحصة: الحصة الأخيرة تنتهي بالوقت المحدد في الإعدادات (نهاية الحصة الأخيرة)، وغيرها بعد 40 دقيقة من بدايتها */
+function periodEnd_($date, $per) {
+  $ps = periodStart_($date, $per); if ($ps === null) return null;
+  $S = settings_(); $long = wday_($date) <= 1;
+  $n = (int)num_($long ? $S['periodsLong'] : $S['periodsShort']); $last = hm_(($long ? $S['lastLong'] : $S['lastShort']) ?? '');
+  if ($last !== null && $n > 0 && (int)num_($per) >= $n && $last > $ps) return $last;
+  return $ps + PERIOD_LEN;
+}
 function periodEnded_($date, $per) {
   $t = today_();
   if (strcmp($date, $t) < 0) return true;
   if (strcmp($date, $t) > 0) return false;
-  $ps = periodStart_($date, $per);
-  if ($ps === null) return true;
-  return hm_(hhmm_()) >= $ps + PERIOD_LEN;
+  $pe = periodEnd_($date, $per);
+  if ($pe === null) return true;
+  return hm_(hhmm_()) >= $pe;
 }
 function findStudents_($u, $p) {
   if ($u->role === 'teacher') err_('غير متاح');

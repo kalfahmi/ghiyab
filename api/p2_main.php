@@ -12,7 +12,7 @@ function bootstrap_($u) {
     ssort_($mySubs, function ($a, $b) { return $a['period'] - $b['period']; });
   }
   return [
-    'user' => ['username' => $u->username, 'name' => $u->name, 'role' => $u->role, 'roleName' => $ROLE_NAMES[$u->role] ?? null, 'mustChange' => empty(pwDone_()[$u->username]), 'mgr' => isMgr_($u), 'edu' => isEdu_($u), 'mobile' => truthy_($u->mobile ?? '') ? $u->mobile : '', 'canAct' => count($af['single']) + count($af['multi']) > 0, 'canDaily' => $u->role !== 'teacher' && $u->role !== 'counselor'],
+    'user' => ['username' => $u->username, 'name' => $u->name, 'role' => $u->role, 'roleName' => roleName_($u), 'mustChange' => empty(pwDone_()[$u->username]), 'mgr' => isMgr_($u), 'edu' => isEdu_($u), 'mobile' => truthy_($u->mobile ?? '') ? $u->mobile : '', 'canAct' => count($af['single']) + count($af['multi']) > 0, 'canDaily' => $u->role !== 'teacher' && $u->role !== 'counselor'],
     'today' => $t, 'studyDay' => canRecU_($u, $t), 'testOpen' => TEST_OPEN_ALL, 'pastOpen' => settings_()['pastOpen'] === '1', 'periods' => periodsOn_($t),
     'classes' => array_map('classInfo_', scope_($u)), 'settings' => withDepUser_(settings_()),
     'actions' => $af['single'], 'multiActions' => $af['multi'], 'gradeNames' => $GRADE_NAMES, 'dayNames' => $DAY_NAMES, 'treats' => $COUNSELOR_TREATS,

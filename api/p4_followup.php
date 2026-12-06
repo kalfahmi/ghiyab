@@ -138,6 +138,15 @@ function badges_($u) {
     $out['refs'] = cnt_(read_('Referrals'), function ($r) use ($stu, $u) { return $r->status === 'open' && isset($stu[$r->studentId]) && canSeeRef_($u, $r) && ($u->role === 'principal' || canHandleRef_($u, $r)); });
   }
   if (isMgr_($u)) $out['periods'] = cnt_(followup_($u, [])['entries'], function ($e) { return !$e['done'] && $e['due']; });
+  // انتهت الحصة الأولى ولم يُرصد الغياب اليومي في بعض الفصول
+  if (isMgr_($u)) {
+    $t = today_(); $pe = periodEnd_($t, 1); $now = hm_(hhmm_());
+    if (isStudyDay_($t) && $pe !== null && $now !== null && $now >= $pe) {
+      $done = []; foreach (read_('AdminRounds') as $r) if ($r->date === $t) $done[$r->classKey] = 1;
+      $miss = []; foreach (scope_($u) as $k) if (!isset($done[$k])) $miss[] = classInfo_($k)['label'];
+      $out['dmiss'] = $miss;
+    }
+  }
   if ($u->role !== 'teacher' && $u->role !== 'viewer') {
     $ck = 'BA_' . $u->username; $cv = kvGet_($ck);
     if ($cv !== null) $out['alerts'] = num_($cv);

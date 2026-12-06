@@ -370,3 +370,17 @@ function saveCalendar_($u, $p) {
     return ['ok' => true];
   });
 }
+
+/* حسابات لم تغيّر الرقم السري (لمسؤول النظام) */
+function weakPw_($u, $p) {
+  global $ROLE_NAMES;
+  if ($u->role !== 'admin') err_('لمسؤول النظام فقط');
+  $done = pwDone_(); $out = [];
+  foreach (sortUsers_(read_('Users')) as $x) {
+    if ($x->active === '0') continue;
+    $def = hash_equals((string)$x->hash, hash_($x->salt, '123456'));
+    if (!$def && !empty($done[$x->username])) continue;
+    $out[] = ['name' => $x->name, 'roleName' => $ROLE_NAMES[$x->role] ?? '', 'def' => $def];
+  }
+  return ['list' => $out, 'total' => count(af_(read_('Users'), function ($x) { return $x->active !== '0'; }))];
+}

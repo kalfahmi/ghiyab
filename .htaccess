@@ -1,0 +1,25 @@
+# أمان وسرعة لمجلد التطبيق (kalfahmi.com/ghiyab)
+Options -Indexes
+DirectoryIndex index.html
+
+# ملفات لا تُعرض للزوار
+<FilesMatch "^(README\.md|\.gitignore|\.htaccess|.*\.(md|sh|py|bak|sql|log))$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set Strict-Transport-Security "max-age=31536000"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+  # الأيقونات تُخزَّن شهراً، والواجهة يُتحقق منها في كل فتح حتى تصل التحديثات فوراً
+  <FilesMatch "\.(png|ico|webp|svg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "^(index\.html|sw\.js|manifest\.json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

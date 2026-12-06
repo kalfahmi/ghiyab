@@ -69,6 +69,7 @@ function jsonish_($v) {
 if (php_sapi_name() !== 'cli' || !empty($GLOBALS['GHIYAB_SERVE'])) {
   header('Content-Type: application/json; charset=utf-8');
   header('Cache-Control: no-store');
+  header_remove('X-Powered-By');
   header('X-Content-Type-Options: nosniff');
   if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { http_response_code(405); echo '{"error":"POST only"}'; exit; }
   $in = json_decode(file_get_contents('php://input'), true);

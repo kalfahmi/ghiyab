@@ -3,6 +3,7 @@ Options -Indexes
 <FilesMatch "\.(php|ser|json|gz|sqlite|log)$">
   Require all denied
 </FilesMatch>
-<FilesMatch "^(api|import)\.php$">
+# import.php مغلقة بعد النقل؛ تُفتح مؤقتاً عند النقل النهائي بإعادة "|import" هنا
+<FilesMatch "^api\.php$">
   Require all granted
 </FilesMatch>

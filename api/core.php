@@ -30,8 +30,9 @@ $SHEETS = [
   'Visits'       => ['id', 'date', 'time', 'visitor', 'reason', 'studentId', 'studentName', 'classLabel', 'by', 'at', 'rel'],
   'Dismissals'   => ['id', 'date', 'studentId', 'studentName', 'classLabel', 'time', 'note', 'role', 'by', 'at', 'mins'],
   'Messages'     => ['id', 'gid', 'at', 'sender', 'toUser', 'text', 'readAt'],
+  'PushSubs'     => ['username', 'endpoint', 'p256dh', 'auth', 'at', 'ua'],
 ];
-const SCHEMA_V = '2';
+const SCHEMA_V = '3';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];

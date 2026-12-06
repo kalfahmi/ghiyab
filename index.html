@@ -2805,7 +2805,7 @@ var TPL=['يرجى رصد الغياب اليومي لفصولكم الآن.','�
 var GR=[['all','الجميع',function(){return true;}],['teacher','المعلمون',function(x){return x.role==='teacher';}],['staff','الإداريون',function(x){return x.role==='staff'||x.role==='late'||x.role==='viewer';}],['deputy','الوكلاء',function(x){return x.role==='deputy';}],['counselor','المرشدون',function(x){return x.role==='counselor';}]];
 window.pageMsgs=function(){STATE.mt=STATE.mt||(BOOT.user.mgr||['admin','principal','deputy'].indexOf(BOOT.user.role)>=0?'send':'in');msgDraw();};
 function canSend(){return ['admin','principal','deputy'].indexOf(BOOT.user.role)>=0;}
-function tabs(){if(!canSend())return '';return '<div class="chips">'+[['send','✏️ رسالة جديدة'],['sent','📤 المرسلة'],['in','📥 الوارد']].map(function(t){return '<button class="chip'+(STATE.mt===t[0]?' on':'')+'" onclick="STATE.mt=\''+t[0]+'\';msgDraw()">'+t[1]+'</button>';}).join('')+'</div>';}
+function tabs(){return (window.pushCard?pushCard():'')+(canSend()?'<div class="chips">'+[['send','✏️ رسالة جديدة'],['sent','📤 المرسلة'],['in','📥 الوارد']].map(function(t){return '<button class="chip'+(STATE.mt===t[0]?' on':'')+'" onclick="STATE.mt=\''+t[0]+'\';msgDraw()">'+t[1]+'</button>';}).join('')+'</div>':'');}
 window.msgDraw=function(){if(!canSend())STATE.mt='in';loading();
   if(STATE.mt==='send')return call('msgTargets',{}).then(function(r){STATE.mu=r.users;STATE.msel=STATE.msel||{};drawSend();}).catch(fail);
   if(STATE.mt==='sent')return call('msgSent',{}).then(drawSent).catch(fail);
@@ -2850,6 +2850,35 @@ function msgPop(L){L.forEach(function(m){shown[m.id]=1;});
   document.body.appendChild(m);
   m.querySelector('#mlt').onclick=function(){m.remove();};
   m.querySelector('#mrd').onclick=function(){this.disabled=true;mRead(L.map(function(x){return x.id;})).then(function(){m.remove();}).catch(function(e){fail(e);m.remove();});};}
+/* إشعارات الجوال */
+function pushOk(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;}
+function u8(b){b=b.replace(/-/g,'+').replace(/_/g,'/');b+='===='.slice(0,(4-b.length%4)%4);var x=atob(b),a=new Uint8Array(x.length);for(var i=0;i<x.length;i++)a[i]=x.charCodeAt(i);return a;}
+function saveTok(){if(!('caches' in window)||!navigator.serviceWorker)return;navigator.serviceWorker.ready.then(function(reg){return caches.open('ghiyab-auth').then(function(c){var u=new URL('__tok',reg.scope).href;return TOKEN?c.put(u,new Response(TOKEN)):c.delete(u);});}).catch(function(){});}
+function pushSync(){return navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription().then(function(x){if(x)return x;return call('pushKey',{}).then(function(r){return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(r.key)});});}).then(function(x){saveTok();return call('pushSub',{sub:x.toJSON()});});});}
+function isIOS(){return /iPhone|iPad|iPod/.test(navigator.userAgent);}
+function standalone(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;}
+window.pushState=function(){if(!pushOk())return isIOS()&&!standalone()?'ios':'no';return Notification.permission;};
+window.pushEnable=function(b){var st=pushState();
+  if(st==='ios'){toast('على الآيفون: من زر المشاركة اختر "إضافة إلى الشاشة الرئيسية" ثم افتح التطبيق منها وفعّل الإشعارات');return;}
+  if(st==='no'){toast('هذا المتصفح لا يدعم الإشعارات');return;}
+  if(b)b.disabled=true;
+  Notification.requestPermission().then(function(p){if(p!=='granted'){toast('لم يُسمح بالإشعارات. فعّلها من إعدادات المتصفح للموقع');if(b)b.disabled=false;return;}
+    return pushSync().then(function(){toast('تم تفعيل الإشعارات على هذا الجهاز');var m=document.querySelector('.mdl.pushask');if(m)m.remove();if(PAGE==='msgs')msgDraw();});}).catch(function(e){if(b)b.disabled=false;fail(e&&e.message||e);});};
+window.pushTest=function(b){b.disabled=true;call('pushTest',{}).then(function(r){b.disabled=false;toast(r.sent?'أُرسل إشعار تجريبي، سيصل خلال ثوانٍ':'لم يُرسل: الجهاز غير مسجّل، اضغط تفعيل الإشعارات');}).catch(function(e){b.disabled=false;fail(e);});};
+window.pushCard=function(){var st=pushState();
+  if(st==='granted')return '<div class="note ok row between"><span>🔔 الإشعارات مفعّلة على هذا الجهاز</span><button class="btn sec sm" onclick="pushTest(this)">إشعار تجريبي</button></div>';
+  if(st==='denied')return '<div class="note org">🔕 الإشعارات محظورة على هذا الجهاز. اسمح بها من إعدادات المتصفح أو التطبيق للموقع kalfahmi.com ثم أعد فتح التطبيق.</div>';
+  if(st==='no')return '';
+  return '<div class="note blue row between"><span>🔔 فعّل الإشعارات لتصلك رسائل الإدارة على جهازك حتى لو كان التطبيق مغلقاً'+(st==='ios'?' (على الآيفون: أضف التطبيق للشاشة الرئيسية أولاً)':'')+'</span><button class="btn sm" onclick="pushEnable(this)">تفعيل الإشعارات</button></div>';};
+function pushAsk(){var st=pushState();if(st==='granted'){pushSync().catch(function(){});return;}if(st!=='default')return;
+  try{var t=+localStorage.getItem('push_later')||0;if(Date.now()-t<3*864e5)return;}catch(e){}
+  if(document.querySelector('.mdl'))return;
+  var m=document.createElement('div');m.className='mdl pushask';
+  m.innerHTML='<div class="box2"><h3>🔔 تفعيل الإشعارات</h3><div>لتصلك رسائل الإدارة على جهازك فوراً مثل التطبيقات، حتى لو كان التطبيق مغلقاً.</div><div class="row"><button class="btn" onclick="pushEnable(this)">السماح بالإشعارات</button><button class="btn sec" id="pl">لاحقاً</button></div></div>';
+  document.body.appendChild(m);m.querySelector('#pl').onclick=function(){try{localStorage.setItem('push_later',Date.now());}catch(e){}m.remove();};}
+var _b2=buildNav;buildNav=function(){_b2();saveTok();setTimeout(pushAsk,2500);try{var q=new URLSearchParams(location.search);if(q.get('p')==='msgs'){history.replaceState(null,'',location.pathname);setTimeout(function(){go('msgs');},300);}}catch(e){}};
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.go==='msgs'&&TOKEN&&BOOT){go('msgs');msgPoll();}});
+var _lo=logout;logout=function(){var tk=TOKEN;try{if(pushOk()&&tk)navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(x){if(x)fetch('api/api.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'pushUnsub',p:{endpoint:x.endpoint}})});}).catch(function(){});}catch(e){}_lo();saveTok();};
 setInterval(msgPoll,60000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')msgPoll();});
 })();

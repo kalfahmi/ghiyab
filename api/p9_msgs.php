@@ -21,12 +21,14 @@ function msgSend_($u, $p) {
   $to = [];
   foreach ((array)($p['to'] ?? []) as $t) { $t = str_($t); if (isset($valid[$t]) && $t !== $u->username) $to[$t] = 1; }
   if (!$to) err_('اختر مستلماً واحداً على الأقل');
-  return withLock_(function () use ($u, $to, $text) {
+  $out = withLock_(function () use ($u, $to, $text) {
     $gid = substr(uuid_(), 0, 12); $at = now_(); $rows = [];
     foreach (array_keys($to) as $t) $rows[] = toRow_('Messages', ['id' => substr(uuid_(), 0, 12), 'gid' => $gid, 'at' => $at, 'sender' => $u->username, 'toUser' => $t, 'text' => $text, 'readAt' => '']);
     append_('Messages', $rows);
     return ['ok' => true, 'sent' => count($rows), 'gid' => $gid];
   });
+  try { $out['pushed'] = pushTo_(array_keys($to)); } catch (Throwable $e) { error_log('[ghiyab] push: ' . $e->getMessage()); }
+  return $out;
 }
 function msgMine_($u) {
   $names = userNames_(); $out = [];
@@ -75,4 +77,78 @@ function msgDel_($u, $p) {
     rewrite_('Messages', $keep);
     return ['ok' => true, 'deleted' => $n];
   });
+}
+
+/* ---------- إشعارات الجوال (Web Push بدون محتوى مشفّر: الجهاز يجلب الرسالة بنفسه) ---------- */
+function b64u_($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+function vapid_() {
+  $pem = propGet_('vapidPem');
+  if (!$pem) {
+    $k = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+    if (!$k || !openssl_pkey_export($k, $pem)) err_('تعذّر إنشاء مفاتيح الإشعارات');
+    propSet_('vapidPem', $pem);
+  }
+  $k = openssl_pkey_get_private($pem); $d = openssl_pkey_get_details($k);
+  $pub = "\x04" . str_pad($d['ec']['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['ec']['y'], 32, "\0", STR_PAD_LEFT);
+  return [$k, b64u_($pub)];
+}
+function derToRaw_($der) {
+  $o = 2; $out = '';
+  for ($i = 0; $i < 2; $i++) { $o++; $len = ord($der[$o]); $o++; $v = ltrim(substr($der, $o, $len), "\0"); $o += $len; $out .= str_pad($v, 32, "\0", STR_PAD_LEFT); }
+  return $out;
+}
+function vapidJwt_($aud, $k) {
+  $h = b64u_(json_encode(['typ' => 'JWT', 'alg' => 'ES256']));
+  $p = b64u_(json_encode(['aud' => $aud, 'exp' => time() + 43200, 'sub' => 'https://kalfahmi.com/ghiyab/']));
+  openssl_sign("$h.$p", $der, $k, OPENSSL_ALGO_SHA256);
+  return "$h.$p." . b64u_(derToRaw_($der));
+}
+function pushHostOk_($url) {
+  $p = parse_url($url);
+  if (($p['scheme'] ?? '') !== 'https' || empty($p['host'])) return false;
+  return (bool)preg_match('/(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/i', $p['host']);
+}
+function pushKey_($u, $p) { return ['key' => vapid_()[1]]; }
+function pushSub_($u, $p) {
+  $s = (array)($p['sub'] ?? []); $ep = str_($s['endpoint'] ?? ''); $keys = (array)($s['keys'] ?? []);
+  if (!pushHostOk_($ep)) err_('عنوان الإشعارات غير مدعوم');
+  return withLock_(function () use ($u, $ep, $keys) {
+    $L = array_values(array_filter(read_('PushSubs'), function ($x) use ($ep) { return $x->endpoint !== $ep; }));
+    $L[] = (object)['username' => $u->username, 'endpoint' => $ep, 'p256dh' => str_($keys['p256dh'] ?? ''), 'auth' => str_($keys['auth'] ?? ''), 'at' => now_(), 'ua' => substr(str_($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 200)];
+    rewrite_('PushSubs', $L);
+    return ['ok' => true];
+  });
+}
+function pushUnsub_($u, $p) {
+  $ep = str_($p['endpoint'] ?? '');
+  return withLock_(function () use ($u, $ep) {
+    $L = read_('PushSubs'); $K = array_values(array_filter($L, function ($x) use ($ep, $u) { return !($x->endpoint === $ep && $x->username === $u->username); }));
+    if (count($K) !== count($L)) rewrite_('PushSubs', $K);
+    return ['ok' => true];
+  });
+}
+function pushTest_($u, $p) { return ['sent' => pushTo_([$u->username])]; }
+function pushTo_($users) {
+  $want = array_flip($users); $subs = array_values(array_filter(read_('PushSubs'), function ($x) use ($want) { return isset($want[$x->username]) && pushHostOk_($x->endpoint); }));
+  if (!$subs || !function_exists('curl_multi_init')) return 0;
+  [$k, $pub] = vapid_(); $jwt = []; $mh = curl_multi_init(); $hs = [];
+  foreach ($subs as $i => $s) {
+    $pp = parse_url($s->endpoint); $aud = 'https://' . $pp['host'];
+    if (!isset($jwt[$aud])) $jwt[$aud] = vapidJwt_($aud, $k);
+    $ch = curl_init($s->endpoint);
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 4,
+      CURLOPT_HTTPHEADER => ['TTL: 86400', 'Urgency: high', 'Content-Length: 0', 'Authorization: vapid t=' . $jwt[$aud] . ', k=' . $pub]]);
+    curl_multi_add_handle($mh, $ch); $hs[$i] = $ch;
+  }
+  do { $st = curl_multi_exec($mh, $run); if ($run) curl_multi_select($mh, 1); } while ($run && $st === CURLM_OK);
+  $ok = 0; $dead = [];
+  foreach ($hs as $i => $ch) {
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    if ($code >= 200 && $code < 300) $ok++; elseif ($code === 404 || $code === 410) $dead[$subs[$i]->endpoint] = 1;
+    elseif ($code) error_log('[ghiyab] push ' . $code . ' ' . substr((string)curl_multi_getcontent($ch), 0, 200));
+    curl_multi_remove_handle($mh, $ch); curl_close($ch);
+  }
+  curl_multi_close($mh);
+  if ($dead) withLock_(function () use ($dead) { rewrite_('PushSubs', array_values(array_filter(read_('PushSubs'), function ($x) use ($dead) { return !isset($dead[$x->endpoint]); }))); });
+  return $ok;
 }

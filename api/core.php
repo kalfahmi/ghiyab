@@ -31,8 +31,9 @@ $SHEETS = [
   'Dismissals'   => ['id', 'date', 'studentId', 'studentName', 'classLabel', 'time', 'note', 'role', 'by', 'at', 'mins'],
   'Messages'     => ['id', 'gid', 'at', 'sender', 'toUser', 'text', 'readAt'],
   'PushSubs'     => ['username', 'endpoint', 'p256dh', 'auth', 'at', 'ua'],
+  'PushQ'        => ['id', 'username', 'at', 'title', 'body', 'page', 'sent'],
 ];
-const SCHEMA_V = '3';
+const SCHEMA_V = '4';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];

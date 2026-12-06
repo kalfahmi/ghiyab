@@ -2890,8 +2890,9 @@ function pushAsk(){var st=pushState();if(st==='granted'){pushSync().catch(functi
   var m=document.createElement('div');m.className='mdl pushask';
   m.innerHTML='<div class="box2"><h3>🔔 تفعيل الإشعارات</h3><div>لتصلك رسائل الإدارة على جهازك فوراً مثل التطبيقات، حتى لو كان التطبيق مغلقاً.</div><div class="row"><button class="btn" onclick="pushEnable(this)">السماح بالإشعارات</button><button class="btn sec" id="pl">لاحقاً</button></div></div>';
   document.body.appendChild(m);m.querySelector('#pl').onclick=function(){try{localStorage.setItem('push_later',Date.now());}catch(e){}m.remove();};}
-var _b2=buildNav;buildNav=function(){_b2();saveTok();setTimeout(pushAsk,2500);try{var q=new URLSearchParams(location.search);if(q.get('p')==='msgs'){history.replaceState(null,'',location.pathname);setTimeout(function(){go('msgs');},300);}}catch(e){}};
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.go==='msgs'&&TOKEN&&BOOT){go('msgs');msgPoll();}});
+var _b2=buildNav;buildNav=function(){_b2();saveTok();setTimeout(pushAsk,2500);try{var q=new URLSearchParams(location.search),pq=q.get('p');if(pq){history.replaceState(null,'',location.pathname);setTimeout(function(){goPush(pq);},300);}}catch(e){}};
+window.goPush=function(pg){var l=navItems();if(pg==='wait')pg=l.indexOf('period')>=0?'period':l[0];if(pg==='referrals'&&l.indexOf('referrals')<0)pg=l.indexOf('beh')>=0?'beh':l[0];if(l.indexOf(pg)<0)pg=l[0];go(pg);if(pg==='msgs')msgPoll();};
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.go&&TOKEN&&BOOT)goPush(e.data.go);});
 var _lo=logout;logout=function(){var tk=TOKEN;try{if(pushOk()&&tk)navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(x){if(x)fetch('api/api.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'pushUnsub',p:{endpoint:x.endpoint}})});}).catch(function(){});}catch(e){}_lo();saveTok();};
 setInterval(msgPoll,60000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')msgPoll();});

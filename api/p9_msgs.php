@@ -27,7 +27,7 @@ function msgSend_($u, $p) {
     append_('Messages', $rows);
     return ['ok' => true, 'sent' => count($rows), 'gid' => $gid];
   });
-  try { $out['pushed'] = pushTo_(array_keys($to)); } catch (Throwable $e) { error_log('[ghiyab] push: ' . $e->getMessage()); }
+  try { $out['pushed'] = pushNotify_(array_keys($to), '✉️ من: ' . (userNames_()[$u->username] ?? $u->username), mb_substr($text, 0, 300), 'msgs'); } catch (Throwable $e) { error_log('[ghiyab] push: ' . $e->getMessage()); }
   return $out;
 }
 function msgMine_($u) {
@@ -128,6 +128,7 @@ function pushUnsub_($u, $p) {
   });
 }
 function pushTest_($u, $p) {
+  pushQueue_([$u->username], '🔔 إشعار تجريبي', 'الإشعارات تعمل على هذا الجهاز', 'msgs');
   $mine = array_values(array_filter(read_('PushSubs'), function ($x) use ($u) { return $x->username === $u->username; }));
   $ep = str_($p['endpoint'] ?? ''); $diag = [];
   $sent = pushTo_([$u->username], $diag);
@@ -157,4 +158,52 @@ function pushTo_($users, &$diag = null) {
   curl_multi_close($mh);
   if ($dead) withLock_(function () use ($dead) { rewrite_('PushSubs', array_values(array_filter(read_('PushSubs'), function ($x) use ($dead) { return !isset($dead[$x->endpoint]); }))); });
   return $ok;
+}
+
+/* طابور الإشعارات: يُحفظ النص في الخادم، والجهاز يسحبه عند وصول الإشعار */
+function pushQueue_($users, $title, $body, $page) {
+  if (!$users) return;
+  $at = now_(); $rows = [];
+  foreach (array_unique($users) as $x) $rows[] = toRow_('PushQ', ['id' => substr(uuid_(), 0, 10), 'username' => $x, 'at' => $at, 'title' => $title, 'body' => $body, 'page' => $page, 'sent' => '']);
+  $old = date('Y-m-d', strtotime(today_() . ' -2 day'));
+  $L = read_('PushQ');
+  if ($L && strcmp(substr($L[0]->at, 0, 10), $old) < 0) { withLock_(function () use ($old) { rewrite_('PushQ', array_values(array_filter(read_('PushQ'), function ($q) use ($old) { return strcmp(substr($q->at, 0, 10), $old) >= 0; }))); }); }
+  append_('PushQ', $rows);
+}
+function pushNotify_($users, $title, $body, $page) {
+  $users = array_values(array_unique(array_filter($users)));
+  if (!$users) return 0;
+  pushQueue_($users, $title, $body, $page);
+  return pushTo_($users);
+}
+function pushPull_($u, $p) {
+  return withLock_(function () use ($u) {
+    $L = read_('PushQ'); $out = []; $ch = false;
+    foreach ($L as $q) if ($q->username === $u->username && $q->sent === '') { $q->sent = now_(); $ch = true; $out[] = ['title' => $q->title, 'body' => $q->body, 'page' => $q->page, 'tag' => $q->id]; }
+    if ($ch) rewrite_('PushQ', $L);
+    return ['list' => array_slice(array_reverse($out), 0, 4)];
+  });
+}
+/* رصد الأحداث الجديدة (إحالات، حصص انتظار) بالمقارنة قبل الإجراء وبعده */
+function pushSnap_() {
+  $r = []; foreach (read_('Referrals') as $x) $r[$x->id] = 1;
+  $s = []; foreach (read_('Substitutes') as $x) if (truthy_($x->sub)) $s[$x->date . '|' . $x->period . '|' . $x->classKey . '|' . $x->sub] = 1;
+  return ['r' => $r, 's' => $s];
+}
+function pushDiff_($snap) {
+  $users = null; $names = userNames_(); $sm = studentMap_();
+  foreach (read_('Referrals') as $r) {
+    if (isset($snap['r'][$r->id]) || $r->status !== 'open') continue;
+    if ($users === null) $users = af_(read_('Users'), function ($x) { return $x->active !== '0' && ($x->role === 'deputy' || $x->role === 'counselor'); });
+    $to = []; foreach ($users as $x) if ($x->role === $r->target && canHandleRef_($x, $r)) $to[] = $x->username;
+    $st = $sm[$r->studentId] ?? null;
+    $body = ($st ? $st->name . ' – ' . classInfo_($st->classKey)['label'] : 'طالب') . "\n" . 'السبب: ' . mb_substr(refNote_($r->reason) ?: '—', 0, 160) . "\n" . 'من: ' . ($names[$r->by] ?? $r->by);
+    pushNotify_($to, $r->target === 'deputy' ? '📨 إحالة طالب إلى الوكيل' : '📨 إحالة طالب إلى الموجه الطلابي', $body, 'referrals');
+  }
+  foreach (read_('Substitutes') as $x) {
+    if (!truthy_($x->sub) || strcmp($x->date, today_()) < 0) continue;
+    $k = $x->date . '|' . $x->period . '|' . $x->classKey . '|' . $x->sub;
+    if (isset($snap['s'][$k])) continue;
+    pushNotify_([$x->sub], '📌 حصة انتظار' . ($x->date === today_() ? ' اليوم' : ' – ' . $x->date), 'الحصة ' . $x->period . ' – الفصل ' . classInfo_($x->classKey)['label'] . ' بدلاً من ' . ($names[$x->teacher] ?? $x->teacher), 'wait');
+  }
 }

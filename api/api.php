@@ -27,7 +27,7 @@ $ACTIONS = [
   'students' => 'listStudents_', 'saveStudent' => 'saveStudent_',
   'importStudents' => 'importStudents_', 'importPhones' => 'importPhones_', 'importSchedule' => 'importSchedule_',
   'calendar' => 'getCalendar_', 'saveCalendar' => 'saveCalendar_', 'schedule' => 'getSchedule_',
-  'setPastOpen' => 'setPastOpen_', 'attBoard' => 'attBoard_', 'attExcuse' => 'attExcuse_', 'attMark' => 'attMark_', 'actDedupe' => 'actDedupe_', 'msgTargets' => 'msgTargets_', 'msgSend' => 'msgSend_', 'msgInbox' => 'msgInbox_', 'msgUnread' => 'msgUnread_', 'msgRead' => 'msgRead_', 'msgSent' => 'msgSent_', 'msgDel' => 'msgDel_', 'pushKey' => 'pushKey_', 'pushSub' => 'pushSub_', 'pushUnsub' => 'pushUnsub_', 'pushTest' => 'pushTest_',
+  'setPastOpen' => 'setPastOpen_', 'attBoard' => 'attBoard_', 'attExcuse' => 'attExcuse_', 'attMark' => 'attMark_', 'actDedupe' => 'actDedupe_', 'msgTargets' => 'msgTargets_', 'msgSend' => 'msgSend_', 'msgInbox' => 'msgInbox_', 'msgUnread' => 'msgUnread_', 'msgRead' => 'msgRead_', 'msgSent' => 'msgSent_', 'msgDel' => 'msgDel_', 'pushKey' => 'pushKey_', 'pushSub' => 'pushSub_', 'pushUnsub' => 'pushUnsub_', 'pushTest' => 'pushTest_', 'pushPull' => 'pushPull_',
   'lateBoard' => 'lateBoard_', 'attLog' => 'attLog_', 'behComp' => 'behComp_', 'behBoard' => 'behBoard_', 'behLog' => 'behLog_', 'behApply' => 'behApply_',
   'myWait' => 'myWait_', 'waitAck' => 'waitAck_', 'pledgeSave' => 'pledgeSave_', 'pledgeDel' => 'pledgeDel_', 'wipeData' => 'wipeData_', 'periodUnex' => 'periodUnex_', 'todayList' => 'todayList_',
 ];
@@ -49,8 +49,10 @@ function api($token, $action, $p) {
     if (!$fn) return ['error' => 'إجراء غير معروف'];
     $sweep = function () { try { behRefSweep_(); } catch (Throwable $e) { error_log('[ghiyab] behRefSweep: ' . $e->getMessage()); } };
     $sweep();
+    $snap = null; if (!in_array($action, ['backupRestore', 'wipeData'], true)) try { $snap = pushSnap_(); } catch (Throwable $e) {}
     $out = $fn($user, $p);
     if (in_array($action, ['quickRef', 'addAction', 'behViol'], true)) $sweep();
+    if ($snap) { try { pushDiff_($snap); } catch (Throwable $e) { error_log('[ghiyab] pushDiff: ' . $e->getMessage()); } }
     return $out;
   } catch (Throwable $e) {
     if (!($e instanceof Exception) || $e instanceof PDOException || $e instanceof ErrorException) error_log('[ghiyab] ' . $action . ': ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());

@@ -2879,6 +2879,7 @@ window.pushTest=function(b){if(b)b.disabled=true;var L=[],add=function(k,v,ok){L
     (r.diag||[]).forEach(function(d){add('رد '+d.host,d.code?(d.code+(d.code>=200&&d.code<300?' ✔':'')):('خطأ اتصال: '+d.err),d.code>=200&&d.code<300);if(d.body&&!(d.code>=200&&d.code<300))add('التفاصيل',d.body.slice(0,160),false);});
     show();}).catch(function(e){add('توقف الفحص',String(e&&e.message||e),false);show();});};
 window.pushCard=function(){var st=pushState();
+  if(/EdgA\//.test(navigator.userAgent))return '<div class="note org">🔕 متصفح Edge على أندرويد لا يوصل الإشعارات. ثبّت التطبيق من متصفح Chrome لتصلك الإشعارات.</div>';
   if(st==='granted')return '<div class="note ok row between"><span>🔔 الإشعارات مفعّلة على هذا الجهاز</span><button class="btn sec sm" onclick="pushTest(this)">🔧 إشعار تجريبي وفحص</button></div>';
   if(st==='denied')return '<div class="note org">🔕 الإشعارات محظورة على هذا الجهاز. اسمح بها من إعدادات المتصفح أو التطبيق للموقع kalfahmi.com ثم أعد فتح التطبيق. <button class="btn sec sm" onclick="pushTest(this)">🔧 فحص</button></div>';
   if(st==='no')return '';

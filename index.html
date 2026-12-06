@@ -2684,10 +2684,10 @@ function dAuto(){
   var s=STATE.d,ids=s.data.students.filter(function(x){return x.status==='A'||x.status==='L';}).map(function(x){return x.id;});
   var ex=s.data.students.filter(function(x){return x.status==='E';}).map(function(x){return x.id;});
   window._dP={classKey:s.classKey,date:s.date,round:s.round,absent:ids,excused:ex};s.dirty=(s.dirty||0)+1;
-  clearTimeout(window._dT);window._dT=setTimeout(dFlushNow,600);
+  clearTimeout(window._dTm);window._dTm=setTimeout(dFlushNow,600);
 }
 function dFlushNow(force){
-  clearTimeout(window._dT);window._dT=0;
+  clearTimeout(window._dTm);window._dTm=0;
   if(force===1){var s0=STATE.d;window._dP={classKey:s0.classKey,date:s0.date,round:s0.round,absent:[],excused:[]};s0.dirty=(s0.dirty||0)+1;}
   var P=window._dP;if(!P)return;window._dP=null;var s=STATE.d,ver=s.dirty;
   call('saveDaily',P).then(function(){

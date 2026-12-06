@@ -2784,5 +2784,75 @@ behCardApply=function(b){var x=STATE.bref;if(!x||!x.logged)return _ba(b);if(!con
   call('behApply',{id:STATE.sid,vid:x.id,rid:x.rid}).then(function(){toast('أُغلقت الإحالة');CC={};pageStudent();}).catch(function(e){fail(e);b.disabled=false;});};
 })();
 </script>
+<style>
+@media(min-width:900px){#side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}#nav{flex:1 0 auto}}
+@media(min-width:900px) and (max-height:820px){#side{padding:12px 10px}#side .brand{padding:0 8px 8px}#nav a{padding:8px 12px;font-size:15px}}
+@media(min-width:900px) and (max-height:620px){#nav a{padding:6px 10px;font-size:14px}#side .brand div{display:none}}
+.msgc{border:1px solid #E3EAEE;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;background:#fff}
+.msgc.un{border-color:#2B7BBF;background:#F2F8FD}
+.msgc .mt{white-space:pre-wrap;line-height:1.8;font-size:15px}
+.mpick{max-height:300px;overflow:auto;border:1px solid #E3EAEE;border-radius:12px;padding:6px}
+.mpick label{display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px solid #F1F4F6;cursor:pointer}
+.mpick label:last-child{border-bottom:0}
+.rd{color:var(--okink);font-weight:700}.nrd{color:#C0392B}
+</style>
+<script>
+(function(){
+PAGES.msgs=['رسائل الإدارة',function(a){pageMsgs(a);}];PAGE_IC.msgs='✉️';
+var _n=navItems;navItems=function(){var l=_n();if(l.indexOf('msgs')<0){var i=l.indexOf('account');if(i<0)l.push('msgs');else l.splice(i,0,'msgs');}return l;};
+var _b=buildNav;buildNav=function(){_b();var a=document.querySelector('#nav a[data-p="msgs"]');if(a&&!$('dot_msgs')){var d=document.createElement('span');d.className='dot';d.id='dot_msgs';d.style.display='none';a.appendChild(d);}msgPoll();};
+var TPL=['يرجى رصد الغياب اليومي لفصولكم الآن.','لديك حصة انتظار، نأمل الاطلاع على حصص الانتظار في التطبيق.','لم يتم رصد حضور الحصة، نأمل رصدها الآن.','نأمل الحضور إلى الإدارة.'];
+var GR=[['all','الجميع',function(){return true;}],['teacher','المعلمون',function(x){return x.role==='teacher';}],['staff','الإداريون',function(x){return x.role==='staff'||x.role==='late'||x.role==='viewer';}],['deputy','الوكلاء',function(x){return x.role==='deputy';}],['counselor','المرشدون',function(x){return x.role==='counselor';}]];
+window.pageMsgs=function(){STATE.mt=STATE.mt||(BOOT.user.mgr||['admin','principal','deputy'].indexOf(BOOT.user.role)>=0?'send':'in');msgDraw();};
+function canSend(){return ['admin','principal','deputy'].indexOf(BOOT.user.role)>=0;}
+function tabs(){if(!canSend())return '';return '<div class="chips">'+[['send','✏️ رسالة جديدة'],['sent','📤 المرسلة'],['in','📥 الوارد']].map(function(t){return '<button class="chip'+(STATE.mt===t[0]?' on':'')+'" onclick="STATE.mt=\''+t[0]+'\';msgDraw()">'+t[1]+'</button>';}).join('')+'</div>';}
+window.msgDraw=function(){if(!canSend())STATE.mt='in';loading();
+  if(STATE.mt==='send')return call('msgTargets',{}).then(function(r){STATE.mu=r.users;STATE.msel=STATE.msel||{};drawSend();}).catch(fail);
+  if(STATE.mt==='sent')return call('msgSent',{}).then(drawSent).catch(fail);
+  call('msgInbox',{}).then(drawIn).catch(fail);};
+function drawSend(){
+  var html=tabs()+'<div class="card" style="display:flex;flex-direction:column;gap:10px"><h3>رسالة جديدة</h3>'+
+   '<div class="chips">'+TPL.map(function(t,i){return '<button class="chip" style="height:auto;padding:6px 12px;font-size:13px" onclick="$(\'mtx\').value=MTPL['+i+']">'+h(t)+'</button>';}).join('')+'</div>'+
+   '<textarea id="mtx" class="inp" rows="4" placeholder="اكتب نص الرسالة"></textarea>'+
+   '<b>المستلمون <span id="mcnt" class="badge">0</span></b><div class="chips">'+GR.map(function(g,i){return '<button class="chip" onclick="mGrp('+i+')">'+g[1]+'</button>';}).join('')+'<button class="chip" onclick="mGrp(-1)">إلغاء التحديد</button></div>'+
+   '<input id="mq" class="inp" placeholder="🔍 بحث بالاسم" oninput="mList()"><div id="mpick" class="mpick"></div>'+
+   '<button class="btn" id="msb" onclick="mSend(this)">📨 إرسال الرسالة</button></div>';
+  $('view').innerHTML=html;mList();}
+window.MTPL=TPL;
+window.mList=function(){var q=($('mq')&&$('mq').value||'').trim(),S=STATE.msel;
+  $('mpick').innerHTML=STATE.mu.filter(function(x){return !q||x.name.indexOf(q)>=0;}).map(function(x){return '<label><input type="checkbox" '+(S[x.u]?'checked':'')+' onchange="mTog(\''+h(x.u)+'\',this.checked)"><span style="flex:1"><b>'+h(x.name)+'</b> <span class="muted">'+h(x.roleName)+'</span></span></label>';}).join('')||'<div class="muted">لا يوجد</div>';mCnt();};
+window.mTog=function(u,v){if(v)STATE.msel[u]=1;else delete STATE.msel[u];mCnt();};
+function mCnt(){var e=$('mcnt');if(e)e.textContent=Object.keys(STATE.msel).length;}
+window.mGrp=function(i){if(i<0)STATE.msel={};else STATE.mu.forEach(function(x){if(GR[i][2](x))STATE.msel[x.u]=1;});mList();};
+window.mSend=function(b){var t=$('mtx').value.trim(),to=Object.keys(STATE.msel);if(!t){toast('اكتب نص الرسالة');return;}if(!to.length){toast('اختر المستلمين');return;}
+  b.disabled=true;call('msgSend',{text:t,to:to}).then(function(r){toast('أُرسلت إلى '+r.sent+' مستلماً');STATE.msel={};STATE.mt='sent';msgDraw();}).catch(function(e){b.disabled=false;fail(e);});};
+function drawSent(r){
+  var html=tabs()+'<div class="card"><div class="row between"><h3>الرسائل المرسلة</h3><button class="btn sec sm" onclick="msgDraw()">تحديث</button></div>'+(r.list.length?'':'<div class="muted">لا توجد رسائل مرسلة.</div>')+'<div style="display:flex;flex-direction:column;gap:10px">'+
+  r.list.map(function(g){var all=g.read===g.total;
+    return '<div class="msgc"><div class="row between"><span class="muted">'+h(g.at)+(g.mine?'':' · من '+h(g.from))+'</span><span class="badge" style="background:'+(all?'#E7F6EC;color:#1E7B3C':'#FFF1E0;color:#9A4B00')+'">قرأها '+g.read+' من '+g.total+'</span></div><div class="mt">'+h(g.text)+'</div>'+
+     '<details><summary style="cursor:pointer;color:var(--blue)">المستلمون</summary>'+g.to.map(function(t){return '<div class="row between" style="padding:3px 0;border-bottom:1px solid #F1F4F6"><span>'+h(t.name)+'</span>'+(t.readAt?'<span class="rd">✔ قرأت · '+h(t.readAt.slice(11)||t.readAt)+'</span>':'<span class="nrd">لم يقرأ بعد</span>')+'</div>';}).join('')+'</details>'+
+     (g.canDel?'<div><button class="btn sec sm" style="color:#C0392B" onclick="mDel(\''+h(g.gid)+'\',this)">حذف</button></div>':'')+'</div>';}).join('')+'</div></div>';
+  $('view').innerHTML=html;}
+window.mDel=function(g,b){if(!confirm('حذف الرسالة من عند جميع المستلمين؟'))return;b.disabled=true;call('msgDel',{gid:g}).then(function(){toast('حُذفت');msgDraw();}).catch(function(e){b.disabled=false;fail(e);});};
+function drawIn(r){var un=r.list.filter(function(m){return !m.readAt;}).length;
+  var html=tabs()+'<div class="card"><div class="row between"><h3>الرسائل الواردة</h3>'+(un?'<button class="btn sec sm" onclick="mReadAll(this)">✔ تعليم الكل كمقروء</button>':'')+'</div>'+(r.list.length?'':'<div class="muted">لا توجد رسائل.</div>')+'<div style="display:flex;flex-direction:column;gap:10px">'+
+  r.list.map(function(m){return '<div class="msgc'+(m.readAt?'':' un')+'"><div class="row between"><b>من: '+h(m.from)+'</b><span class="muted">'+h(m.at)+'</span></div><div class="mt">'+h(m.text)+'</div>'+(m.readAt?'<span class="rd" style="font-size:13px">✔ قرأت</span>':'<div><button class="btn sm" onclick="mRead([\''+h(m.id)+'\'],this)">✔ قرأت</button></div>')+'</div>';}).join('')+'</div></div>';
+  $('view').innerHTML=html;msgDot(un);}
+window.mRead=function(ids,b){if(b)b.disabled=true;return call('msgRead',{ids:ids}).then(function(){if(PAGE==='msgs'&&STATE.mt==='in')msgDraw();msgPoll();});};
+window.mReadAll=function(b){b.disabled=true;call('msgRead',{all:1}).then(function(){msgDraw();msgPoll();}).catch(fail);};
+function msgDot(n){var e=$('dot_msgs');if(e){e.textContent=n>99?'99+':n;e.style.display=n?'':'none';}}
+var shown={},busy=false;
+window.msgPoll=function(){if(!TOKEN||!BOOT||busy||document.visibilityState==='hidden')return;busy=true;
+  call('msgUnread',{}).then(function(r){busy=false;msgDot(r.n);var nw=r.list.filter(function(m){return !shown[m.id];});if(nw.length&&!document.querySelector('.mdl.msgpop'))msgPop(nw);}).catch(function(){busy=false;});};
+function msgPop(L){L.forEach(function(m){shown[m.id]=1;});
+  var m=document.createElement('div');m.className='mdl msgpop';
+  m.innerHTML='<div class="box2"><h3>✉️ رسالة من الإدارة</h3>'+L.map(function(x){return '<div class="msgc un"><div class="row between"><b>من: '+h(x.from)+'</b><span class="muted">'+h(x.at)+'</span></div><div class="mt">'+h(x.text)+'</div></div>';}).join('')+'<div class="row"><button class="btn" id="mrd">✔ قرأت</button><button class="btn sec" id="mlt">لاحقاً</button></div></div>';
+  document.body.appendChild(m);
+  m.querySelector('#mlt').onclick=function(){m.remove();};
+  m.querySelector('#mrd').onclick=function(){this.disabled=true;mRead(L.map(function(x){return x.id;})).then(function(){m.remove();}).catch(function(e){fail(e);m.remove();});};}
+setInterval(msgPoll,60000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')msgPoll();});
+})();
+</script>
 </body>
 </html>

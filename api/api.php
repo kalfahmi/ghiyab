@@ -12,7 +12,7 @@ set_error_handler(function ($no, $str, $file, $line) {
 });
 require __DIR__ . '/core.php';
 if (!empty(cfg_()['today'])) { $GLOBALS['TODAY_OVERRIDE'] = cfg_()['today']; $GLOBALS['HHMM_OVERRIDE'] = cfg_()['hhmm'] ?? '09:30'; } // للاختبار فقط
-foreach (['p1_base', 'p2_main', 'p3_refs', 'p4_followup', 'p5_reports', 'p6_misc', 'p7_admin', 'p8_boards'] as $__f) require __DIR__ . '/' . $__f . '.php';
+foreach (['p1_base', 'p2_main', 'p3_refs', 'p4_followup', 'p5_reports', 'p6_misc', 'p7_admin', 'p8_boards', 'p9_msgs'] as $__f) require __DIR__ . '/' . $__f . '.php';
 
 $ACTIONS = [
   'online' => 'online_', 'permAck' => 'permAck_',
@@ -27,7 +27,7 @@ $ACTIONS = [
   'students' => 'listStudents_', 'saveStudent' => 'saveStudent_',
   'importStudents' => 'importStudents_', 'importPhones' => 'importPhones_', 'importSchedule' => 'importSchedule_',
   'calendar' => 'getCalendar_', 'saveCalendar' => 'saveCalendar_', 'schedule' => 'getSchedule_',
-  'setPastOpen' => 'setPastOpen_', 'attBoard' => 'attBoard_', 'attExcuse' => 'attExcuse_', 'attMark' => 'attMark_', 'actDedupe' => 'actDedupe_',
+  'setPastOpen' => 'setPastOpen_', 'attBoard' => 'attBoard_', 'attExcuse' => 'attExcuse_', 'attMark' => 'attMark_', 'actDedupe' => 'actDedupe_', 'msgTargets' => 'msgTargets_', 'msgSend' => 'msgSend_', 'msgInbox' => 'msgInbox_', 'msgUnread' => 'msgUnread_', 'msgRead' => 'msgRead_', 'msgSent' => 'msgSent_', 'msgDel' => 'msgDel_',
   'lateBoard' => 'lateBoard_', 'attLog' => 'attLog_', 'behComp' => 'behComp_', 'behBoard' => 'behBoard_', 'behLog' => 'behLog_', 'behApply' => 'behApply_',
   'myWait' => 'myWait_', 'waitAck' => 'waitAck_', 'pledgeSave' => 'pledgeSave_', 'pledgeDel' => 'pledgeDel_', 'wipeData' => 'wipeData_', 'periodUnex' => 'periodUnex_', 'todayList' => 'todayList_',
 ];
@@ -37,6 +37,7 @@ function api($token, $action, $p) {
   resetCache_();
   try {
     $p = is_array($p) ? $p : [];
+    if (propGet_('schemaV') !== SCHEMA_V) { ensureSchema_(); propSet_('schemaV', SCHEMA_V); }
     if ($action === 'loginNames') return loginNames_();
     if ($action === 'login') return login_($p);
     $user = auth_($token);

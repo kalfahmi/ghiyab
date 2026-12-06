@@ -29,7 +29,9 @@ $SHEETS = [
   'Pledges'      => ['id', 'date', 'studentId', 'kind', 'parent', 'pid', 'sig', 'by', 'at', 'note'],
   'Visits'       => ['id', 'date', 'time', 'visitor', 'reason', 'studentId', 'studentName', 'classLabel', 'by', 'at', 'rel'],
   'Dismissals'   => ['id', 'date', 'studentId', 'studentName', 'classLabel', 'time', 'note', 'role', 'by', 'at', 'mins'],
+  'Messages'     => ['id', 'gid', 'at', 'sender', 'toUser', 'text', 'readAt'],
 ];
+const SCHEMA_V = '2';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];

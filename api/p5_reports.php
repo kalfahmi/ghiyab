@@ -173,7 +173,7 @@ function teacherReport_($u, $p) {
   $flags = []; foreach (read_('TeacherFlags') as $r) if (isset($dset[$r->date])) { if (!isset($flags[$r->teacher])) $flags[$r->teacher] = ['L' => 0, 'N' => 0]; if (isset($flags[$r->teacher][$r->kind])) $flags[$r->teacher][$r->kind]++; }
   $byDay = []; $weekly = [];
   foreach (read_('Schedule') as $r) { $byDay[$r->day][] = $r; $weekly[$r->teacher] = ($weekly[$r->teacher] ?? 0) + 1; }
-  $exp = []; $rec = []; $st = []; $sch = [];
+  $exp = []; $rec = []; $st = []; $sch = []; $wt = [];
   foreach ($days as $d) {
     $w = wday_($d); $n = periodsOn_($d); $dm = $d === $t0 ? dueMap_($d) : null; $A = $abs[$d] ?? []; $S = $subs[$d] ?? [];
     foreach ($A as $t => $ar) { $t = (string)$t; if (!isset($st[$t])) $st[$t] = ['A' => 0, 'E' => 0, 'L' => 0, 'LM' => 0, 'X' => 0]; if ($ar->status === 'E') $st[$t]['E']++; elseif ($ar->status === 'L') { $st[$t]['L']++; $st[$t]['LM'] += lateMin_($d, $ar->time); } elseif ($ar->status === 'X') $st[$t]['X']++; else $st[$t]['A']++; }
@@ -182,14 +182,15 @@ function teacherReport_($u, $p) {
       $sch[$r->teacher] = ($sch[$r->teacher] ?? 0) + 1;
       $key = $r->classKey . '|' . $r->period; $t = ($S[$key] ?? '') ?: (offP_($A[$r->teacher] ?? null, $d, $r->period) ? '' : $r->teacher);
       if ($t === '') continue;
+      if (($S[$key] ?? '') !== '') $wt[$t] = ($wt[$t] ?? 0) + 1;
       $exp[$t] = ($exp[$t] ?? 0) + 1; if (isset($done[$d . '|' . $key])) $rec[$t] = ($rec[$t] ?? 0) + 1;
     }
   }
   $pc = function ($n) use ($base) { return jsRound_($n / $base * 1000) / 10; };
   $nd = count($days);
-  $rows = array_map(function ($t) use ($st, $exp, $rec, $flags, $nd, $pc, $weekly, $sch) {
+  $rows = array_map(function ($t) use ($st, $exp, $rec, $flags, $nd, $pc, $weekly, $sch, $wt) {
     $s = $st[$t->username] ?? ['A' => 0, 'E' => 0, 'L' => 0, 'LM' => 0, 'X' => 0]; $pres = max(0, $nd - $s['A'] - $s['E']); $e = $exp[$t->username] ?? 0; $r = $rec[$t->username] ?? 0; $f = $flags[$t->username] ?? ['L' => 0, 'N' => 0];
-    return ['u' => $t->username, 'name' => sn_($t->name), 'present' => $pres, 'presentPct' => $pc($pres), 'absent' => $s['A'], 'absentPct' => $pc($s['A']), 'excused' => $s['E'], 'excusedPct' => $pc($s['E']), 'weekly' => $weekly[$t->username] ?? 0, 'sched' => $sch[$t->username] ?? 0, 'expected' => $e, 'recorded' => $r, 'recPct' => $e ? jsRound_($r / $e * 1000) / 10 : 0, 'late' => $f['L'], 'noshow' => $f['N'], 'lateDays' => $s['L'], 'lateMin' => $s['LM'], 'early' => $s['X']];
+    return ['u' => $t->username, 'name' => sn_($t->name), 'present' => $pres, 'presentPct' => $pc($pres), 'absent' => $s['A'], 'absentPct' => $pc($s['A']), 'excused' => $s['E'], 'excusedPct' => $pc($s['E']), 'weekly' => $weekly[$t->username] ?? 0, 'sched' => $sch[$t->username] ?? 0, 'expected' => $e, 'wait' => $wt[$t->username] ?? 0, 'recorded' => $r, 'recPct' => $e ? jsRound_($r / $e * 1000) / 10 : 0, 'late' => $f['L'], 'noshow' => $f['N'], 'lateDays' => $s['L'], 'lateMin' => $s['LM'], 'early' => $s['X']];
   }, $teachers);
   return ['kind' => $per, 'title' => 'تقرير المعلمين', 'from' => $R['from'], 'to' => $R['to'], 'term' => $T ? ['n' => $T['n'], 'name' => $T['name']] : null, 'weekFrom' => weekNo_($R['from']), 'studyDays' => $nd, 'base' => $base, 'rows' => $rows, 'terms' => terms_(), 'settings' => settings_()];
 }

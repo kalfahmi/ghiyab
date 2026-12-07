@@ -98,10 +98,10 @@ function findStudents_($u, $p) {
 function canSeeRef_($u, $r) { return $u->role === 'principal' || canHandleRef_($u, $r); }
 
 function myDay_($u, $p) {
-  $date = today_(); $w = wday_($date);
+  $date = ($u->role === 'teacher' && truthy_($p['date'] ?? '')) ? perDate_($u, $p) : today_(); $w = wday_($date);
   $out = ['date' => $date, 'name' => $u->name, 'periods' => periodsOn_($date), 'cells' => (object)[], 'done' => 0, 'total' => 0, 'absent' => false];
   if ($w > 4 || !isStudyDay_($date)) { $out['periods'] = 0; return $out; }
-  if (teacherAbsentToday_($u)) { $out['absent'] = true; return $out; }
+  if (any_(read_('TeacherAbsence'), function ($r) use ($date, $u) { return $r->date === $date && $r->teacher === $u->username && $r->status !== 'E' && $r->status !== 'L' && $r->status !== 'X'; })) { $out['absent'] = true; return $out; }
   $done = []; $subs = []; $names = userNames_(); $cells = [];
   $me = first_(read_('TeacherAbsence'), function ($x) use ($date, $u) { return $x->date === $date && $x->teacher === $u->username && ($x->status === 'E' || $x->status === 'X'); });
   if ($me) $out['leftAt'] = $me->time ?: '';

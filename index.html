@@ -420,10 +420,10 @@ function pagePeriod(){
   if(BOOT.user.role!=='teacher'){renderPeriod();return;}
   loadMyDay().then(function(){var m=STATE.my;if(m&&m.absent){$('view').innerHTML='<div class="note red" style="font-size:22px;text-align:center;padding:30px">أنت متغيب اليوم – لا توجد حصص<div style="font-size:15px;font-weight:400;margin-top:8px">حصصك اليوم مُسندة للانتظار، ولا يمكن رصد الطلاب من حسابك.</div></div>';return;}if(m&&!m.total&&(m.sched||m.leftAt)){$('view').innerHTML='<div class="note '+(m.leftAt?'org':'blue')+'" style="font-size:18px;text-align:center;padding:24px">'+(m.leftAt?'أنت مستأذن اليوم من الساعة '+h(m.leftAt)+' – لا توجد حصص متبقية لك':'لا توجد حصص لك اليوم')+'</div>';return;}if(m&&m.total&&!STATE.p.picked){var ks=Object.keys(m.cells).map(Number).sort(function(a,b){return a-b;}),f=ks.filter(function(k){return !m.cells[k].done;})[0]||ks[0];STATE.p.period=f;STATE.p.classKey=m.cells[f].classKey;}renderPeriod();}).catch(fail);
 }
-function loadMyDay(){return call('myDay',{}).then(function(d){STATE.my=d;});}
+function loadMyDay(){return call('myDay',(BOOT.user.role==='teacher'&&BOOT.pastOpen&&STATE.pd)?{date:STATE.pd}:{}).then(function(d){STATE.my=d;});}
 function myGo(p,k){STATE.p.period=p;STATE.p.classKey=k;STATE.p.picked=1;renderPeriod();}
 function myDayTable(){var m=STATE.my,s=STATE.p;if(!m||!m.total)return '';
-  var r='<div class="card scroll"><h3 style="margin-bottom:8px">جدول حصصي اليوم</h3>'+(m.leftAt?'<div class="note org">أنت مستأذن اليوم من الساعة '+h(m.leftAt)+' – الحصص بعدها مُسندة للانتظار.</div>':'')+'<table class="fu"><tr><th style="text-align:right">المعلم</th>';
+  var r='<div class="card scroll"><h3 style="margin-bottom:8px">'+(m.date&&m.date!==BOOT.today?'جدول حصصي يوم '+dayName(m.date)+' '+hijri(m.date):'جدول حصصي اليوم')+'</h3>'+(m.leftAt?'<div class="note org">أنت مستأذن اليوم من الساعة '+h(m.leftAt)+' – الحصص بعدها مُسندة للانتظار.</div>':'')+'<table class="fu"><tr><th style="text-align:right">المعلم</th>';
   for(var i=1;i<=m.periods;i++) r+='<th class="muted">ح'+i+'</th>'+(i===3&&m.periods>3?'<th class="muted" style="font-size:11px">فسحة</th>':'');
   r+='<th class="muted">المرصود</th></tr><tr><td style="text-align:right;font-weight:700;white-space:nowrap">'+h(m.name)+'</td>';
   for(var i=1;i<=m.periods;i++){var c=m.cells[i],on=c&&i==s.period&&c.classKey===s.classKey;
@@ -994,9 +994,9 @@ function drawTRep(d){
   html+='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><b style="font-size:19px;color:var(--navy)">'+h(d.title)+'</b><span class="muted">'+rangeText(d)+'</span></div>';
   html=html.replace('class="sheet"','class="sheet land"');landPrint();html+='<div class="muted">أيام دراسية في الفترة: '+d.studyDays+' · النسب من الأيام الدراسية الفعلية للفصل ('+d.base+' يوماً) · عدد المعلمين: '+d.rows.length+'</div>'+(function(){var su=function(k){return d.rows.reduce(function(a,r){return a+(+r[k]||0);},0);},E=su('expected'),Rc=su('recorded');return '<div style="font-weight:800;color:var(--navy);margin:2px 0 4px">إجمالي الحصص المقررة في الفترة: '+su('sched')+' · الحصص الفعلية: '+E+' · المرصودة: '+Rc+' ('+(E?Math.round(Rc/E*1000)/10:0)+'%)</div><div class="muted noprint">زر واتساب بجانب اسم المعلم يرسل له ملخص تقريره.</div>';})();
   var td=function(n,p){return '<td><b>'+n+'</b><div class="muted" style="font-size:10px">'+p+'%</div></td>';};
-  html+='<table><tr><th>م</th><th style="text-align:right">المعلم</th><th>الحضور</th><th>الغياب</th><th>الاستئذان</th><th>الحصص المقررة</th><th>الحصص الفعلية</th><th>المرصودة</th><th>نسبة الرصد</th><th>أيام التأخر</th><th>دقائق التأخر</th><th>خروج مبكر</th><th>تأخر عن حصة</th><th>لم يحضر حصة</th></tr>'+
-    (d.rows.length?d.rows.map(function(r,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right;white-space:nowrap">'+h(r.name)+trWa(r,d)+'</td>'+td(r.present,r.presentPct)+td(r.absent,r.absentPct)+td(r.excused,r.excusedPct)+'<td>'+r.sched+'</td><td>'+r.expected+'</td><td>'+r.recorded+'</td><td><b style="color:'+(r.recPct>=90?'#1B7F4B':r.recPct>=60?'#B36200':'#C0392B')+'">'+r.recPct+'%</b></td><td>'+(r.lateDays||'—')+'</td><td>'+(r.lateMin||'—')+'</td><td>'+(r.early||'—')+'</td><td>'+(r.late||'—')+'</td><td>'+(r.noshow||'—')+'</td></tr>';}).join(''):'<tr><td colspan="14">لا يوجد معلمون</td></tr>')+'</table>';
-  html+='<div class="muted" style="font-size:10.5px">الحصص المقررة = حصص المعلم في جدوله خلال الفترة · الحصص الفعلية = ما درّسه فعلاً (تُستبعد حصص غيابه واستئذانه وتُضاف حصص الانتظار المسندة له). نسبة الرصد = المرصودة ÷ الحصص الفعلية. دقائق التأخر تُحسب من قبل بداية الحصة الأولى بـ15 دقيقة إلى وقت الحضور.</div>';
+  html+='<table><tr><th>م</th><th style="text-align:right">المعلم</th><th>الحضور</th><th>الغياب</th><th>الاستئذان</th><th>الحصص المقررة</th><th>الحصص الفعلية</th><th>حصص الانتظار</th><th>المرصودة</th><th>نسبة الرصد</th><th>أيام التأخر</th><th>دقائق التأخر</th><th>خروج مبكر</th><th>تأخر عن حصة</th><th>لم يحضر حصة</th></tr>'+
+    (d.rows.length?d.rows.map(function(r,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right;white-space:nowrap">'+h(r.name)+trWa(r,d)+'</td>'+td(r.present,r.presentPct)+td(r.absent,r.absentPct)+td(r.excused,r.excusedPct)+'<td>'+r.sched+'</td><td>'+r.expected+'</td><td>'+(r.wait||'—')+'</td><td>'+r.recorded+'</td><td><b style="color:'+(r.recPct>=90?'#1B7F4B':r.recPct>=60?'#B36200':'#C0392B')+'">'+r.recPct+'%</b></td><td>'+(r.lateDays||'—')+'</td><td>'+(r.lateMin||'—')+'</td><td>'+(r.early||'—')+'</td><td>'+(r.late||'—')+'</td><td>'+(r.noshow||'—')+'</td></tr>';}).join(''):'<tr><td colspan="15">لا يوجد معلمون</td></tr>')+'</table>';
+  html+='<div class="muted" style="font-size:10.5px">الحصص المقررة = حصص المعلم في جدوله خلال الفترة · الحصص الفعلية = ما درّسه فعلاً (تُستبعد حصص غيابه واستئذانه وتُضاف حصص الانتظار المسندة له) · حصص الانتظار = عدد حصص الانتظار التي أُسندت له خلال الفترة. نسبة الرصد = المرصودة ÷ الحصص الفعلية. دقائق التأخر تُحسب من قبل بداية الحصة الأولى بـ15 دقيقة إلى وقت الحضور.</div>';
   html+='<div style="flex:1"></div>'+sigEdu(S)+'</div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';
   $('view').innerHTML=html;
 }
@@ -2396,6 +2396,12 @@ tapLate=function(i,b){
 };PAGES.late[1]=pageLate;})();
 (function(){var _pp=pagePeriod;pagePeriod=function(){
   if(!adP()||!BOOT.classes.length)return _pp();
+  if(!isAd()){STATE.pd=STATE.pd||BOOT.today;STATE.p=STATE.p||{classKey:BOOT.classes[0].key,period:1};loading();
+    return loadMyDay().then(function(){var m=STATE.my,row=adDateRow('pd','STATE.p.picked=0;pagePeriod()');
+      if(m.absent){$('view').innerHTML=row+'<div class="note red" style="font-size:18px;text-align:center;padding:24px">أنت مسجّل غائباً في هذا اليوم – لا توجد حصص لك</div>';return;}
+      if(!m.total){$('view').innerHTML=row+'<div class="note blue" style="font-size:18px;text-align:center;padding:24px">لا توجد لك حصص في هذا اليوم'+(m.periods?'':' (ليس يوماً دراسياً)')+'. اختر تاريخاً آخر.</div>';return;}
+      var c=m.cells[STATE.p.period];if(!STATE.p.picked||!c||c.classKey!==STATE.p.classKey){var ks=Object.keys(m.cells).map(Number).sort(function(a,b){return a-b;}),f=ks.filter(function(k){return !m.cells[k].done;})[0]||ks[0];STATE.p.period=f;STATE.p.classKey=m.cells[f].classKey;}
+      renderPeriod();}).catch(fail);}
   STATE.pd=STATE.pd||BOOT.today;
   STATE.p=STATE.p||{classKey:BOOT.classes[0].key,period:1};
   if(!BOOT.classes.some(function(c){return c.key===STATE.p.classKey;}))STATE.p.classKey=BOOT.classes[0].key;
@@ -2404,7 +2410,7 @@ tapLate=function(i,b){
 renderPeriod=function(){loading();call('classPeriod',{classKey:STATE.p.classKey,period:STATE.p.period,date:adP()?STATE.pd:''}).then(function(d){STATE.p.data=d;drawPeriod();}).catch(fail);};
 (function(){var _dp=drawPeriod;drawPeriod=function(){
   if(!adP())return _dp();
-  var d=STATE.p.data,row=adDateRow('pd','renderPeriod()');
+  var d=STATE.p.data,row=adDateRow('pd',isAd()?'renderPeriod()':'STATE.p.picked=0;pagePeriod()');
   if(!d.periods){$('view').innerHTML=row+'<div class="note blue">لا توجد حصص في هذا اليوم (جمعة أو سبت). اختر تاريخاً آخر.</div>';return;}
   if(STATE.p.period>d.periods){STATE.p.period=1;renderPeriod();return;}
   _dp();

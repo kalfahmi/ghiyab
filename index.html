@@ -2572,7 +2572,7 @@ function bkNow(b){b.disabled=true;call('backupNow',{}).then(function(){b.disable
 function bkRestore(f,b){var t=prompt('سيُستبدل كل محتوى التطبيق الحالي بمحتوى هذه النسخة ('+f+'). تُنشأ نسخة من الوضع الحالي قبل الاسترجاع. للتأكيد اكتب: استرجاع');if(t!=='استرجاع')return;b.disabled=true;call('backupRestore',{file:f,confirm:t}).then(function(r){toast('تم الاسترجاع: '+r.rows+' سجلاً من '+r.tables+' جدولاً');CC={};setTimeout(function(){location.reload();},1200);}).catch(function(e){b.disabled=false;fail(e);});}
 function onlLoad(){var e=$('onlBody');if(!e)return;call('online',{}).then(function(r){e.innerHTML=r.list.length?r.list.map(function(x){return '<div class="row between" style="padding:3px 0"><span><b>'+h(x.name)+'</b> <span class="muted">'+h(x.role)+'</span></span><span class="muted">'+(x.ago?'قبل '+x.ago+' د':'الآن')+'</span></div>';}).join(''):'<div class="muted">لا أحد نشط خلال آخر 5 دقائق.</div>';}).catch(fail);}
 function pastOpenToggle(b){var on=!BOOT.pastOpen;b.disabled=true;call('setPastOpen',{on:on?1:0}).then(function(){BOOT.pastOpen=on;toast(on?'فُتح رصد الحصص للمعلمين في الأيام السابقة':'أُغلق رصد الأيام السابقة');b.disabled=false;b.textContent=(on?'🔓 مفتوح – اضغط للإغلاق':'🔒 مغلق – اضغط للفتح');}).catch(function(e){b.disabled=false;fail(e);});}
-(function(){var _da=drawAdminTabs;drawAdminTabs=function(){_da();setTimeout(onlLoad,0);setTimeout(bkLoad,0);setTimeout(wpLoad,0);if(isAd()&&STATE.at==='users')$('view').insertAdjacentHTML('beforeend','<div class="card"><div class="row between"><b>🟢 المتواجدون الآن (آخر 5 دقائق)</b><button class="btn sec sm" onclick="onlLoad()">تحديث</button></div><div id="onlBody" class="muted">…</div></div><div class="card"><div class="row between"><b>🔐 حسابات لم تغيّر الرقم السري</b><button class="btn sec sm" onclick="wpLoad()">تحديث</button></div><div class="muted">من بقي على الرقم 123456 يستطيع أي شخص الدخول بحسابه. اطلب منه تغييره، أو عيّن له رقماً جديداً من تعديل المستخدم، أو عطّل الحساب إن لم يعد مستخدماً.</div><div id="wpBody" class="muted">…</div></div><div class="card"><b>رصد الحصص للمعلمين في أيام سابقة</b><div class="muted">عند الفتح يظهر للمعلم اختيار التاريخ في صفحة رصد الحصة. أغلقه بعد انتهاء الحاجة.</div><button class="btn sec sm" onclick="pastOpenToggle(this)">'+(BOOT.pastOpen?'🔓 مفتوح – اضغط للإغلاق':'🔒 مغلق – اضغط للفتح')+'</button></div><div class="card"><div class="row between"><b>💾 النسخ الاحتياطية</b><button class="btn sec sm" onclick="bkNow(this)">إنشاء نسخة الآن</button></div><div class="muted">تُنشأ نسخة تلقائياً قبل كل مسح أو استرجاع. الاسترجاع يعيد كل الجداول (ومنها المستخدمون والطلاب) كما كانت وقت النسخة.</div><div id="bkBody" class="muted">…</div></div><div class="card"><b style="color:#C0392B">منطقة خطرة</b><div class="muted">مسح كل بيانات التشغيل مع إبقاء المستخدمين والطلاب والفصول والصلاحيات.</div><button class="btn sec sm" style="color:#C0392B" onclick="wipeData(this)">🗑 مسح بيانات التشغيل</button></div>');};})();
+(function(){var _da=drawAdminTabs;drawAdminTabs=function(){_da();setTimeout(onlLoad,0);setTimeout(bkLoad,0);setTimeout(wpLoad,0);if(isAd()&&STATE.at==='users')$('view').insertAdjacentHTML('beforeend','<div class="card"><div class="row between"><b>🟢 المتواجدون الآن (آخر 5 دقائق)</b><button class="btn sec sm" onclick="onlLoad()">تحديث</button></div><div id="onlBody" class="muted">…</div></div><div class="card"><div class="row between"><b>🔐 حسابات لم تغيّر الرقم السري</b><button class="btn sec sm" onclick="wpLoad()">تحديث</button></div><div class="muted">من بقي على الرقم 123456 يستطيع أي شخص الدخول بحسابه. اطلب منه تغييره، أو عيّن له رقماً جديداً من تعديل المستخدم، أو عطّل الحساب إن لم يعد مستخدماً.</div><div id="wpBody" class="muted">…</div></div><div class="grid2"><div class="card"><b>رصد الحصص للمعلمين في أيام سابقة</b><div class="muted">عند الفتح يظهر للمعلم اختيار التاريخ في صفحة رصد الحصة. أغلقه بعد انتهاء الحاجة.</div><button class="btn sec sm" onclick="pastOpenToggle(this)">'+(BOOT.pastOpen?'🔓 مفتوح – اضغط للإغلاق':'🔒 مغلق – اضغط للفتح')+'</button></div>'+uiFontCard()+'</div><div class="card"><div class="row between"><b>💾 النسخ الاحتياطية</b><button class="btn sec sm" onclick="bkNow(this)">إنشاء نسخة الآن</button></div><div class="muted">تُنشأ نسخة تلقائياً قبل كل مسح أو استرجاع. الاسترجاع يعيد كل الجداول (ومنها المستخدمون والطلاب) كما كانت وقت النسخة.</div><div id="bkBody" class="muted">…</div></div><div class="card"><b style="color:#C0392B">منطقة خطرة</b><div class="muted">مسح كل بيانات التشغيل مع إبقاء المستخدمين والطلاب والفصول والصلاحيات.</div><button class="btn sec sm" style="color:#C0392B" onclick="wipeData(this)">🗑 مسح بيانات التشغيل</button></div>');};})();
 
 /* ---------- تعهد الطالب (توقيع إلكتروني) وإشعار ولي الأمر من الإحالة ---------- */
 PLG_T.stuA='تعهد الطالب بالانتظام في الحضور';PLG_T.stuL='تعهد الطالب بعدم تكرار التأخر';PLG_T.stuB='تعهد الطالب بعدم تكرار المخالفة السلوكية';
@@ -2897,6 +2897,39 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',fu
 var _lo=logout;logout=function(){var tk=TOKEN;try{if(pushOk()&&tk)navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(x){if(x)fetch('api/api.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'pushUnsub',p:{endpoint:x.endpoint}})});}).catch(function(){});}catch(e){}_lo();saveTok();};
 setInterval(msgPoll,60000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')msgPoll();});
+})();
+</script>
+<style>
+#uzc{position:fixed;left:14px;bottom:14px;z-index:40;display:none;gap:6px;background:#fff;border:1px solid #CBD6DC;border-radius:24px;padding:5px;box-shadow:0 4px 14px rgba(11,55,70,.18)}
+body.recpg #uzc{display:flex}
+#uzc button{width:40px;height:40px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1}
+#uzc span{align-self:center;font-size:12px;color:var(--muted);min-width:34px;text-align:center}
+body.recpg #view{zoom:var(--uz,1)}
+@media print{#uzc{display:none!important}}
+</style>
+<script>
+(function(){
+var FONTS=['Tajawal','Cairo','Almarai','IBM Plex Sans Arabic','Noto Kufi Arabic','Readex Pro','Noto Naskh Arabic'];
+var FN={'Tajawal':'تجوّل (الحالي)','Cairo':'القاهرة Cairo','Almarai':'المراعي Almarai','IBM Plex Sans Arabic':'IBM Plex','Noto Kufi Arabic':'نوتو كوفي','Readex Pro':'Readex Pro','Noto Naskh Arabic':'نوتو نسخ'};
+var loaded={'Tajawal':1};
+function loadFont(f){if(loaded[f])return;loaded[f]=1;var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+':wght@400;500;700;800&display=swap';document.head.appendChild(l);}
+var st=document.createElement('style');st.id='uiFontCss';document.head.appendChild(st);
+window.uiApply=function(f,sc){f=FONTS.indexOf(f)>=0?f:'Tajawal';sc=+sc||100;loadFont(f);
+  st.textContent=(f==='Tajawal'?'':'body,button,input,select,textarea,.btn,.chip{font-family:"'+f+'",Tajawal,system-ui,sans-serif!important}')+(sc!==100?'#shell{zoom:'+(sc/100)+'}':'');};
+window.uiFontCard=function(){var u=(BOOT&&BOOT.ui)||{font:'Tajawal',scale:100};
+  return '<div class="card"><b>🔤 خط التطبيق وحجمه</b><div class="muted">يُطبَّق على جميع المستخدمين. ويستطيع من يرصد الغياب والحصص التكبير والتصغير لنفسه بزرّي + و −.</div>'+
+   '<div class="row" style="gap:8px"><select id="uiF" class="inp" style="flex:1;min-width:150px" onchange="uiApply(this.value,$(\'uiS\').value)">'+FONTS.map(function(f){return '<option value="'+f+'"'+(f===u.font?' selected':'')+' style="font-family:\''+f+'\'">'+FN[f]+'</option>';}).join('')+'</select>'+
+   '<select id="uiS" class="inp" style="width:auto" onchange="uiApply($(\'uiF\').value,this.value)">'+[90,100,110,120,130].map(function(v){return '<option value="'+v+'"'+(v===u.scale?' selected':'')+'>'+(v===100?'عادي 100%':v+'%')+'</option>';}).join('')+'</select>'+
+   '<button class="btn sm" onclick="uiFontSave(this)">حفظ</button></div></div>';};
+window.uiFontSave=function(b){var f=$('uiF').value,sc=+$('uiS').value;b.disabled=true;call('setUiFont',{font:f,scale:sc}).then(function(){BOOT.ui={font:f,scale:sc};b.disabled=false;toast('حُفظ الخط لجميع المستخدمين');}).catch(function(e){b.disabled=false;fail(e);});};
+/* تكبير شخصي على هذا الجهاز */
+var REC=['daily','period','late','att','beh'];
+var uz=1;try{uz=+localStorage.getItem('ui_zoom')||1;}catch(e){}
+function uzSet(v){uz=Math.max(0.8,Math.min(1.6,Math.round(v*10)/10));document.documentElement.style.setProperty('--uz',uz);try{localStorage.setItem('ui_zoom',uz);}catch(e){}var s=$('uzv');if(s)s.textContent=Math.round(uz*100)+'%';}
+var c=document.createElement('div');c.id='uzc';c.innerHTML='<button title="تكبير الخط" onclick="uzStep(.1)">+</button><span id="uzv"></span><button title="تصغير الخط" onclick="uzStep(-.1)">−</button>';
+document.body.appendChild(c);window.uzStep=function(d){uzSet(uz+d);};uzSet(uz);
+var _g=go;go=function(p,a){document.body.classList.toggle('recpg',REC.indexOf(p)>=0);return _g(p,a);};
+var _b=buildNav;buildNav=function(){_b();if(BOOT&&BOOT.ui)uiApply(BOOT.ui.font,BOOT.ui.scale);};
 })();
 </script>
 </body>

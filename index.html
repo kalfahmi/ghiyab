@@ -2900,7 +2900,9 @@ document.addEventListener('visibilitychange',function(){if(document.visibilitySt
 })();
 </script>
 <style>
-#uzc{position:fixed;left:14px;bottom:14px;z-index:40;display:none;gap:6px;background:#fff;border:1px solid #CBD6DC;border-radius:24px;padding:5px;box-shadow:0 4px 14px rgba(11,55,70,.18)}
+#uzc{display:none;gap:6px;background:#fff;border:1px solid #CBD6DC;border-radius:24px;padding:4px;box-shadow:0 2px 8px rgba(11,55,70,.12);flex:0 0 auto}
+.sticky-save{background:rgba(255,255,255,.97);border:1px solid #DCE5E8;border-radius:16px;padding:8px;box-shadow:0 -3px 14px rgba(11,55,70,.14);z-index:6;align-items:center}
+@media(max-width:700px){.inp,input,select,textarea{font-size:16px!important}.act{font-size:15px;height:38px}.muted{font-size:15.5px}.li .s{font-size:14.5px}.btn.sm{font-size:15.5px}#top .d{font-size:14.5px}#uzc button{width:36px!important;height:36px!important}}
 body.recpg #uzc{display:flex}
 #uzc button{width:40px;height:40px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-size:20px;font-weight:800;cursor:pointer;font-family:inherit;line-height:1}
 #uzc span{align-self:center;font-size:12px;color:var(--muted);min-width:34px;text-align:center}
@@ -2927,7 +2929,7 @@ var REC=['daily','period','late','att','beh'];
 var uz=1;try{uz=+localStorage.getItem('ui_zoom')||1;}catch(e){}
 function uzSet(v){uz=Math.max(0.8,Math.min(1.6,Math.round(v*10)/10));document.documentElement.style.setProperty('--uz',uz);try{localStorage.setItem('ui_zoom',uz);}catch(e){}var s=$('uzv');if(s)s.textContent=Math.round(uz*100)+'%';}
 var c=document.createElement('div');c.id='uzc';c.innerHTML='<button title="تكبير الخط" onclick="uzStep(.1)">+</button><span id="uzv"></span><button title="تصغير الخط" onclick="uzStep(-.1)">−</button>';
-document.body.appendChild(c);window.uzStep=function(d){uzSet(uz+d);};uzSet(uz);
+var tp=$('top');if(tp)tp.insertBefore(c,$('tuser'));else document.body.appendChild(c);window.uzStep=function(d){uzSet(uz+d);};uzSet(uz);
 var _g=go;go=function(p,a){document.body.classList.toggle('recpg',REC.indexOf(p)>=0);return _g(p,a);};
 var _b=buildNav;buildNav=function(){_b();if(BOOT&&BOOT.ui)uiApply(BOOT.ui.font,BOOT.ui.scale);};
 })();

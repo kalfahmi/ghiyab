@@ -1248,13 +1248,13 @@ function homeTeachers(d,x){
     if(!x.tAbs.length)o+='<div class="zh-ok">جميع المعلمين حاضرون</div>';
     else{
       var tg={A:['ab','غائب'],E:['ex','مستأذن'],L:['lt','متأخر'],X:['er','خروج مبكر']};
-      o+='<div class="zh-lst">'+x.tAbs.slice(0,6).map(function(t){
+      o+='<div class="zh-lst">'+x.tAbs.map(function(t,ti){
         var g=tg[t.st]||tg.A,ps=t.periods,uncv=ps.filter(function(q){return !q.sub;}).length,subs=[];
         ps.forEach(function(q){if(q.sub&&subs.indexOf(q.sub)<0)subs.push(q.sub);});
         var meta=ps.length?(ps.length+' حصص: '+ps.map(function(q){return q.p;}).join('، ')+' · '+h(ps.map(function(q){return q.label;}).join(' و'))):(t.st==='L'?'وصل '+h(t.time):t.st==='X'?'خرج '+h(t.time):'');
         var cv=!ps.length?'':uncv?'<span class="zh-no">لم تُغطَّ '+uncv+' حصة<a onclick="hgo(9)">إسناد انتظار</a></span>':'<span class="zh-sb"><b>الانتظار:</b> '+h(subs.join('، '))+'</span>';
-        return '<div class="zh-rw"><span class="n">'+h(t.name)+'</span><span class="zh-tg '+g[0]+'">'+g[1]+'</span><span class="m">'+meta+'</span>'+cv+'</div>';
-      }).join('')+(x.tAbs.length>6?'<div class="zh-more" onclick="hgo(4)">و'+(x.tAbs.length-6)+' آخرون</div>':'')+'</div>';
+        return '<div class="zh-rw'+(ti>=6?' zh-hid':'')+'"><span class="n">'+h(t.name)+'</span><span class="zh-tg '+g[0]+'">'+g[1]+'</span><span class="m">'+meta+'</span>'+cv+'</div>';
+      }).join('')+(x.tAbs.length>6?'<div class="zh-more" onclick="var l=this.parentNode;l.classList.toggle(\'zh-all\');this.textContent=l.classList.contains(\'zh-all\')?\'إخفاء\':\'و'+(x.tAbs.length-6)+' آخرون\'" style="cursor:pointer">و'+(x.tAbs.length-6)+' آخرون</div>':'')+'</div>';
     }
   }
   return o+'</div>';
@@ -3158,5 +3158,26 @@ dkApply();
 var _p=window.thPick;window.thPick=function(t){_p(t);};
 })();
 </script>
-</body>
+<style>
+.zh-lg span.tk{cursor:pointer;border-radius:8px;padding:3px 7px;margin:-3px -3px;transition:background .15s}
+.zh-lg span.tk:hover{background:rgba(11,55,70,.07);text-decoration:underline}
+.zh-lg span.tk::after{content:'‹';margin-inline-start:4px;opacity:.5;font-weight:800}
+body.dk .zh-lg span.tk:hover{background:rgba(255,255,255,.08)}
+.tnl{display:flex;flex-direction:column;gap:0;max-height:60vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.tnl div{display:flex;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:700;font-size:16.5px}
+.tnl div:last-child{border-bottom:0}
+.tnl i{font-style:normal;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;color:#fff;font-size:13px;flex:0 0 auto}
+</style><script>
+(function(){
+var K={'2E9C6A':['P','الحاضرون'],'D9A21B':['L','المتأخرون'],'7B3FA0':['X','الخارجون مبكراً'],'2B7BBF':['E','المستأذنون'],'C23B3B':['A','الغائبون']};
+var _ht=homeTeachers;
+homeTeachers=function(d,x){window._TN=(d&&d.teachers&&d.teachers.names)||null;var o=_ht(d,x);if(!window._TN)return o;
+ return o.replace(/<span><s style="background:#([0-9A-F]{6})"><\/s>/g,function(m,c){var k=K[c];return k?'<span class="tk" title="عرض الأسماء" onclick="event.stopPropagation();tnShow(\''+k[0]+'\',\'#'+c+'\',\''+k[1]+'\')"><s style="background:#'+c+'"></s>':m;});};
+window.tnShow=function(k,c,lab){var L=(window._TN&&window._TN[k])||[];
+ var m=document.createElement('div');m.className='mdl';m.onclick=function(e){if(e.target===m)m.remove();};
+ m.innerHTML='<div class="box2"><div class="row between"><b style="font-size:19px;color:'+c+'">'+lab+' اليوم ('+L.length+')</b><button class="btn sec sm" onclick="this.closest(\'.mdl\').remove()">إغلاق</button></div>'+
+  (L.length?'<div class="tnl">'+L.map(function(n,i){return '<div><i style="background:'+c+'">'+(i+1)+'</i>'+h(n)+'</div>';}).join('')+'</div>':'<div class="note blue">لا يوجد معلمون في هذه الحالة.</div>')+'</div>';
+ document.body.appendChild(m);};
+})();
+</script><style>.zh-lst .zh-hid{display:none}.zh-lst.zh-all .zh-hid{display:grid}</style></body>
 </html>

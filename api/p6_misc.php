@@ -49,9 +49,10 @@ function teacherStats_($date, $u) {
   $tl = af_(read_('Users'), function ($x) use ($u) { return $x->role === 'teacher' && $x->active !== '0' && (!$u || myTeacher_($u, $x->username)); }); $st = [];
   foreach (read_('TeacherAbsence') as $r) if ($r->date === $date) $st[$r->teacher] = $r->status ?: 'A';
   $a = 0; $e = 0; $l = 0; $xx = 0;
-  foreach ($tl as $t) { $v = $st[$t->username] ?? null; if ($v === 'A') $a++; elseif ($v === 'E') $e++; elseif ($v === 'L') $l++; elseif ($v === 'X') $xx++; }
+  $nm = ['P' => [], 'L' => [], 'X' => [], 'E' => [], 'A' => []];
+  foreach ($tl as $t) { $v = $st[$t->username] ?? null; if ($v === 'A') $a++; elseif ($v === 'E') $e++; elseif ($v === 'L') $l++; elseif ($v === 'X') $xx++; $nm[isset($nm[$v ?? '']) ? $v : 'P'][] = sn_($t->name); }
   $n = count($tl);
-  return ['total' => $n, 'absent' => $a, 'excused' => $e, 'late' => $l, 'early' => $xx, 'present' => $n - $a - $e, 'pct' => $n ? jsRound_($a / $n * 1000) / 10 : 0];
+  return ['total' => $n, 'absent' => $a, 'excused' => $e, 'late' => $l, 'early' => $xx, 'present' => $n - $a - $e, 'pct' => $n ? jsRound_($a / $n * 1000) / 10 : 0, 'names' => $nm];
 }
 function hm_($s) { return preg_match('/^(\d{1,2}):(\d{2})/', str_($s ?? ''), $m) ? (int)$m[1] * 60 + (int)$m[2] : null; }
 function periodStart_($date, $per) {

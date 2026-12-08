@@ -36,9 +36,10 @@ function setUiFont_($u, $p) {
   if ($u->role !== 'admin') err_('من صلاحية مسؤول النظام فقط');
   $f = str_($p['font'] ?? 'Tajawal'); if (!in_array($f, UI_FONTS, true)) err_('خط غير مدعوم');
   $sc = (int)($p['scale'] ?? 100); if ($sc < 80 || $sc > 140) err_('الحجم غير صالح');
-  return withLock_(function () use ($f, $sc) {
-    $cur = settings_(); $cur['uiFont'] = $f; $cur['uiScale'] = (string)$sc; saveSettings_($cur);
-    return ['ok' => true, 'font' => $f, 'scale' => $sc];
+  $th = str_($p['theme'] ?? 'mint'); if (!in_array($th, ['mint', 'sky', 'night', 'classic'], true)) $th = 'mint';
+  return withLock_(function () use ($f, $sc, $th) {
+    $cur = settings_(); $cur['uiFont'] = $f; $cur['uiScale'] = (string)$sc; $cur['uiTheme'] = $th; saveSettings_($cur);
+    return ['ok' => true, 'font' => $f, 'scale' => $sc, 'theme' => $th];
   });
 }
 function evDate_($u, $p) {

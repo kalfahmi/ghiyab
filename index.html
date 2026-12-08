@@ -199,7 +199,7 @@ var IMG_FOOTER="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAB7CAMAAADQZ1
     <div class="sub">مدرسة عروة بن الزبير الابتدائية</div>
   </div>
   <form class="card" onsubmit="doLogin(event)">
-    <b style="font-size:20px;color:var(--navy)">تسجيل الدخول</b>
+    <b style="font-size:20px;color:var(--navy)">تسجيل الدخول</b><div style="font-size:13px;color:#6B7F86;margin-top:-6px;font-weight:700">الإصدار <bdi dir="ltr">2.2-2026</bdi></div>
     <label class="f">اسم المستخدم<select id="lu" class="inp"><option>جارٍ التحميل…</option></select></label>
     <label class="f">الرقم السري<input id="lp" type="password" class="inp" autocomplete="current-password"></label>
     <button class="btn" id="lb">دخول</button>
@@ -2935,8 +2935,8 @@ window.uiFontCard=function(){var u=(BOOT&&BOOT.ui)||{font:'Tajawal',scale:100};
   return '<div class="card"><b>🔤 خط التطبيق وحجمه</b><div class="muted">يُطبَّق على جميع المستخدمين. ويستطيع من يرصد الغياب والحصص التكبير والتصغير لنفسه بزرّي + و −.</div>'+
    '<div class="row" style="gap:8px"><select id="uiF" class="inp" style="flex:1;min-width:150px" onchange="uiApply(this.value,$(\'uiS\').value)">'+FONTS.map(function(f){return '<option value="'+f+'"'+(f===u.font?' selected':'')+' style="font-family:\''+f+'\'">'+FN[f]+'</option>';}).join('')+'</select>'+
    '<select id="uiS" class="inp" style="width:auto" onchange="uiApply($(\'uiF\').value,this.value)">'+[90,100,110,120,130].map(function(v){return '<option value="'+v+'"'+(v===u.scale?' selected':'')+'>'+(v===100?'عادي 100%':v+'%')+'</option>';}).join('')+'</select>'+
-   '<button class="btn sm" onclick="uiFontSave(this)">حفظ</button></div></div>';};
-window.uiFontSave=function(b){var f=$('uiF').value,sc=+$('uiS').value;b.disabled=true;call('setUiFont',{font:f,scale:sc}).then(function(){BOOT.ui={font:f,scale:sc};b.disabled=false;toast('حُفظ الخط لجميع المستخدمين');}).catch(function(e){b.disabled=false;fail(e);});};
+   '</div><div class="row" style="gap:8px"><span class="muted">ألوان التطبيق الافتراضية:</span><select id="uiT" class="inp" style="flex:1;min-width:150px" onchange="if(window.thApply)thApply(this.value)">'+[['mint','🌿 نعناع وعاجي'],['sky','☁️ سماء ورمل'],['night','🌙 ليلي ولؤلؤي'],['classic','الكلاسيكي (الأصلي)']].map(function(x){return '<option value="'+x[0]+'"'+(x[0]===(u.theme||'mint')?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select><button class="btn sm" onclick="uiFontSave(this)">حفظ</button></div><div class="muted" style="font-size:13px">يستطيع كل مستخدم اختيار ألوان أخرى لنفسه من صفحة حسابي.</div></div>';};
+window.uiFontSave=function(b){var f=$('uiF').value,sc=+$('uiS').value,th=$('uiT')?$('uiT').value:'mint';b.disabled=true;call('setUiFont',{font:f,scale:sc,theme:th}).then(function(){BOOT.ui={font:f,scale:sc,theme:th};if(window.thApply)thApply(thCur());b.disabled=false;toast('حُفظ الخط لجميع المستخدمين');}).catch(function(e){b.disabled=false;fail(e);});};
 /* تكبير شخصي على هذا الجهاز */
 var REC=['daily','period','late','att','beh'];
 var uz=1;try{uz=+localStorage.getItem('ui_zoom')||1;}catch(e){}
@@ -2947,5 +2947,78 @@ var _g=go;go=function(p,a){document.body.classList.toggle('recpg',REC.indexOf(p)
 var _b=buildNav;buildNav=function(){_b();if(BOOT&&BOOT.ui)uiApply(BOOT.ui.font,BOOT.ui.scale);};
 })();
 </script>
-</body>
+<style>
+:root{--sec:#2B7BBF;--secbg:#E8F1FB}
+body[data-pg=home]{--sec:#2B7BBF;--secbg:#E8F1FB}
+body[data-pg=daily]{--sec:#1F9D61;--secbg:#E6F6EE}
+body[data-pg=late]{--sec:#E07B00;--secbg:#FFF2E0}
+body[data-pg=period]{--sec:#5B5BD6;--secbg:#EEEEFD}
+body[data-pg=alerts]{--sec:#D93838;--secbg:#FDECEC}
+body[data-pg=referrals]{--sec:#8E3FB8;--secbg:#F4EAFA}
+body[data-pg=followup]{--sec:#0E8C8C;--secbg:#E3F5F5}
+body[data-pg=att]{--sec:#0277BD;--secbg:#E1F2FB}
+body[data-pg=beh]{--sec:#C2185B;--secbg:#FCE7EF}
+body[data-pg=visits]{--sec:#6D4C41;--secbg:#F3ECE9}
+body[data-pg=dism]{--sec:#F57C00;--secbg:#FFF0DD}
+body[data-pg=report]{--sec:#37474F;--secbg:#ECEFF1}
+body[data-pg=admin]{--sec:#546E7A;--secbg:#ECEFF1}
+body[data-pg=msgs]{--sec:#3949AB;--secbg:#E8EAF7}
+body[data-pg=tproc]{--sec:#8E3FB8;--secbg:#F4EAFA}
+body[data-pg=account]{--sec:#455A64;--secbg:#ECEFF1}
+/* القائمة: أيقونة ملوّنة لكل قسم */
+#nav a .nic{width:34px;height:34px;line-height:34px;border-radius:10px;background:var(--ic,#5B6B73);color:#fff;font-size:17px;margin-left:10px;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+#nav a.on{box-shadow:inset -4px 0 0 var(--ic)}
+@media(min-width:900px){#nav a.on{background:rgba(255,255,255,.16)!important}}
+/* رأس الصفحة بلون القسم */
+@media(min-width:900px){#top .t{color:var(--sec)!important}#top{border-bottom:4px solid var(--sec);margin:0 28px;padding-left:0!important;padding-right:0!important}}
+@media(max-width:899px){#top{background:var(--sec)!important;transition:background .3s}}
+/* البطاقات: شريط علوي بلون القسم */
+#view .card{border-top:4px solid var(--sec)}
+body:not([data-pg]) #view .card{border-top-color:transparent}
+#view h3,#view .card>.row.between>b:first-child,#view .card>b:first-child{color:var(--sec)}
+.chip.on{background:var(--sec)!important;border-color:var(--sec)!important}
+.btn:not(.sec){background:var(--sec)}
+.kpi{border-bottom-color:var(--sec)!important;background:linear-gradient(180deg,#fff 55%,var(--secbg))}
+.note.blue{border-right-color:var(--sec)}
+/* الحالات: ألوان ثابتة في كل التطبيق */
+.li.P{border-right-color:#1F9D61!important}.li.A{border-right-color:#D93838!important;background:#FDECEC}.li.L{border-right-color:#E07B00!important;background:#FFF2E0}.li.E{border-right-color:#2B7BBF!important;background:#E8F1FB}
+
+body:not([data-th]) #nav a .nic{box-shadow:none}
+body[data-pg=student],body[data-pg=srec]{--sec:#0B3746;--secbg:#EEF3F5}
+body[data-pg=stu],body[data-pg=tch],body[data-pg=imp],body[data-pg=wait]{--sec:#546E7A;--secbg:#ECEFF1}
+/* أنظمة ألوان الصفحة */
+body[data-th]{--mainBg:#F4F8FA}
+body[data-th]::before{background:var(--mainBg)!important}
+body[data-th] #side{background:var(--sbBg)!important}
+body[data-th] #side .brand b{color:var(--sbInk)}body[data-th] #side .brand div{color:var(--sbMuted)}
+body[data-th] #nav a{color:var(--sbInk)!important}
+body[data-th] #nav a.out{color:var(--sbOut)!important;border-top-color:var(--sbLine)!important}
+body[data-th] #nav a.on{background:var(--sbOn)!important;color:var(--sbOnInk)!important;font-weight:800}
+body[data-th] #view .card,body[data-th] .kpi{background:var(--cardBg)}
+body[data-th] #top .d{color:var(--topMuted)}
+@media(max-width:899px){body[data-th] #nav a{background:var(--sbChip)!important}body[data-th] #nav a.on{background:var(--sbOn)!important}}
+/* 1) سماء ورمل: قائمة سماوية فاتحة + خلفية رملية دافئة */
+body[data-th=sky]{--sbBg:linear-gradient(180deg,#DCEEFB,#C9E3F6);--sbInk:#123B57;--sbMuted:#4D6E86;--sbOn:#fff;--sbOnInk:#0E2F47;--sbOut:#A33;--sbLine:#B5D2E8;--sbChip:rgba(255,255,255,.55);--mainBg:linear-gradient(180deg,#FFF9EC,#FFF4DC);--cardBg:#FFFFFF;--topMuted:#7A6A4A}
+/* 2) نعناع وعاجي: قائمة نعناعية + خلفية عاجية */
+body[data-th=mint]{--sbBg:linear-gradient(180deg,#DDF3EA,#C7EADB);--sbInk:#12463A;--sbMuted:#4B7A6C;--sbOn:#fff;--sbOnInk:#0D3A2F;--sbOut:#A33;--sbLine:#AEDBC8;--sbChip:rgba(255,255,255,.55);--mainBg:linear-gradient(180deg,#FBFAF4,#F5F2E6);--cardBg:#FFFFFF;--topMuted:#6B6650}
+/* 3) ليلي ولؤلؤي: قائمة نيلية داكنة + خلفية لؤلؤية */
+body[data-th=night]{--sbBg:linear-gradient(180deg,#25305A,#1A2244);--sbInk:#E4E8FA;--sbMuted:#A9B2D8;--sbOn:rgba(255,255,255,.16);--sbOnInk:#fff;--sbOut:#FFC9C9;--sbLine:rgba(255,255,255,.15);--sbChip:rgba(255,255,255,.12);--mainBg:linear-gradient(180deg,#F5F4FB,#ECEBF6);--cardBg:#FFFFFF;--topMuted:#6A6890}
+@media(max-width:899px){body[data-th] #top .d,body[data-th] #top .d *{color:rgba(255,255,255,.9)!important}}
+@media(min-width:900px){body[data-th] #top .d{color:var(--topMuted)}}
+</style><script>(function(){
+(function(){var IC={home:'#2B7BBF',daily:'#1F9D61',late:'#E07B00',period:'#5B5BD6',alerts:'#D93838',referrals:'#8E3FB8',followup:'#0E8C8C',att:'#0277BD',beh:'#C2185B',visits:'#6D4C41',dism:'#F57C00',report:'#37474F',admin:'#546E7A',msgs:'#3949AB',tproc:'#8E3FB8',account:'#455A64',stu:'#546E7A',tch:'#546E7A',imp:'#546E7A',wait:'#0E8C8C'};
+var _b=buildNav;buildNav=function(){_b();Array.prototype.forEach.call(document.querySelectorAll('#nav a[data-p]'),function(a){a.style.setProperty('--ic',IC[a.dataset.p]||'#5B6B73');});};
+var _g=go;go=function(p,a){document.body.dataset.pg=p;return _g(p,a);};
+if(window.BOOT&&BOOT.user){buildNav();go(PAGE);}})();
+
+var TH=[['mint','🌿 نعناع وعاجي'],['sky','☁️ سماء ورمل'],['night','🌙 ليلي ولؤلؤي'],['classic','الكلاسيكي (الأصلي)']];
+window.thCur=function(){var t='';try{t=localStorage.getItem('ui_theme')||'';}catch(e){}return t||((BOOT&&BOOT.ui&&BOOT.ui.theme)||'mint');};
+window.thApply=function(t){if(!t||t==='classic')delete document.body.dataset.th;else document.body.dataset.th=t;};
+window.thPick=function(t){try{if(t)localStorage.setItem('ui_theme',t);else localStorage.removeItem('ui_theme');}catch(e){}thApply(thCur());toast('تم تغيير الألوان على هذا الجهاز');if(PAGE==='account')pageAccount();};
+window.thCard=function(){var mine='';try{mine=localStorage.getItem('ui_theme')||'';}catch(e){}var def=(BOOT.ui&&BOOT.ui.theme)||'mint';
+  return '<div class="card" style="max-width:480px;display:flex;flex-direction:column;gap:10px"><h3>🎨 ألوان التطبيق</h3><div class="muted">اختر الألوان التي تريحك. يُحفظ اختيارك على هذا الجهاز.</div><div class="chips">'+
+   '<button class="chip'+(!mine?' on':'')+'" onclick="thPick(\'\')">الافتراضي للمدرسة</button>'+TH.map(function(x){return '<button class="chip'+(mine===x[0]?' on':'')+'" onclick="thPick(\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div></div>';};
+var _pa=pageAccount;pageAccount=function(){_pa();$('view').insertAdjacentHTML('afterbegin',thCard());};PAGES.account[1]=pageAccount;
+var _b3=buildNav;buildNav=function(){_b3();thApply(thCur());};
+})();</script></body>
 </html>

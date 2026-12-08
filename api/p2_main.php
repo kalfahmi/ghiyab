@@ -13,7 +13,7 @@ function bootstrap_($u) {
   }
   return [
     'user' => ['username' => $u->username, 'name' => $u->name, 'role' => $u->role, 'roleName' => roleName_($u), 'mustChange' => empty(pwDone_()[$u->username]), 'mgr' => isMgr_($u), 'edu' => isEdu_($u), 'mobile' => truthy_($u->mobile ?? '') ? $u->mobile : '', 'canAct' => count($af['single']) + count($af['multi']) > 0, 'canDaily' => $u->role !== 'teacher' && $u->role !== 'counselor'],
-    'today' => $t, 'studyDay' => canRecU_($u, $t), 'testOpen' => TEST_OPEN_ALL, 'pastOpen' => settings_()['pastOpen'] === '1', 'ui' => ['font' => settings_()['uiFont'] ?? 'Tajawal', 'scale' => (int)(settings_()['uiScale'] ?? 100) ?: 100], 'periods' => periodsOn_($t),
+    'today' => $t, 'studyDay' => canRecU_($u, $t), 'testOpen' => TEST_OPEN_ALL, 'pastOpen' => settings_()['pastOpen'] === '1', 'ui' => ['font' => settings_()['uiFont'] ?? 'Tajawal', 'scale' => (int)(settings_()['uiScale'] ?? 100) ?: 100, 'theme' => settings_()['uiTheme'] ?? 'mint'], 'periods' => periodsOn_($t),
     'classes' => array_map('classInfo_', scope_($u)), 'settings' => withDepUser_(settings_()),
     'actions' => $af['single'], 'multiActions' => $af['multi'], 'gradeNames' => $GRADE_NAMES, 'dayNames' => $DAY_NAMES, 'treats' => $COUNSELOR_TREATS,
     'home' => $u->role === 'teacher' ? null : home_($u, []),

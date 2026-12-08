@@ -10,7 +10,7 @@ $DEFAULT_SETTINGS = [
   'periodsLong' => '7', 'periodsShort' => '6', 'timesLong' => '', 'timesShort' => '', 'lastLong' => '', 'lastShort' => '',
   'deputyTitle' => 'وكيل شؤون الطلاب', 'deputyName' => 'أ. هزاع الشمراني',
   'principalTitle' => 'مدير المدرسة', 'principalName' => 'د. محمد الربعي',
-  'sig3Title' => '', 'sig3Name' => '', 'dataStart' => '2026-11-29', 'pastOpen' => '0', 'uiFont' => 'Tajawal', 'uiScale' => '100',
+  'sig3Title' => '', 'sig3Name' => '', 'dataStart' => '2026-11-29', 'pastOpen' => '0', 'uiFont' => 'Tajawal', 'uiScale' => '100', 'uiTheme' => 'mint',
 ];
 $ROLE_NAMES = ['admin' => 'مسؤول النظام', 'principal' => 'مدير المدرسة', 'deputy' => 'وكيل', 'staff' => 'إداري', 'counselor' => 'المرشد الطلابي', 'teacher' => 'معلم', 'viewer' => 'إداري (تقارير فقط)', 'late' => 'إداري (رصد التأخر)'];
 const LAB_JOB = 'محضر مختبر';

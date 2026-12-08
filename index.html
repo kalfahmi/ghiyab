@@ -3005,6 +3005,15 @@ body[data-th=mint]{--sbBg:linear-gradient(180deg,#DDF3EA,#C7EADB);--sbInk:#12463
 body[data-th=night]{--sbBg:linear-gradient(180deg,#25305A,#1A2244);--sbInk:#E4E8FA;--sbMuted:#A9B2D8;--sbOn:rgba(255,255,255,.16);--sbOnInk:#fff;--sbOut:#FFC9C9;--sbLine:rgba(255,255,255,.15);--sbChip:rgba(255,255,255,.12);--mainBg:linear-gradient(180deg,#F5F4FB,#ECEBF6);--cardBg:#FFFFFF;--topMuted:#6A6890}
 @media(max-width:899px){body[data-th] #top .d,body[data-th] #top .d *{color:rgba(255,255,255,.9)!important}}
 @media(min-width:900px){body[data-th] #top .d{color:var(--topMuted)}}
+
+/* القائمة الجانبية على الكمبيوتر: لا تتجاوز عرضها مهما كان الخط أو شريط التمرير */
+@media(min-width:900px){
+ #side{width:264px!important;flex:0 0 264px!important;overflow-x:hidden!important;padding:18px 10px!important}
+ #nav a{display:flex!important;align-items:center;white-space:nowrap;overflow:hidden;font-size:15.5px!important;padding:9px 10px!important;min-width:0}
+ #nav a .nic{flex:0 0 30px;width:30px!important;height:30px!important;line-height:30px!important;font-size:15px!important;margin-left:9px!important}
+ #nav a .dot{flex:0 0 auto;margin-inline-start:6px!important;margin-inline-end:0;font-size:11px;min-width:20px;height:20px;line-height:20px;padding:0 5px}
+ #nav a .dot+*{flex:0 0 auto}
+}
 </style><script>(function(){
 (function(){var IC={home:'#2B7BBF',daily:'#1F9D61',late:'#E07B00',period:'#5B5BD6',alerts:'#D93838',referrals:'#8E3FB8',followup:'#0E8C8C',att:'#0277BD',beh:'#C2185B',visits:'#6D4C41',dism:'#F57C00',report:'#37474F',admin:'#546E7A',msgs:'#3949AB',tproc:'#8E3FB8',account:'#455A64',stu:'#546E7A',tch:'#546E7A',imp:'#546E7A',wait:'#0E8C8C'};
 var _b=buildNav;buildNav=function(){_b();Array.prototype.forEach.call(document.querySelectorAll('#nav a[data-p]'),function(a){a.style.setProperty('--ic',IC[a.dataset.p]||'#5B6B73');});};

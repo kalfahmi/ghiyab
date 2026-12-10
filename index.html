@@ -994,8 +994,8 @@ function drawTRep(d){
   html+='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><b style="font-size:19px;color:var(--navy)">'+h(d.title)+'</b><span class="muted">'+rangeText(d)+'</span></div>';
   html=html.replace('class="sheet"','class="sheet land"');landPrint();html+='<div class="muted">أيام دراسية في الفترة: '+d.studyDays+' · النسب من الأيام الدراسية الفعلية للفصل ('+d.base+' يوماً) · عدد المعلمين: '+d.rows.length+'</div>'+(function(){var su=function(k){return d.rows.reduce(function(a,r){return a+(+r[k]||0);},0);},E=su('expected'),Rc=su('recorded');return '<div style="font-weight:800;color:var(--navy);margin:2px 0 4px">إجمالي الحصص المقررة في الفترة: '+su('sched')+' · الحصص الفعلية: '+E+' · المرصودة: '+Rc+' ('+(E?Math.round(Rc/E*1000)/10:0)+'%)</div><div class="muted noprint">زر واتساب بجانب اسم المعلم يرسل له ملخص تقريره.</div>';})();
   var td=function(n,p){return '<td><b>'+n+'</b><div class="muted" style="font-size:10px">'+p+'%</div></td>';};
-  html+='<table><tr><th>م</th><th style="text-align:right">المعلم</th><th>الحضور</th><th>الغياب</th><th>الاستئذان</th><th>الحصص المقررة</th><th>الحصص الفعلية</th><th>حصص الانتظار</th><th>المرصودة</th><th>نسبة الرصد</th><th>أيام التأخر</th><th>دقائق التأخر</th><th>خروج مبكر</th><th>تأخر عن حصة</th><th>لم يحضر حصة</th></tr>'+
-    (d.rows.length?d.rows.map(function(r,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right;white-space:nowrap">'+h(r.name)+trWa(r,d)+'</td>'+td(r.present,r.presentPct)+td(r.absent,r.absentPct)+td(r.excused,r.excusedPct)+'<td>'+r.sched+'</td><td>'+r.expected+'</td><td>'+(r.wait||'—')+'</td><td>'+r.recorded+'</td><td><b style="color:'+(r.recPct>=90?'#1B7F4B':r.recPct>=60?'#B36200':'#C0392B')+'">'+r.recPct+'%</b></td><td>'+(r.lateDays||'—')+'</td><td>'+(r.lateMin||'—')+'</td><td>'+(r.early||'—')+'</td><td>'+(r.late||'—')+'</td><td>'+(r.noshow||'—')+'</td></tr>';}).join(''):'<tr><td colspan="15">لا يوجد معلمون</td></tr>')+'</table>';
+  html+='<table><tr><th>م</th><th style="text-align:right">المعلم</th><th>الحضور</th><th>غياب بعذر</th><th>غياب بدون عذر</th><th>الاستئذان</th><th>الحصص المقررة</th><th>الحصص الفعلية</th><th>حصص الانتظار</th><th>المرصودة</th><th>نسبة الرصد</th><th>أيام التأخر</th><th>دقائق التأخر</th><th>خروج مبكر</th><th>تأخر عن حصة</th><th>لم يحضر حصة</th></tr>'+
+    (d.rows.length?d.rows.map(function(r,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right;white-space:nowrap">'+h(r.name)+trWa(r,d)+'</td>'+td(r.present,r.presentPct)+td(r.absEx||0,r.absExPct||0)+td(r.absNo!=null?r.absNo:r.absent,r.absNoPct!=null?r.absNoPct:r.absentPct)+td(r.excused,r.excusedPct)+'<td>'+r.sched+'</td><td>'+r.expected+'</td><td>'+(r.wait||'—')+'</td><td>'+r.recorded+'</td><td><b style="color:'+(r.recPct>=90?'#1B7F4B':r.recPct>=60?'#B36200':'#C0392B')+'">'+r.recPct+'%</b></td><td>'+(r.lateDays||'—')+'</td><td>'+(r.lateMin||'—')+'</td><td>'+(r.early||'—')+'</td><td>'+(r.late||'—')+'</td><td>'+(r.noshow||'—')+'</td></tr>';}).join(''):'<tr><td colspan="16">لا يوجد معلمون</td></tr>')+'</table>';
   html+='<div class="muted" style="font-size:10.5px">الحصص المقررة = حصص المعلم في جدوله خلال الفترة · الحصص الفعلية = ما درّسه فعلاً (تُستبعد حصص غيابه واستئذانه وتُضاف حصص الانتظار المسندة له) · حصص الانتظار = عدد حصص الانتظار التي أُسندت له خلال الفترة. نسبة الرصد = المرصودة ÷ الحصص الفعلية. دقائق التأخر تُحسب من قبل بداية الحصة الأولى بـ15 دقيقة إلى وقت الحضور.</div>';
   html+='<div style="flex:1"></div>'+sigEdu(S)+'</div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';
   $('view').innerHTML=html;
@@ -1120,7 +1120,7 @@ function hudParse(lines){
     var lab={A:'غائب',P:'حاضر (مشكلة تقنية)',E:'مستأذن',L:'متأخر',X:'خروج مبكر'},ok=0,html='';
     rows.forEach(function(r,i){
       var x=M[i],t=x&&by[x.u],res;
-      if(t){t.absent=r.st==='A';t.excused=r.st==='E';t.late=r.st==='L';t.early=r.st==='X';t.time=r.time||'';ok++;res='<span style="color:#1B7F4B">✔ طُبّق'+(x.by==='name'?' (بالاسم)':'')+'</span>'+((r.st!=='A'&&r.st!=='P'&&!r.time)?'<div style="color:#B36200">حدّد الوقت</div>':'');}
+      if(t){t.absent=r.st==='A';t.absEx=r.st==='A'&&!!r.ex;t.excused=r.st==='E';t.late=r.st==='L';t.early=r.st==='X';t.time=r.time||'';ok++;res='<span style="color:#1B7F4B">✔ طُبّق'+(x.by==='name'?' (بالاسم)':'')+'</span>'+((r.st!=='A'&&r.st!=='P'&&!r.time)?'<div style="color:#B36200">حدّد الوقت</div>':'');}
       else res='<span style="color:#B91C1C">'+(!x?'غير موجود في المستخدمين':x.role!=='teacher'?'ليس معلماً – لم يُسجَّل':'خارج قائمتك')+'</span>';
       html+='<tr><td>'+(i+1)+'</td><td style="text-align:right">'+h(x?x.name:r.name)+'</td><td>'+lab[r.st]+(r.time?' '+h(r.time):'')+'</td><td>'+h(r.ex||'—')+'</td><td>'+res+'</td></tr>';
     });
@@ -3221,7 +3221,7 @@ function waitSheet(d,S,bl,pg,np){
     for(var p=1;p<=d.periods;p++){var r=by[p];
       html+='<tr'+(r?'':' class="e"')+'><td class="p">'+p+'</td><td>'+(r?h(r.label):'')+'</td><td>'+(r?h(r.subject||''):'')+'</td><td class="s">'+(r?h(r.subName||''):'')+'</td><td></td><td></td></tr>';}
     html+='</table></div>';});
-  html+='<div class="wsig"><div><b>اسم المسؤول:</b> '+h(d.by||'')+'</div><div><b>التوقيع:</b></div><div><b>'+h(S.eduDeputyTitle||'وكيل الشؤون التعليمية')+':</b> '+h(S.eduDeputyName||'')+'</div><div><b>التوقيع:</b></div></div>';
+  html+='<div class="wsig"><div><b>'+h(S.eduDeputyTitle||'وكيل الشؤون التعليمية')+':</b> '+h(S.eduDeputyName||'')+'</div><div><b>'+h(S.principalTitle||'مدير المدرسة')+':</b> '+h(S.principalName||'')+'</div><div><b>التوقيع:</b></div><div><b>التوقيع:</b></div></div>';
   return html+'</div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';
 }
 window.drawWaitPrint=function(d){
@@ -3299,6 +3299,46 @@ var _ds=drawSubs;drawSubs=function(d){var o=_ds(d);
   return o.replace('<h3>الانتظار – اختيار المعلم البديل</h3>','<h3>الانتظار – اختيار المعلم البديل</h3><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="waitPrint()">🖨️ طباعة سجل الانتظار</button><button class="btn sec sm" onclick="waitImport()">📄 استيراد الانتظار من PDF</button></div>');};
 function reAdm(fn){var a=$('adm');if(a)a.innerHTML='<div class="loading">جارٍ التحميل…</div>';admSchedule();var t=0,iv=setInterval(function(){var a=$('adm');if(++t>80||!a){clearInterval(iv);return;}if(!a.querySelector('.loading')){clearInterval(iv);fn(a);}},100);}
 window.reAdm=reAdm;
+})();
+</script>
+<style>
+.tex{display:flex;gap:4px;align-items:center}
+.tex .opt{padding:5px 9px;font-size:13px}
+.tex .opt.on.Y{background:#2E7D5B;border-color:#2E7D5B;color:#fff}
+.tex .opt.on.N{background:#8E1F1F;border-color:#8E1F1F;color:#fff}
+</style><script>
+(function(){
+/* ---------- حضور المعلمين: صفحة مستقلة في القائمة الجانبية + غياب بعذر / بدون عذر ---------- */
+var _n=navItems;navItems=function(){var l=_n(),r=BOOT.user.role;
+  if((r==='admin'||r==='principal')&&l.indexOf('tch')<0){var i=l.indexOf('admin');if(i<0)i=l.length;l.splice(i,0,'tch','wait');}
+  return l;};
+var _d=drawAdminTabs;drawAdminTabs=function(){var r=BOOT.user.role,M=r==='admin'||r==='principal';
+  if(M){var k=STATE.at==='teachers'?'tch':(PAGE==='wait'||PAGE==='tch')&&STATE.at==='schedule'?'wait':'';
+    if(!k&&PAGE!=='admin')k=ADM_PG[STATE.at]&&PAGE===ADM_PG[STATE.at]?PAGE:'';
+    if(k&&PAGE!==k){PAGE=k;$('ttl').textContent=PAGES[k][0];Array.prototype.forEach.call($('nav').children,function(a){a.classList.toggle('on',a.dataset.p===k);});}}
+  _d();
+  if(!M)return;var tb=document.querySelector('#view .tabs');if(!tb)return;
+  if(PAGE==='tch'||PAGE==='wait')tb.style.display='none';
+  else Array.prototype.forEach.call(tb.querySelectorAll('button'),function(b){if(b.textContent.indexOf('حضور المعلمين')>=0)b.remove();});};
+var _g=go;go=function(p,a){if(p==='admin'&&STATE.at==='teachers'&&BOOT.user&&(BOOT.user.role==='admin'||BOOT.user.role==='principal'))STATE.at='users';return _g(p,a);};
+window.setTEx=function(i,v){STATE.tdd.teachers[i].absEx=v;drawTeachers(STATE.tdd);};
+var _dt=drawTeachers;drawTeachers=function(d){_dt(d);var a=$('adm');if(!a||!d||!d.teachers)return;var R=a.querySelectorAll('.trow');
+  d.teachers.forEach(function(t,i){if(tSt(t)!=='A'||!R[i])return;var x=R[i].querySelector('.tat');if(!x)return;
+    x.innerHTML='<span class="tex"><button class="opt'+(t.absEx?' on Y':'')+'" onclick="setTEx('+i+',true)">بعذر</button><button class="opt'+(!t.absEx?' on N':'')+'" onclick="setTEx('+i+',false)">بدون عذر</button></span>';});
+  var c=0,e=0;d.teachers.forEach(function(t){if(tSt(t)==='A'){c++;if(t.absEx)e++;}});
+  var bd=a.querySelector('.badge.red');if(bd&&c)bd.textContent='غائب '+c+' (بعذر '+e+' · بدون عذر '+(c-e)+')';};
+var _st=setTSt;setTSt=function(i,s){var t=STATE.tdd.teachers[i];if(s!=='A')t.absEx=false;_st(i,s);};
+saveTAbs=function(b){
+  var L=STATE.tdd.teachers,need={E:'الاستئذان',L:'الحضور',X:'الخروج'},miss='';
+  L.forEach(function(t){var s=tSt(t);if(need[s]&&!t.time&&!miss)miss='حدّد وقت '+need[s]+' للمعلم: '+t.name;});
+  if(miss){toast(miss);return;}
+  b.disabled=true;
+  var pick=function(f){return L.filter(f).map(function(t){return {u:t.username,time:t.time};});};
+  call('saveTeacherAbsence',{date:STATE.td,all:1,absent:L.filter(function(t){return t.absent;}).map(function(t){return t.username;}),
+    absentEx:L.filter(function(t){return t.absent&&t.absEx;}).map(function(t){return t.username;}),
+    excused:pick(function(t){return t.excused;}),late:pick(function(t){return t.late;}),early:pick(function(t){return t.early;})})
+  .then(function(d){toast('تم حفظ حضور المعلمين');drawTeachers(d);}).catch(function(e){fail(e);b.disabled=false;});
+};
 })();
 </script>
 </body>

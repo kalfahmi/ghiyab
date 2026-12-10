@@ -21,7 +21,7 @@ $SHEETS = [
   'Actions'      => ['date', 'studentId', 'action', 'by', 'at', 'kind'],
   'FollowUps'    => ['studentId', 'openedOn', 'level', 'status', 'closedOn', 'closedBy'],
   'Referrals'    => ['id', 'date', 'studentId', 'target', 'toUser', 'by', 'status', 'note', 'doneBy', 'doneAt', 'kind', 'reason'],
-  'TeacherAbsence' => ['date', 'teacher', 'by', 'at', 'status', 'time'],
+  'TeacherAbsence' => ['date', 'teacher', 'by', 'at', 'status', 'time', 'excuse'],
   'Signatures'   => ['key', 'data'],
   'PeriodAbs'    => ['date', 'classKey', 'period', 'studentId', 'teacher', 'start', 'back', 'at', 'excuse', 'exBy'],
   'TeacherFlags' => ['date', 'teacher', 'period', 'classKey', 'kind', 'by', 'at'],
@@ -34,7 +34,7 @@ $SHEETS = [
   'PushQ'        => ['id', 'username', 'at', 'title', 'body', 'page', 'sent'],
   'WaitInfo'     => ['date', 'period', 'classKey', 'subject'],
 ];
-const SCHEMA_V = '5';
+const SCHEMA_V = '6';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];
@@ -74,6 +74,10 @@ function ensureSchema_() {
     $cols = array_map(function ($h) use ($sl) { return q_($h) . ($sl ? ' TEXT' : ' MEDIUMTEXT') . " NOT NULL DEFAULT ''"; }, $head);
     $pk = $sl ? '_r INTEGER PRIMARY KEY AUTOINCREMENT' : '_r INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY';
     $pdo->exec('CREATE TABLE IF NOT EXISTS ' . q_(tbl_($name)) . ' (' . $pk . ', ' . implode(', ', $cols) . ')' . ($sl ? '' : ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin'));
+    // أعمدة أُضيفت لاحقاً لجدول موجود
+    $have = [];
+    foreach ($pdo->query($sl ? 'PRAGMA table_info(' . q_(tbl_($name)) . ')' : 'SHOW COLUMNS FROM ' . q_(tbl_($name))) as $c) $have[$sl ? $c['name'] : $c['Field']] = 1;
+    foreach ($head as $h) if (!isset($have[$h])) { $pdo->exec('ALTER TABLE ' . q_(tbl_($name)) . ' ADD COLUMN ' . q_($h) . ($sl ? ' TEXT' : ' MEDIUMTEXT') . " NOT NULL DEFAULT ''"); @unlink(cacheFile_($name)); }
   }
   if ($sl) {
     $pdo->exec('CREATE TABLE IF NOT EXISTS g__props (k TEXT PRIMARY KEY, v TEXT NOT NULL)');

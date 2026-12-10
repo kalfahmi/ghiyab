@@ -219,7 +219,7 @@ function teachersDay_($u, $p) {
     ssort_($mine, function ($a, $b) { return num_($a->period) - num_($b->period); });
     $a = $abs[$t->username] ?? null; $sv = $a ? ($a->status ?: 'A') : '';
     return ['username' => $t->username, 'name' => sn_($t->name) . ($t->active === '0' ? ' (موقوف)' : ''), 'role' => $t->role, 'roleName' => roleName_($t), 'active' => $t->active !== '0',
-      'absent' => $a !== null && $sv === 'A', 'excused' => $a !== null && $a->status === 'E', 'late' => $a !== null && $a->status === 'L', 'early' => $a !== null && $a->status === 'X',
+      'absent' => $a !== null && $sv === 'A', 'absEx' => $a !== null && $sv === 'A' && ($a->excuse ?? '') === '1', 'excused' => $a !== null && $a->status === 'E', 'late' => $a !== null && $a->status === 'L', 'early' => $a !== null && $a->status === 'X',
       'saved' => $sv, 'lateMin' => $a && $a->status === 'L' ? lateMin_($date, $a->time) : 0, 'time' => $a ? ($a->time ?: '') : '', 'count' => count($mine),
       'periods' => !$a ? [] : am_(af_($mine, function ($r) use ($a, $date, $dc) { return offP_($a, $date, $r->period) && (!$dc || !empty($dc[$r->classKey])); }), function ($r) use ($subs, $reads, $names, $teachers, $abs, $date, $busy) {
         $key = $r->classKey . '|' . $r->period; $sub = $subs[$key] ?? '';
@@ -234,6 +234,7 @@ function saveTeacherAbsence_($u, $p) {
   $date = normDate_($p['date'] ?? '') ?: today_(); $set = [];
   if (!canRecU_($u, $date)) err_('هذا اليوم ليس يوماً دراسياً – لا يمكن تسجيل حضور المعلمين');
   foreach (($p['absent'] ?? []) ?: [] as $x) $set[str_($x)] = 1;
+  $aex = []; foreach (($p['absentEx'] ?? []) ?: [] as $x) $aex[str_($x)] = 1;
   $ex = []; foreach (($p['excused'] ?? []) ?: [] as $x) if (is_array($x) && truthy_($x['u'] ?? '') && !isset($set[$x['u']])) $ex[$x['u']] = str_($x['time'] ?? '');
   $lt = []; foreach (($p['late'] ?? []) ?: [] as $x) if (is_array($x) && truthy_($x['u'] ?? '') && !isset($set[$x['u']]) && !isset($ex[$x['u']])) $lt[$x['u']] = str_($x['time'] ?? '');
   $xe = []; foreach (($p['early'] ?? []) ?: [] as $x) if (is_array($x) && truthy_($x['u'] ?? '') && !isset($set[$x['u']]) && !isset($ex[$x['u']]) && !isset($lt[$x['u']])) $xe[$x['u']] = str_($x['time'] ?? '');
@@ -242,10 +243,10 @@ function saveTeacherAbsence_($u, $p) {
   foreach ($lt as $k => $v) $nr[$k] = (object)['status' => 'L', 'time' => $v];
   foreach ($set as $k => $v) $nr[$k] = (object)['status' => 'A', 'time' => ''];
   foreach ($ex as $k => $v) $nr[$k] = (object)['status' => 'E', 'time' => $v];
-  return withLock_(function () use ($u, $p, $date, $set, $ex, $lt, $xe, $nr) {
+  return withLock_(function () use ($u, $p, $date, $set, $ex, $lt, $xe, $nr, $aex) {
     $allS = isEdu_($u) && truthy_($p['all'] ?? '');
     $rows = af_(read_('TeacherAbsence'), function ($r) use ($date, $allS, $u) { return $r->date !== $date || (!$allS && !myTeacher_($u, $r->teacher)); }); $at = now_();
-    foreach (jsKeys_($set) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'A', 'time' => ''];
+    foreach (jsKeys_($set) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'A', 'time' => '', 'excuse' => isset($aex[$x]) ? '1' : ''];
     foreach (jsKeys_($ex) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'E', 'time' => $ex[$x]];
     foreach (jsKeys_($lt) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'L', 'time' => $lt[$x]];
     foreach (jsKeys_($xe) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'X', 'time' => $xe[$x]];

@@ -3379,5 +3379,26 @@ window.drawMyCls=function(d){var q=STATE.mc;q.from=d.from;q.to=d.to;var S=d.sett
   $('view').innerHTML=html;};
 })();
 </script>
+<style>
+@media (max-width:700px){.thero .ts{position:relative;left:auto;top:auto;display:inline-flex;margin-bottom:10px}}
+.sticky-save{background:#fff!important}
+</style><script>
+(function(){
+/* ---------- رصد الحصة للمعلم: حصصه من جدوله فقط، ولا تظهر له كل الحصص والفصول أبداً ---------- */
+function tMsg(m){var row=(typeof adP==='function'&&adP()&&typeof adDateRow==='function')?adDateRow('pd','STATE.p.picked=0;pagePeriod()'):'';
+  var t=m&&m.absent?'<div class="note red" style="font-size:20px;text-align:center;padding:26px">أنت متغيب اليوم – لا توجد حصص<div style="font-size:15px;font-weight:400;margin-top:8px">حصصك اليوم مُسندة للانتظار، ولا يمكن رصد الطلاب من حسابك.</div></div>'
+   :m&&m.leftAt?'<div class="note org" style="font-size:18px;text-align:center;padding:24px">أنت مستأذن اليوم من الساعة '+h(m.leftAt)+' – لا توجد حصص متبقية لك</div>'
+   :'<div class="note blue" style="font-size:18px;text-align:center;padding:24px">لا توجد لك حصص في '+(m&&m.date&&m.date!==BOOT.today?'هذا اليوم':'اليوم')+(m&&m.periods===0?' (ليس يوماً دراسياً)':'')+'.</div>';
+  $('view').innerHTML=row+t;}
+var busy=0,_dp=drawPeriod;drawPeriod=function(){
+  if(!BOOT||!BOOT.user||BOOT.user.role!=='teacher')return _dp.apply(this,arguments);
+  var m=STATE.my;
+  if(!m||(m.date&&STATE.p&&STATE.p.data&&STATE.p.data.date&&m.date!==STATE.p.data.date)){if(busy)return;busy=1;loading();loadMyDay().then(function(){busy=0;drawPeriod();}).catch(function(e){busy=0;fail(e);});return;}
+  if(!m.total){tMsg(m);return;}
+  var c=m.cells[STATE.p.period];
+  if(!c||c.classKey!==STATE.p.classKey){var ks=Object.keys(m.cells).map(Number).sort(function(a,b){return a-b;}),f=ks.filter(function(k){return !m.cells[k].done;})[0]||ks[0];STATE.p.period=f;STATE.p.classKey=m.cells[f].classKey;renderPeriod();return;}
+  return _dp.apply(this,arguments);};
+})();
+</script>
 </body>
 </html>

@@ -3191,13 +3191,14 @@ window.tnShow=function(k,c,lab){var L=(window._TN&&window._TN[k])||[];
 .wsh .wbh .st.E{background:#2B7BBF}.wsh .wbh .st.L{background:#D9A21B}.wsh .wbh .st.X{background:#7B3FA0}
 .wsh .wblk table{font-size:12.5px}
 .wsh .wblk th{background:#0B3746;color:#fff;padding:3px 4px;font-weight:700}
-.wsh .wblk td{border:1px solid #DCE5E9;padding:0 4px;height:21px}
+.wsh .wblk td{border:1px solid #DCE5E9;padding:0 4px;height:19px}
 .wsh .wblk td.p{background:#E6F4F3;color:#0B3746;font-weight:800;width:7%}
 .wsh .wblk tr.e td:not(.p){background:#F7F9FA}
 .wsh .wblk td.s{font-weight:700;text-align:right;padding-right:8px}
 .wsh .wsig{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;font-size:13px;padding:6px 4px 4px;margin-top:auto}
 .wsh .wsig div{border-bottom:1px dotted #9DB0B7;padding:3px 0}
 .wsh .wsig b{color:#0B3746}
+.wsh .wsig2{margin-top:auto;padding:0 0 4px}.wsh .wsig2 .sgw{min-height:50px}.wsh .wsig2 .sgw img.sg{max-height:50px}.wsh .wsig2 .sgw img.st{height:92px;top:-48px}.wsh .wsig2 .sig{margin-top:0}
 @media print{.wsh .bd{display:flex!important;flex-direction:column}.wsh .bd>*{margin-bottom:0!important}.wsh{break-after:page;page-break-after:always;height:297mm;overflow:hidden}.wsh:last-child{break-after:auto;page-break-after:auto}}
 .wimp table td,.wimp table th{padding:5px 6px}
 .wimp select.inp{min-width:170px;width:auto;height:38px;font-size:15px}
@@ -3221,10 +3222,10 @@ function waitSheet(d,S,bl,pg,np){
     for(var p=1;p<=d.periods;p++){var r=by[p];
       html+='<tr'+(r?'':' class="e"')+'><td class="p">'+p+'</td><td>'+(r?h(r.label):'')+'</td><td>'+(r?h(r.subject||''):'')+'</td><td class="s">'+(r?h(r.subName||''):'')+'</td><td></td><td></td></tr>';}
     html+='</table></div>';});
-  html+='<div class="wsig"><div><b>'+h(S.eduDeputyTitle||'وكيل الشؤون التعليمية')+':</b> '+h(S.eduDeputyName||'')+'</div><div><b>'+h(S.principalTitle||'مدير المدرسة')+':</b> '+h(S.principalName||'')+'</div><div><b>التوقيع:</b></div><div><b>التوقيع:</b></div></div>';
+  html+='<div class="wsig2">'+sigEdu(S)+'</div>';
   return html+'</div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';
 }
-window.drawWaitPrint=function(d){
+window.drawWaitPrint=function(d){if(!STATE.sigs){getSigs().then(function(){drawWaitPrint(d);});return;}
   var S=d.settings,bl=d.blocks,per=3,np=Math.max(1,Math.ceil(bl.length/per));
   var ctl='<div class="row noprint" style="flex-wrap:wrap"><button class="btn sec sm" onclick="STATE.at=\'schedule\';drawAdminTabs()">→ رجوع إلى الانتظار</button>'+
     '<input type="date" class="inp" style="width:auto" value="'+d.date+'" onchange="STATE.sd=this.value;waitPrint()"><span class="muted">'+dayName(d.date)+' '+hijri(d.date)+'</span>'+

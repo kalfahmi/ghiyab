@@ -55,11 +55,12 @@ function waitPrint_($u, $p) {
       $s = $us[$r['sub']] ?? null;
       return ['period' => $r['period'], 'label' => $r['label'], 'subject' => ($subj[$r['classKey'] . '|' . $r['period']] ?? '') ?: $spec, 'subName' => $s ? $s->name : ''];
     });
+    if (!$rows) continue; // من ليس له حصص (وكيل/إداري) لا يظهر في السجل
     $blocks[] = ['name' => $x ? $x->name : $t['name'], 'st' => $t['absent'] ? 'A' : ($t['excused'] ? 'E' : ($t['late'] ? 'L' : 'X')), 'time' => $t['time'], 'rows' => $rows];
   }
   $S = settings_();
   return ['date' => $date, 'periods' => $d['periods'], 'studyDay' => $d['studyDay'], 'term' => termOf_($date, $S)['n'], 'by' => $u->name, 'blocks' => $blocks,
-    'settings' => ['schoolName' => $S['schoolName'], 'eduDeputyTitle' => $S['eduDeputyTitle'], 'eduDeputyName' => $S['eduDeputyName'], 'principalTitle' => $S['principalTitle'], 'principalName' => $S['principalName']]];
+    'settings' => ['schoolName' => $S['schoolName'], 'eduDeputyTitle' => $S['eduDeputyTitle'], 'eduDeputyName' => $S['eduDeputyName'], 'eduDeputyUser' => $S['eduDeputyUser'] ?? '', 'principalTitle' => $S['principalTitle'], 'principalName' => $S['principalName']]];
 }
 
 /* الاستيراد: dry=1 يطابق الأسماء والفصول ويعيد معاينة، وبدونه يحفظ ما اعتمده المستخدم */

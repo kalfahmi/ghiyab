@@ -3179,5 +3179,127 @@ window.tnShow=function(k,c,lab){var L=(window._TN&&window._TN[k])||[];
   (L.length?'<div class="tnl">'+L.map(function(n,i){return '<div><i style="background:'+c+'">'+(i+1)+'</i>'+h(n)+'</div>';}).join('')+'</div>':'<div class="note blue">لا يوجد معلمون في هذه الحالة.</div>')+'</div>';
  document.body.appendChild(m);};
 })();
-</script><style>.zh-sec .zh-lst{display:none!important}.zh-lst .zh-hid{display:none}.zh-lst.zh-all .zh-hid{display:grid}</style></body>
+</script><style>.zh-sec .zh-lst{display:none!important}.zh-lst .zh-hid{display:none}.zh-lst.zh-all .zh-hid{display:grid}</style><style>
+.wsh .bd{gap:5px!important;padding:4mm 10mm 0!important}
+.wsh .wmeta{display:flex;justify-content:space-between;font-size:12px;color:#4A5F66;font-weight:700}
+.wsh .wttl{text-align:center;font-size:17px;font-weight:800;color:#0B3746;padding:4px 0 2px}
+.wsh .wttl span{color:#0E8C8C}
+.wsh .wblk{border:1.5px solid #0E8C8C;border-radius:10px;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
+.wsh .wbh{background:#E6F4F3;padding:5px 10px;line-height:1.75;font-size:13px;border-bottom:1.5px solid #0E8C8C}
+.wsh .wbh b.n{color:#0B3746;font-size:14.5px}
+.wsh .wbh .st{display:inline-block;background:#C23B3B;color:#fff;border-radius:6px;padding:0 7px;font-size:11.5px;margin-inline-start:6px}
+.wsh .wbh .st.E{background:#2B7BBF}.wsh .wbh .st.L{background:#D9A21B}.wsh .wbh .st.X{background:#7B3FA0}
+.wsh .wblk table{font-size:12.5px}
+.wsh .wblk th{background:#0B3746;color:#fff;padding:3px 4px;font-weight:700}
+.wsh .wblk td{border:1px solid #DCE5E9;padding:0 4px;height:21px}
+.wsh .wblk td.p{background:#E6F4F3;color:#0B3746;font-weight:800;width:7%}
+.wsh .wblk tr.e td:not(.p){background:#F7F9FA}
+.wsh .wblk td.s{font-weight:700;text-align:right;padding-right:8px}
+.wsh .wsig{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;font-size:13px;padding:6px 4px 4px;margin-top:auto}
+.wsh .wsig div{border-bottom:1px dotted #9DB0B7;padding:3px 0}
+.wsh .wsig b{color:#0B3746}
+@media print{.wsh .bd{display:flex!important;flex-direction:column}.wsh .bd>*{margin-bottom:0!important}.wsh{break-after:page;page-break-after:always;height:297mm;overflow:hidden}.wsh:last-child{break-after:auto;page-break-after:auto}}
+.wimp table td,.wimp table th{padding:5px 6px}
+.wimp select.inp{min-width:170px;width:auto;height:38px;font-size:15px}
+.wimp .wbad{color:#B36200;font-size:13px;display:block}
+</style><script>
+(function(){
+/* ---------- سجل توزيع الانتظار اليومي: طباعة بالهوية البصرية + استيراد من PDF ---------- */
+function ayText(ds){var d=pd(ds),y=d.getFullYear();if(d.getMonth()<7)y--;var f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{year:'numeric'});var a=parseInt(f.format(new Date(y,7,15)),10);return isNaN(a)?'':a+'–'+(a+1)+'هـ';}
+var ST={A:['غائب','لغياب'],E:['مستأذن','لاستئذان'],L:['متأخر','لتأخر'],X:['خروج مبكر','لخروج']};
+window.waitPrint=function(){var ds=STATE.sd||BOOT.today;loading();
+  call('waitPrint',{date:ds}).then(drawWaitPrint).catch(function(e){fail(e);STATE.at='schedule';drawAdminTabs();});};
+function waitSheet(d,S,bl,pg,np){
+  var ay=ayText(d.date),tn=d.term===1?'الأول':d.term===2?'الثاني':'';
+  var html=sheetHead(S).replace('<div class="sheet">','<div class="sheet wsh">');
+  html+='<div class="wmeta"><span>اسم النموذج: سجل توزيع الانتظار اليومي</span><span>التاريخ: '+hijri(d.date)+(np>1?' · صفحة '+pg+' من '+np:'')+'</span></div>';
+  html+='<div class="wttl">سجل توزيع الانتظار اليومي'+(ay?' للعام الدراسي <span>'+ay+'</span>':'')+(tn?' / الفصل الدراسي ( '+tn+' )':'')+'</div>';
+  bl.forEach(function(b){var by={};b.rows.forEach(function(r){by[r.period]=r;});
+    html+='<div class="wblk"><div class="wbh">إخواني المعلمين / نظراً '+ST[b.st][1]+' الأخ الزميل: <b class="n">'+h(b.name)+'</b><span class="st '+b.st+'">'+ST[b.st][0]+(b.time&&b.st!=='A'?' '+h(b.time):'')+'</span><br>'+
+      'لهذا اليوم <b>'+dayName(d.date)+'</b> الموافق <b>'+hijri(d.date)+'</b> نأمل تسديد مكانه حسب الجدول الموضح والتوقيع بالعلم، ولكم جزيل الشكر.</div>'+
+      '<table><tr><th>الحصة</th><th style="width:10%">الفصل</th><th style="width:16%">المادة</th><th style="width:30%">المعلم المنتظر</th><th style="width:17%">التوقيع</th><th>ملاحظات</th></tr>';
+    for(var p=1;p<=d.periods;p++){var r=by[p];
+      html+='<tr'+(r?'':' class="e"')+'><td class="p">'+p+'</td><td>'+(r?h(r.label):'')+'</td><td>'+(r?h(r.subject||''):'')+'</td><td class="s">'+(r?h(r.subName||''):'')+'</td><td></td><td></td></tr>';}
+    html+='</table></div>';});
+  html+='<div class="wsig"><div><b>اسم المسؤول:</b> '+h(d.by||'')+'</div><div><b>التوقيع:</b></div><div><b>'+h(S.eduDeputyTitle||'وكيل الشؤون التعليمية')+':</b> '+h(S.eduDeputyName||'')+'</div><div><b>التوقيع:</b></div></div>';
+  return html+'</div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';
+}
+window.drawWaitPrint=function(d){
+  var S=d.settings,bl=d.blocks,per=3,np=Math.max(1,Math.ceil(bl.length/per));
+  var ctl='<div class="row noprint" style="flex-wrap:wrap"><button class="btn sec sm" onclick="STATE.at=\'schedule\';drawAdminTabs()">→ رجوع إلى الانتظار</button>'+
+    '<input type="date" class="inp" style="width:auto" value="'+d.date+'" onchange="STATE.sd=this.value;waitPrint()"><span class="muted">'+dayName(d.date)+' '+hijri(d.date)+'</span>'+
+    (bl.length?'<button class="btn" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>':'')+'</div>';
+  if(!bl.length){$('view').innerHTML=ctl+'<div class="note blue" style="margin-top:10px">لا يوجد معلمون غائبون أو مستأذنون في هذا اليوم – لا يوجد ما يُطبع.</div>';return;}
+  var html=ctl;for(var i=0;i<np;i++)html+=waitSheet(d,S,bl.slice(i*per,i*per+per),i+1,np);
+  $('view').innerHTML=html;window.scrollTo(0,0);
+};
+
+/* الاستيراد من PDF */
+var DAYS=['الاحد','الاثنين','الثلاثاء','الاربعاء','الخميس'];
+function nAr(s){return String(s||'').replace(/[\u0000-\u001Fـً-ٰٟ]/g,'').replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');}
+function sk(w){return nAr(w).replace(/\s/g,'').split('').sort().join('');}
+var DK={};DAYS.forEach(function(x){DK[sk(x)]=1;});
+var SUBJ=['لغتي','لغتي الجميلة','اللغة العربية','الرياضيات','العلوم','اللغة الإنجليزية','الإنجليزية','الدراسات الاجتماعية','الاجتماعية','الدراسات الإسلامية','الإسلامية','القرآن الكريم','التربية الفنية','الفنية','التربية البدنية','البدنية','المهارات الرقمية','الرقمية','المهارات الحياتية','الحياتية','التفكير الناقد','التجويد','التوحيد','الفقه','الحديث','التفسير','الحاسب'];
+function fixSubj(s){s=String(s||'').replace(/\u0000/g,'').replace(/\s+/g,' ').trim();if(!s)return '';var k=sk(s),best='',bs=0;
+  SUBJ.forEach(function(x){var q=sk(x);if(q===k){best=x;bs=9;return;}if(bs<9&&k.length>=3&&q.length-k.length>=0&&q.length-k.length<=3){var a=q.split(''),ok=k.split('').every(function(c){var i=a.indexOf(c);if(i<0)return false;a.splice(i,1);return true;});if(ok&&(!best||q.length<sk(best).length)){best=x;bs=1;}}});
+  return best||s.replace(/^الإجتماعية$/,'الاجتماعية');}
+window.waitImport=function(){var i=document.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=function(){if(i.files[0])waitRead(i.files[0]);};i.click();};
+function waitRead(f){toast('جارٍ قراءة الملف…');var rd=new FileReader();
+  rd.onload=function(){loadPdfJs().then(function(lib){return lib.getDocument({data:new Uint8Array(rd.result)}).promise;})
+    .then(function(pdf){var ps=[];for(var i=1;i<=pdf.numPages;i++)ps.push(pdf.getPage(i).then(function(pg){return pg.getTextContent().then(function(c){return {c:c,w:pg.view[2],h:pg.view[3]};});}));return Promise.all(ps);})
+    .then(function(pages){var r=waitParse(pages);if(!r.blocks.length){toast('لم أجد في الملف سجل انتظار بالشكل المعروف');return;}waitPreview(r);}).catch(fail);};
+  rd.readAsArrayBuffer(f);}
+window.waitParse=function(pages){
+  var blocks=[],hd=null;
+  pages.forEach(function(P){
+    var sc=P.h/842,W=P.w,it=P.c.items.map(function(x){var s=(x.str||'');s=(s.normalize?s.normalize('NFKC'):s).replace(/\u0000/g,'');return {x:x.transform[4],y:x.transform[5],w:x.width||0,s:s};}).filter(function(x){return x.s.trim();});
+    it.sort(function(a,b){return b.y-a.y||b.x-a.x;});
+    var L=[];it.forEach(function(x){var l=L[L.length-1];if(!l||Math.abs(l.y-x.y)>3*sc){l={y:x.y,a:[]};L.push(l);}l.a.push(x);});
+    L.forEach(function(l){l.a.sort(function(a,b){return b.x-a.x;});l.t=l.a.map(function(x){return x.s;}).join(' ').replace(/\s+/g,' ').trim();});
+    var D=L.filter(function(l){return l.a.some(function(x){return x.s.split(/\s+/).some(function(w){return DK[sk(w)];});});});
+    D.forEach(function(dl,di){
+      var nums=dl.a.map(function(x){return arDig(x.s).replace(/\D/g,'');}).filter(function(x){return x;});
+      if(!hd&&nums.length>=3){var yi=nums.findIndex(function(n){return +n>1400;});if(yi>=2)hd={d:+nums[yi-2],m:+nums[yi-1],y:+nums[yi]};}
+      var nl=L.filter(function(l){return l.y>dl.y+6*sc&&l.y<dl.y+32*sc&&!/\d|[٠-٩]/.test(l.t);}).pop();
+      var nm=nl?nl.t.replace(/^.*[:：]/,'').replace(/إخواني المعلمين|نظرا?ً? لغياب|الأخ الزميل|\//g,'').trim():'';
+      var lo=di+1<D.length?D[di+1].y+40*sc:-1,rows={};
+      it.forEach(function(x){if(x.y>=dl.y-20*sc||x.y<=lo)return;var p=Math.round((dl.y-34.4*sc-x.y)/(17.35*sc))+1;if(p<1||p>8)return;
+        var cx=x.x+x.w/2,r=rows[p]=rows[p]||{period:p,d:[],subj:[],sub:[]};
+        if(cx>0.72*W){var n=arDig(x.s).replace(/\D/g,'');if(n)r.d.push(n);}else if(cx>0.57*W)r.subj.push(x.s);else if(cx>0.33*W)r.sub.push(x.s);});
+      var rr=Object.keys(rows).map(function(k){var r=rows[k];return {period:r.period,a:r.d[0]||'',b:r.d[1]||'',subj:fixSubj(r.subj.join(' ')),sub:r.sub.join(' ').replace(/\s+/g,' ').trim()};}).filter(function(r){return r.a||r.sub;}).sort(function(a,b){return a.period-b.period;});
+      if(nm||rr.length)blocks.push({name:nm,rows:rr});
+    });
+  });
+  return {blocks:blocks.filter(function(b){return b.name;}),hdate:hd};
+};
+function h2g(hd){if(!hd)return '';var f=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric',year:'numeric'});
+  var b=pd(BOOT.today);for(var i=0;i<800;i++){var o=i%2?-(i+1)/2:i/2,d=new Date(b.getFullYear(),b.getMonth(),b.getDate()+o),p=f.formatToParts(d),g={};p.forEach(function(x){g[x.type]=+x.value;});
+    if(g.year===hd.y&&g.month===hd.m&&g.day===hd.d)return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}return '';}
+function waitPreview(r){
+  var ds=h2g(r.hdate)||STATE.sd||BOOT.today;STATE.sd=ds;
+  call('waitImport',{date:ds,dry:1,blocks:r.blocks}).then(function(d){STATE.wimp=d;reAdm(drawWaitImp);}).catch(fail);}
+function uSel(v,cls,on){var L=STATE.wimp.users;return '<select class="inp '+cls+'" onchange="'+on+'"><option value="">— غير محدد —</option>'+L.map(function(x){return '<option value="'+h(x.u)+'"'+(x.u===v?' selected':'')+'>'+h(x.name)+'</option>';}).join('')+'</select>';}
+window.drawWaitImp=function(){var d=STATE.wimp,n=0,bad=0;
+  var html='<div class="card wimp" id="wimp" style="display:flex;flex-direction:column;gap:10px;border:2px solid #0E8C8C"><div class="row between"><h3>📄 معاينة استيراد الانتظار</h3><button class="btn sec sm" onclick="STATE.wimp=null;var o=$(\'wimp\');if(o)o.remove()">إلغاء</button></div>'+
+    '<div class="note org">تاريخ السجل: <b>'+dayName(d.date)+' '+hijri(d.date)+'</b> ('+d.date+'). راجع الأسماء، وصحّح أي اسم لم يُتعرّف عليه من القائمة، ثم اضغط <b>اعتماد وحفظ</b>. سيُسجَّل المعلم الغائب غائباً إن لم يكن مسجلاً.</div>';
+  d.blocks.forEach(function(b,bi){
+    html+='<div style="border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px"><div class="row" style="flex-wrap:wrap;gap:8px"><b style="color:var(--redink)">الغائب:</b>'+uSel(b.u,'','STATE.wimp.blocks['+bi+'].u=this.value')+'<span class="muted">في الملف: '+h(b.name)+'</span></div>';
+    if(!b.rows.length)html+='<div class="muted">لا توجد حصص انتظار مسندة له في الملف.</div>';
+    else html+='<div class="scroll"><table><tr><th>الحصة</th><th>الفصل</th><th>المادة</th><th style="text-align:right">المعلم المنتظر</th></tr>'+b.rows.map(function(r,ri){n++;if(!r.su||!r.classKey)bad++;
+      return '<tr><td><b>'+r.period+'</b></td><td>'+h(r.label||'—')+(r.warn?'<span class="wbad">⚠ '+h(r.warn)+'</span>':'')+'</td><td>'+h(r.subject||'')+'</td><td style="text-align:right">'+uSel(r.su,'','STATE.wimp.blocks['+bi+'].rows['+ri+'].su=this.value')+(r.su?'':'<span class="wbad">في الملف: '+h(r.sub||'—')+'</span>')+'</td></tr>';}).join('')+'</table></div>';
+    html+='</div>';});
+  html+='<div class="row" style="gap:10px;flex-wrap:wrap"><button class="btn" onclick="waitApply(this)">✔ اعتماد وحفظ ('+n+' حصة)</button>'+(bad?'<span class="wbad" style="font-size:14px">'+bad+' حصة تحتاج مراجعة (بلا فصل أو بلا معلم) – لن تُحفظ إن بقيت فارغة</span>':'')+'</div></div>';
+  var a=$('adm');if(!a)return;var o=$('wimp');if(o)o.remove();a.insertAdjacentHTML('afterbegin',html);a.scrollIntoView&&window.scrollTo(0,0);};
+window.waitApply=function(btn){var d=STATE.wimp;btn.disabled=true;
+  call('waitImport',{date:d.date,blocks:d.blocks.map(function(b){return {u:b.u,rows:b.rows.map(function(r){return {period:r.period,classKey:r.classKey,su:r.su,subject:r.subject};})};})}).then(function(x){
+    STATE.wimp=null;STATE.sd=d.date;toast('تم حفظ '+x.done+' حصة انتظار');
+    reAdm(function(a){a.insertAdjacentHTML('afterbegin','<div class="note '+(x.skipped.length?'org':'ok')+'">تم استيراد <b>'+x.done+'</b> حصة انتظار'+(x.absent?' وتسجيل '+x.absent+' معلم غائباً':'')+'.'+(x.skipped.length?'<br>لم تُحفظ:<br>'+x.skipped.map(h).join('<br>'):'')+'</div>');});
+  }).catch(function(e){btn.disabled=false;fail(e);});};
+var _ds=drawSubs;drawSubs=function(d){var o=_ds(d);
+  return o.replace('<h3>الانتظار – اختيار المعلم البديل</h3>','<h3>الانتظار – اختيار المعلم البديل</h3><div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="waitPrint()">🖨️ طباعة سجل الانتظار</button><button class="btn sec sm" onclick="waitImport()">📄 استيراد الانتظار من PDF</button></div>');};
+function reAdm(fn){var a=$('adm');if(a)a.innerHTML='<div class="loading">جارٍ التحميل…</div>';admSchedule();var t=0,iv=setInterval(function(){var a=$('adm');if(++t>80||!a){clearInterval(iv);return;}if(!a.querySelector('.loading')){clearInterval(iv);fn(a);}},100);}
+window.reAdm=reAdm;
+})();
+</script>
+</body>
 </html>

@@ -32,8 +32,9 @@ $SHEETS = [
   'Messages'     => ['id', 'gid', 'at', 'sender', 'toUser', 'text', 'readAt'],
   'PushSubs'     => ['username', 'endpoint', 'p256dh', 'auth', 'at', 'ua'],
   'PushQ'        => ['id', 'username', 'at', 'title', 'body', 'page', 'sent'],
+  'WaitInfo'     => ['date', 'period', 'classKey', 'subject'],
 ];
-const SCHEMA_V = '4';
+const SCHEMA_V = '5';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];

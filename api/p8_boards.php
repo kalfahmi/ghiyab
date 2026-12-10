@@ -450,6 +450,13 @@ function myWait_($u, $p) {
     $out[] = ['date' => $d, 'period' => num_($r->period), 'classKey' => $r->classKey, 'label' => classInfo_($r->classKey)['label'], 'readAt' => $r->readAt ?: ''];
   }
   ssort_($out, function ($a, $b) { return $a['period'] - $b['period']; });
+  // سجّل أول مرة ظهر فيها التكليف للمعلم داخل التطبيق
+  if (any_($out, function ($x) { return $x['readAt'] === ''; })) withLock_(function () use ($u, $d, $out) {
+    $want = []; foreach ($out as $x) if ($x['readAt'] === '') $want[$x['period'] . '|' . $x['classKey']] = 1;
+    $rows = read_('Substitutes'); $n = 0; $t = now_();
+    foreach ($rows as $r) if ($r->date === $d && $r->sub === $u->username && isset($want[num_($r->period) . '|' . $r->classKey]) && !truthy_($r->seenAt ?? '')) { $r->seenAt = $t; $n++; }
+    if ($n) rewrite_('Substitutes', $rows);
+  });
   return ['list' => $out];
 }
 function waitAck_($u, $p) {

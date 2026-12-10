@@ -25,7 +25,7 @@ $SHEETS = [
   'Signatures'   => ['key', 'data'],
   'PeriodAbs'    => ['date', 'classKey', 'period', 'studentId', 'teacher', 'start', 'back', 'at', 'excuse', 'exBy'],
   'TeacherFlags' => ['date', 'teacher', 'period', 'classKey', 'kind', 'by', 'at'],
-  'Substitutes'  => ['date', 'period', 'classKey', 'teacher', 'sub', 'by', 'at', 'readAt'],
+  'Substitutes'  => ['date', 'period', 'classKey', 'teacher', 'sub', 'by', 'at', 'readAt', 'seenAt'],
   'Pledges'      => ['id', 'date', 'studentId', 'kind', 'parent', 'pid', 'sig', 'by', 'at', 'note'],
   'Visits'       => ['id', 'date', 'time', 'visitor', 'reason', 'studentId', 'studentName', 'classLabel', 'by', 'at', 'rel'],
   'Dismissals'   => ['id', 'date', 'studentId', 'studentName', 'classLabel', 'time', 'note', 'role', 'by', 'at', 'mins'],
@@ -34,7 +34,7 @@ $SHEETS = [
   'PushQ'        => ['id', 'username', 'at', 'title', 'body', 'page', 'sent'],
   'WaitInfo'     => ['date', 'period', 'classKey', 'subject'],
 ];
-const SCHEMA_V = '7';
+const SCHEMA_V = '8';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];

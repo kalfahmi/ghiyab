@@ -209,21 +209,39 @@ function teachersDay_($u, $p) {
   $abs = []; $subs = []; $names = userNames_(); $dc = depCls_($u);
   foreach (read_('TeacherAbsence') as $r) if ($r->date === $date) $abs[$r->teacher] = $r;
   $reads = [];
-  foreach (read_('Substitutes') as $r) if ($r->date === $date) { $subs[$r->classKey . '|' . $r->period] = $r->sub; if (truthy_($r->readAt)) $reads[$r->classKey . '|' . $r->period] = $r->readAt; }
+  $seens = [];
+  foreach (read_('Substitutes') as $r) if ($r->date === $date) { $subs[$r->classKey . '|' . $r->period] = $r->sub; if (truthy_($r->readAt)) $reads[$r->classKey . '|' . $r->period] = $r->readAt; if (truthy_($r->seenAt ?? '')) $seens[$r->classKey . '|' . $r->period] = $r->seenAt; }
+  // حالة وصول تكليف الانتظار للمعلم البديل: اطّلع / وصله إشعار الجوال / ظهر له في التطبيق / لم يصله شيء
+  $hasPush = []; foreach (read_('PushSubs') as $x) $hasPush[$x->username] = 1;
+  $pq = []; foreach (read_('PushQ') as $q) if ($q->page === 'wait') $pq[$q->username][] = $q;
+  $wst = function ($key, $per, $label, $sub) use ($reads, $seens, $hasPush, $pq, $date) {
+    if ($sub === '') return ['', 0];
+    $hm = function ($t) { return sl_(str_($t), 11, 16); };
+    if (isset($reads[$key])) return ['✓ اطّلع المعلم البديل ' . $hm($reads[$key]), 1];
+    $pre = 'الحصة ' . $per . ' – الفصل ' . $label; $sent = ''; $queued = false;
+    foreach ($pq[$sub] ?? [] as $q) if (mb_strpos(str_($q->body), $pre) === 0) { $queued = true; if (truthy_($q->sent)) $sent = $q->sent; }
+    $ended = $date < today_() || ($date === today_() && periodStart_($date, $per) !== null && periodEnded_($date, $per));
+    if ($sent !== '') $t = 'وصله إشعار على جواله ' . $hm($sent) . ' ولم يضغط «تم الاطلاع»';
+    elseif (isset($seens[$key])) $t = 'ظهر له التنبيه في التطبيق ' . $hm($seens[$key]) . ' ولم يضغط «تم الاطلاع»';
+    elseif (!isset($hasPush[$sub])) $t = 'لم يصله شيء بعد: إشعارات الجوال غير مفعّلة لديه، وسيظهر له التنبيه عند فتح التطبيق';
+    elseif ($queued) $t = 'أُرسل إشعار لجواله ولم يصل جهازه بعد';
+    else $t = 'لم يصله شيء بعد';
+    return [$t . ($ended ? ' (انتهت الحصة)' : ''), 0];
+  };
   $sched = $w <= 4 ? af_(read_('Schedule'), function ($r) use ($w, $n) { return num_($r->day) === $w + 1 && num_($r->period) <= $n; }) : [];
   $busy = [];
   foreach ($sched as $r) $busy[$r->teacher . '|' . $r->period] = 1;
   foreach (jsKeys_($subs) as $k) if (truthy_($subs[$k])) $busy[$subs[$k] . '|' . explode('|', $k)[1]] = 1;
-  $list = array_map(function ($t) use ($sched, $abs, $date, $dc, $subs, $reads, $names, $teachers, $busy, $ROLE_NAMES) {
+  $list = array_map(function ($t) use ($sched, $abs, $date, $dc, $subs, $reads, $names, $teachers, $busy, $ROLE_NAMES, $wst) {
     $mine = af_($sched, function ($r) use ($t) { return $r->teacher === $t->username; });
     ssort_($mine, function ($a, $b) { return num_($a->period) - num_($b->period); });
     $a = $abs[$t->username] ?? null; $sv = $a ? ($a->status ?: 'A') : '';
     return ['username' => $t->username, 'name' => sn_($t->name) . ($t->active === '0' ? ' (موقوف)' : ''), 'role' => $t->role, 'roleName' => roleName_($t), 'active' => $t->active !== '0',
       'absent' => $a !== null && $sv === 'A', 'absEx' => $a !== null && $sv === 'A' && ($a->excuse ?? '') === '1', 'excused' => $a !== null && $a->status === 'E', 'late' => $a !== null && $a->status === 'L', 'early' => $a !== null && $a->status === 'X',
       'saved' => $sv, 'lateMin' => $a && $a->status === 'L' ? lateMin_($date, $a->time) : 0, 'time' => $a ? ($a->time ?: '') : '', 'count' => count($mine),
-      'periods' => !$a ? [] : am_(af_($mine, function ($r) use ($a, $date, $dc) { return offP_($a, $date, $r->period) && (!$dc || !empty($dc[$r->classKey])); }), function ($r) use ($subs, $reads, $names, $teachers, $abs, $date, $busy) {
-        $key = $r->classKey . '|' . $r->period; $sub = $subs[$key] ?? '';
-        return ['period' => num_($r->period), 'classKey' => $r->classKey, 'label' => classInfo_($r->classKey)['label'], 'sub' => $sub, 'readAt' => $reads[$key] ?? '', 'subName' => ($names[$sub] ?? '') ?: '',
+      'periods' => !$a ? [] : am_(af_($mine, function ($r) use ($a, $date, $dc) { return offP_($a, $date, $r->period) && (!$dc || !empty($dc[$r->classKey])); }), function ($r) use ($subs, $reads, $names, $teachers, $abs, $date, $busy, $wst) {
+        $key = $r->classKey . '|' . $r->period; $sub = $subs[$key] ?? ''; $ws = $wst($key, num_($r->period), classInfo_($r->classKey)['label'], $sub);
+        return ['period' => num_($r->period), 'classKey' => $r->classKey, 'label' => classInfo_($r->classKey)['label'], 'sub' => $sub, 'readAt' => $reads[$key] ?? '', 'ws' => $ws[0], 'wsOk' => $ws[1], 'subName' => ($names[$sub] ?? '') ?: '',
           'free' => am_(af_($teachers, function ($o) use ($abs, $date, $r, $busy, $sub) { return $o->role === 'teacher' && $o->active !== '0' && $o->noWait !== '1' && !offP_($abs[$o->username] ?? null, $date, $r->period) && (empty($busy[$o->username . '|' . $r->period]) || $o->username === $sub); }), function ($o) { return ['u' => $o->username, 'name' => sn_($o->name)]; })];
       })];
   }, $teachers);

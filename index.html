@@ -3341,5 +3341,43 @@ saveTAbs=function(b){
 };
 })();
 </script>
+<style>
+.mcr .chips{margin:0}
+.mcr-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mcr-f .inp{width:auto;min-width:130px}
+.sheet .mcd{font-size:11px;color:#4A5F66;text-align:right}
+</style><script>
+(function(){
+/* ---------- تقرير غياب طلاب فصول المعلم ---------- */
+PAGES.mycls=['غياب طلاب فصولي',function(){pageMyCls();}];PAGE_IC.mycls='📊';
+var _n=navItems;navItems=function(){var l=_n();if(BOOT.user.role==='teacher'&&l.indexOf('mycls')<0){var i=l.indexOf('account');if(i<0)i=l.length;l.splice(i,0,'mycls');}return l;};
+function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);}
+function preset(k){var t=pd(BOOT.today),f=new Date(t);if(k==='week')f.setDate(t.getDate()-t.getDay());else if(k==='month')f=new Date(t.getFullYear(),t.getMonth(),1);return {from:iso(f),to:BOOT.today};}
+window.pageMyCls=function(){var q=STATE.mc=STATE.mc||{per:'week',grade:'',classKey:''};if(q.per!=='custom'&&q.per!=='term'){var r=preset(q.per);q.from=r.from;q.to=r.to;}
+  call('myClsRep',{from:q.from,to:q.to,grade:q.grade,classKey:q.classKey,term:q.per==='term'?1:''}).then(drawMyCls).catch(fail);};
+window.mcSet=function(k,v){var q=STATE.mc;q[k]=v;if(k==='grade')q.classKey='';if(k==='from'||k==='to')q.per='custom';loading();pageMyCls();};
+function hs(d){return hijri(d).replace(/\s*هـ$/,'');}
+window.drawMyCls=function(d){var q=STATE.mc;q.from=d.from;q.to=d.to;var S=d.settings;
+  if(!d.classes.length){$('view').innerHTML='<div class="note blue">لا توجد فصول مرتبطة بك في جدول الحصص.</div>';return;}
+  var gs=[];d.classes.forEach(function(c){if(!gs.some(function(g){return g[0]===c.grade;}))gs.push([c.grade,c.gradeName]);});
+  var cl=d.classes.filter(function(c){return !q.grade||c.grade==q.grade;});
+  var P=[['day','اليوم'],['week','هذا الأسبوع'],['month','هذا الشهر'],['term','الفصل الدراسي']];
+  var html='<div class="card mcr noprint" style="display:flex;flex-direction:column;gap:10px"><div class="chips"><span class="muted">المدة:</span>'+P.map(function(x){return '<button class="chip'+(q.per===x[0]?' on':'')+'" onclick="mcSet(\'per\',\''+x[0]+'\')">'+x[1]+'</button>';}).join('')+'</div>'+
+    '<div class="mcr-f"><label class="muted">من <input type="date" class="inp" value="'+d.from+'" onchange="mcSet(\'from\',this.value)"></label><label class="muted">إلى <input type="date" class="inp" value="'+d.to+'" onchange="mcSet(\'to\',this.value)"></label>'+
+    '<select class="inp" onchange="mcSet(\'grade\',this.value)"><option value="">كل الصفوف</option>'+gs.map(function(g){return '<option value="'+g[0]+'"'+(q.grade==g[0]?' selected':'')+'>الصف '+h(g[1])+'</option>';}).join('')+'</select>'+
+    '<select class="inp" onchange="mcSet(\'classKey\',this.value)"><option value="">كل الفصول</option>'+cl.map(function(c){return '<option value="'+c.key+'"'+(q.classKey===c.key?' selected':'')+'>فصل '+c.label+'</option>';}).join('')+'</select>'+
+    '<button class="btn" onclick="window.print()">🖨️ طباعة / حفظ PDF</button></div></div>';
+  html+=sheetHead(S);
+  var scope=q.classKey?'فصل '+(cl.filter(function(c){return c.key===q.classKey;})[0]||{}).label:q.grade?'الصف '+(gs.filter(function(g){return g[0]==q.grade;})[0]||['',''])[1]:'جميع فصولي';
+  html+='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><b style="font-size:19px;color:var(--navy)">تقرير غياب طلاب فصولي – '+h(scope)+'</b><span class="muted">من '+hs(d.from)+' إلى '+hijri(d.to)+'</span></div>';
+  html+='<div class="muted">المعلم: <b>'+h(d.teacher)+'</b> · أيام دراسية في المدة: '+d.days+' · عدد الطلاب: '+d.students+'</div>';
+  html+='<table><tr><th>الصف</th><th>الفصل</th><th>الطلاب</th><th>أيام الغياب</th><th>الاستئذان</th><th>التأخر</th><th>نسبة الغياب</th></tr>'+d.summary.map(function(c,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+h(c.gradeName)+'</td><td><b>'+c.label+'</b></td><td>'+c.n+'</td><td><b style="color:#C0392B">'+c.A+'</b></td><td>'+c.E+'</td><td>'+c.L+'</td><td>'+c.pct+'%</td></tr>';}).join('')+'</table>';
+  html+='<b style="color:var(--navy);margin-top:6px">الطلاب الغائبون والمتأخرون ('+d.list.length+')</b>';
+  html+='<table><tr><th>م</th><th style="text-align:right">اسم الطالب</th><th>الفصل</th><th>الغياب</th><th>الاستئذان</th><th>التأخر</th><th style="text-align:right">أيام الغياب</th></tr>'+
+    (d.list.length?d.list.map(function(s,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right;font-weight:700">'+h(s.name)+'</td><td>'+s.label+'</td><td><b style="color:'+(s.A?'#C0392B':'inherit')+'">'+(s.A||'—')+'</b></td><td>'+(s.E||'—')+'</td><td>'+(s.L||'—')+'</td><td class="mcd">'+s.dates.map(function(x){return dayName(x)+' '+hs(x);}).join('، ')+'</td></tr>';}).join(''):'<tr><td colspan="7">لا يوجد غياب أو تأخر في هذه المدة 🎉</td></tr>')+'</table>';
+  html+='<div style="flex:1"></div></div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';
+  $('view').innerHTML=html;};
+})();
+</script>
 </body>
 </html>

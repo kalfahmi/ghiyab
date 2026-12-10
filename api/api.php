@@ -29,7 +29,7 @@ $ACTIONS = [
   'calendar' => 'getCalendar_', 'saveCalendar' => 'saveCalendar_', 'schedule' => 'getSchedule_',
   'setPastOpen' => 'setPastOpen_', 'attBoard' => 'attBoard_', 'attExcuse' => 'attExcuse_', 'attMark' => 'attMark_', 'actDedupe' => 'actDedupe_', 'msgTargets' => 'msgTargets_', 'msgSend' => 'msgSend_', 'msgInbox' => 'msgInbox_', 'msgUnread' => 'msgUnread_', 'msgRead' => 'msgRead_', 'msgSent' => 'msgSent_', 'msgDel' => 'msgDel_', 'pushKey' => 'pushKey_', 'pushSub' => 'pushSub_', 'pushUnsub' => 'pushUnsub_', 'pushTest' => 'pushTest_', 'pushPull' => 'pushPull_', 'setUiFont' => 'setUiFont_',
   'lateBoard' => 'lateBoard_', 'attLog' => 'attLog_', 'behComp' => 'behComp_', 'behBoard' => 'behBoard_', 'behLog' => 'behLog_', 'behApply' => 'behApply_',
-  'myWait' => 'myWait_', 'waitPrint' => 'waitPrint_', 'waitImport' => 'waitImport_', 'waitAck' => 'waitAck_', 'pledgeSave' => 'pledgeSave_', 'pledgeDel' => 'pledgeDel_', 'wipeData' => 'wipeData_', 'periodUnex' => 'periodUnex_', 'todayList' => 'todayList_',
+  'myWait' => 'myWait_', 'waitPrint' => 'waitPrint_', 'waitImport' => 'waitImport_', 'myClsRep' => 'myClsRep_', 'waitAck' => 'waitAck_', 'pledgeSave' => 'pledgeSave_', 'pledgeDel' => 'pledgeDel_', 'wipeData' => 'wipeData_', 'periodUnex' => 'periodUnex_', 'todayList' => 'todayList_',
 ];
 
 function api($token, $action, $p) {

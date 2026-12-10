@@ -126,3 +126,46 @@ function waitImport_($u, $p) {
     return ['done' => $done, 'absent' => $newAbs, 'skipped' => $skip];
   });
 }
+
+/* ---------- تقرير غياب طلاب فصول المعلم (حسب الصف والفصل والمدة) ---------- */
+function myClsRep_($u, $p) {
+  global $GRADE_NAMES;
+  $all = allClasses_(); $set = [];
+  foreach (parseSpec_($u->classes ?? '') as $s) {
+    if (preg_match('/^\d$/', $s)) { foreach ($all as $k) if (explode('-', $k)[0] === $s) $set[$k] = 1; } else $set[$s] = 1;
+  }
+  foreach (read_('Schedule') as $r) if ($r->teacher === $u->username) $set[$r->classKey] = 1;
+  if (isMgr_($u)) foreach (scope_($u) as $k) $set[$k] = 1;
+  $mine = array_values(array_filter($all, function ($k) use ($set) { return !empty($set[$k]); }));
+  $today = today_();
+  $from = normDate_($p['from'] ?? '') ?: $today; $to = normDate_($p['to'] ?? '') ?: $from;
+  if (truthy_($p['term'] ?? '')) { $T = termOf_($today); if ($T['start'] !== '') { $from = $T['start']; $to = $today; } }
+  if (strcmp($from, $to) > 0) { $x = $from; $from = $to; $to = $x; }
+  if (strcmp($to, $today) > 0) $to = $today;
+  $g = num_($p['grade'] ?? ''); $ck = str_($p['classKey'] ?? '');
+  $pick = array_values(array_filter($mine, function ($k) use ($g, $ck) { return ($ck === '' || $k === $ck) && (!$g || num_(explode('-', $k)[0]) === $g); }));
+  $pk = []; foreach ($pick as $k) $pk[$k] = 1;
+  $days = studyDays_(clampStart_($from), $to); $dset = []; foreach ($days as $d) $dset[$d] = 1;
+  $studs = af_(students_(), function ($s) use ($pk) { return isset($pk[$s->classKey]); });
+  $st = []; foreach ($studs as $s) $st[$s->id] = ['id' => $s->id, 'name' => $s->name, 'classKey' => $s->classKey, 'label' => classInfo_($s->classKey)['label'], 'A' => 0, 'E' => 0, 'L' => 0, 'dates' => []];
+  foreach (read_('Daily') as $r) {
+    if (!isset($st[$r->studentId]) || !isset($dset[$r->date])) continue;
+    $k = $r->status === 'A' ? 'A' : ($r->status === 'E' ? 'E' : 'L');
+    $st[$r->studentId][$k]++; if ($k === 'A') $st[$r->studentId]['dates'][] = $r->date;
+  }
+  $cls = [];
+  foreach ($pick as $k) { $ci = classInfo_($k); $cls[$k] = ['key' => $k, 'label' => $ci['label'], 'gradeName' => $GRADE_NAMES[$ci['grade']] ?? '', 'n' => 0, 'A' => 0, 'E' => 0, 'L' => 0, 'pct' => 0]; }
+  foreach ($st as $s) { $c = &$cls[$s['classKey']]; $c['n']++; $c['A'] += $s['A']; $c['E'] += $s['E']; $c['L'] += $s['L']; unset($c); }
+  $nd = count($days);
+  foreach ($cls as &$c) $c['pct'] = $c['n'] && $nd ? jsRound_($c['A'] / ($c['n'] * $nd) * 1000) / 10 : 0;
+  unset($c);
+  $list = array_values(array_filter($st, function ($s) { return $s['A'] || $s['E'] || $s['L']; }));
+  foreach ($list as &$s) { sort($s['dates']); unset($s['classKey']); }
+  unset($s);
+  usort($list, function ($a, $b) { return ($b['A'] - $a['A']) ?: (($b['L'] - $a['L']) ?: localeCmp_($a['name'], $b['name'])); });
+  $S = settings_();
+  return ['from' => $from, 'to' => $to, 'days' => $nd, 'students' => count($studs), 'grade' => $g, 'classKey' => $ck,
+    'classes' => am_($mine, function ($k) use ($GRADE_NAMES) { $ci = classInfo_($k); return ['key' => $k, 'label' => $ci['label'], 'grade' => $ci['grade'], 'gradeName' => $GRADE_NAMES[$ci['grade']] ?? '']; }),
+    'summary' => array_values($cls), 'list' => $list, 'teacher' => $u->name,
+    'settings' => ['schoolName' => $S['schoolName'], 'principalTitle' => $S['principalTitle'], 'principalName' => $S['principalName']]];
+}

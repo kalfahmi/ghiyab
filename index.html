@@ -3400,5 +3400,50 @@ var busy=0,_dp=drawPeriod;drawPeriod=function(){
   return _dp.apply(this,arguments);};
 })();
 </script>
+<style>
+.tpc{display:flex;flex-direction:column;gap:6px}
+.tpl{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;background:#F4F7F8;line-height:1.7}
+.tpl b.r{flex:0 0 74px;color:#0B3746}
+.tpl.t{background:#EEF3FB}.tpl.d{background:#EEF7F1}.tpl.c{background:#F6EEFB}
+.tpl .no{color:#9A4B00;font-weight:700}
+.tpl small{display:block;color:#6B7F86}
+body.dk .tpl{background:#1E2D35!important}body.dk .tpl b.r{color:#cfe3ea}
+</style><script>
+(function(){
+/* ---------- إجراءات المعلم: ملخص مختصر لكل إحالة (سطر للمعلم، سطر للوكيل، سطر للمرشد) ---------- */
+function ck(s){return String(s||'');}
+function cutReason(s){s=ck(s);var i=s.indexOf(' - الإجراء');if(i>0)s=s.slice(0,i);return s.replace(/\s*\|\s*/g,' · ').trim();}
+var FL=[[/خصم|حسم/, 'خصم درجة من السلوك'],[/تعهد/,'تعهد'],[/إشعار ولي الأمر|اشعار ولي الامر|إشعار ولي الامر/,'إشعار ولي الأمر'],[/استدعاء ولي الأمر/,'استدعاء ولي الأمر'],[/حرمان/,'حرمان'],[/نقل لفصل آخر/,'نقل لفصل آخر'],[/تحويل للمرشد|للموجه|تحويل الطالب للموجه/,'تحويل للمرشد']];
+function depLine(r,acts){
+  var all=r.reason+' '+acts.map(function(a){return a.action;}).join(' '),dg=(all.match(/الدرجة\s*\(?(\d)/)||all.match(/\bد(\d)\//)||[])[1];
+  var pr=0;acts.forEach(function(a){var m=ck(a.action).match(/الإجراء\s*(\d+)/g);if(m)m.forEach(function(x){pr=Math.max(pr,+x.replace(/\D/g,''));});});
+  var fl=[];FL.forEach(function(f){if(acts.some(function(a){return f[0].test(ck(a.action));})&&fl.indexOf(f[1])<0)fl.push(f[1]);});
+  var parts=[];if(dg)parts.push('مخالفة من الدرجة '+dg);if(pr)parts.push('الإجراء '+pr);
+  var txt=parts.concat(fl).join(' – ');
+  if(!txt)txt=hjTxt(acts[acts.length-1].action);
+  return txt;}
+function who(acts){var me=BOOT.user.name,b=acts.filter(function(a){return a.by&&a.by!==me;}).map(function(a){return a.by;});var l=b[b.length-1]||'',d=acts[acts.length-1].date;return (l?h(l)+' · ':'')+hdb(d);}
+window.pageTProc=function(){call('myProcs',{}).then(function(d){
+  var L=d.list.slice();
+  if(!L.length){$('view').innerHTML='<div class="note blue">لا توجد إحالات منك حتى الآن.</div>';return;}
+  // دمج إحالة المرشد التي تولّدت من تحويل الوكيل مع إحالة الوكيل للطالب نفسه
+  var used={},G=[];
+  L.forEach(function(r,i){if(used[i])return;var g={r:r,c:null};
+    if(r.targetName==='الوكيل'){for(var j=0;j<L.length;j++){var x=L[j];if(j!==i&&!used[j]&&x.targetName!=='الوكيل'&&x.name===r.name&&x.label===r.label&&x.kindName===r.kindName&&x.date>=r.date&&(!g.c||x.date<g.c.date)){g.c=x;g.cj=j;}}if(g.c)used[g.cj]=1;}
+    used[i]=1;G.push(g);});
+  $('view').innerHTML='<div class="note blue">ملخص ما تم في كل إحالة أرسلتها: سطر لك، وسطر للوكيل، وسطر للمرشد الطلابي.</div>'+G.map(function(g){var r=g.r,dep=r.targetName==='الوكيل';
+    var acts=dep?r.done.filter(function(a){return !/^تحويل للوكيل/.test(ck(a.action));}):[];
+    var c=dep?g.c:r;
+    var html='<div class="card tpc"><div class="row between"><b style="font-size:17px">'+h(r.name)+'</b><span class="muted">الفصل '+h(r.label)+' · '+hdb(r.date)+'</span></div>';
+    html+='<div class="tpl t"><b class="r">الأستاذ</b><div>'+h(r.kindName)+' – إلى '+h(r.targetName)+(r.resp?' ('+h(r.resp)+')':'')+(r.reason?'<small>السبب: '+h(cutReason(r.reason))+'</small>':'')+'</div></div>';
+    if(dep)html+='<div class="tpl d"><b class="r">الوكيل</b><div>'+(acts.length?h(depLine(r,acts))+'<small>'+who(acts)+'</small>':'<span class="no">لم يتخذ إجراء بعد</span>')+'</div></div>';
+    if(c||(dep&&acts.some(function(a){return /تحويل للمرشد|للموجه/.test(ck(a.action));}))){
+      var cd=c&&c.done&&c.done.length?c.done[c.done.length-1]:null;
+      html+='<div class="tpl c"><b class="r">المرشد</b><div>'+(cd?h(hjTxt(ck(cd.action).replace(/^معالجة المرشد الطلابي\s*–?\s*/,''))||'تمت المعالجة')+'<small>'+(cd.by?h(cd.by)+' · ':'')+hdb(cd.date)+'</small>':'<span class="no">لم يتخذ إجراء بعد</span>')+'</div></div>';}
+    return html+'</div>';}).join('');
+}).catch(fail);};
+if(PAGES.tproc)PAGES.tproc[1]=pageTProc;
+})();
+</script>
 </body>
 </html>

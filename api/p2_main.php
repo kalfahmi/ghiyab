@@ -29,7 +29,9 @@ function dash_($u, $p) {
   $stu = []; $total = 0;
   foreach (students_() as $s) if (isset($sc[$s->classKey])) { $stu[$s->id] = $s; $total++; }
   $start = addDays_($date, -45); $per = []; $cls = [];
+  $clsL = [];
   foreach (read_('Daily') as $r) {
+    if ($r->status === 'L' && $r->date === $date && isset($stu[$r->studentId])) $clsL[$r->classKey] = ($clsL[$r->classKey] ?? 0) + 1;
     if ($r->status !== 'A' || strcmp($r->date, $start) < 0 || !isset($stu[$r->studentId])) continue;
     $per[$r->date] = ($per[$r->date] ?? 0) + 1;
     if ($r->date === $date) $cls[$r->classKey] = ($cls[$r->classKey] ?? 0) + 1;
@@ -40,6 +42,10 @@ function dash_($u, $p) {
   foreach (jsKeys_($cls) as $k) $byClass[] = ['label' => classInfo_($k)['label'], 'n' => $cls[$k]];
   ssort_($byClass, function ($x, $y) { return $y['n'] - $x['n']; });
   $byClass = array_slice($byClass, 0, 8);
+  $byClassL = [];
+  foreach (jsKeys_($clsL) as $k) $byClassL[] = ['label' => classInfo_($k)['label'], 'n' => $clsL[$k]];
+  ssort_($byClassL, function ($x, $y) { return $y['n'] - $x['n']; });
+  $byClassL = array_slice($byClassL, 0, 8);
   $heat = []; for ($i = 0; $i < 5; $i++) $heat[] = [0, 0, 0, 0, 0, 0, 0];
   $hs = addDays_($date, -28);
   $dayAbs = []; foreach (read_('Daily') as $r) if ($r->status === 'A' && strcmp($r->date, $hs) >= 0) $dayAbs[$r->date . '|' . $r->studentId] = 1; // الغائب يوماً كاملاً لا يُحسب غياباً بين الحصص
@@ -97,7 +103,7 @@ function dash_($u, $p) {
   foreach (read_('Periods') as $r) if ($r->status === 'A' && isset($pset[$r->date]) && isset($stu[$r->studentId]) && !isset($dfull[$r->date][$r->studentId])) $pset[$r->date][$r->studentId] = 1;
   $pcount = function ($d) use ($pset) { return count($pset[$d] ?? []); };
   $pg = ['n' => $pcount($date), 'prev' => count($pdays) > 1 ? $pcount($pdays[1]) : null, 'spark' => array_map($pcount, array_reverse($pdays))];
-  return ['date' => $date, 'total' => $total, 'trend' => $trend, 'byClass' => $byClass, 'heat' => $heat, 'periods' => $periods, 'tAbs' => $tAbs, 'pAbs' => $pAbs, 'pg' => $pg];
+  return ['date' => $date, 'total' => $total, 'trend' => $trend, 'byClass' => $byClass, 'byClassL' => $byClassL, 'heat' => $heat, 'periods' => $periods, 'tAbs' => $tAbs, 'pAbs' => $pAbs, 'pg' => $pg];
 }
 
 function dash2_($u, $p) {
@@ -108,7 +114,9 @@ function dash2_($u, $p) {
   foreach (scope_($u) as $k) $sc[$k] = 1;
   foreach (students_() as $s) if (isset($sc[$s->classKey])) { $stu[$s->id] = $s; $byCls[$s->classKey] = ($byCls[$s->classKey] ?? 0) + 1; $total++; }
   $dates = studyDays_($start, $date); $ab = [];
+  $clsL = [];
   foreach (read_('Daily') as $r) {
+    if ($r->status === 'L' && $r->date === $date && isset($stu[$r->studentId])) $clsL[$r->classKey] = ($clsL[$r->classKey] ?? 0) + 1;
     if ($r->status !== 'A' || strcmp($r->date, $start) < 0 || strcmp($r->date, $date) > 0 || !isset($stu[$r->studentId])) continue;
     $k = $stu[$r->studentId]->classKey;
     $ab[$r->date][$k] = ($ab[$r->date][$k] ?? 0) + 1;

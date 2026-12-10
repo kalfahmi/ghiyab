@@ -1290,11 +1290,11 @@ function homeReads(x){
   var pts=t.map(function(q,i){return [(10+i*st).toFixed(1),(62-q.n/mx*48).toFixed(1)];}),pj=pts.map(function(p){return p.join(',');}).join(' '),lp=pts[pts.length-1];
   var line=t.length>1?'<svg viewBox="0 0 200 74" width="100%"><line x1="4" y1="64" x2="196" y2="64" stroke="#C3C2B7" stroke-width=".8"/><polyline points="'+pj+'" fill="none" stroke="#0E7C72" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+lp[0]+'" cy="'+lp[1]+'" r="4" fill="#0E7C72" stroke="#fff" stroke-width="2"/><text x="'+lp[0]+'" y="'+(lp[1]-8)+'" text-anchor="middle" font-size="10" fill="#52514E">'+t[t.length-1].n+'</text>'+pts.map(function(p,j){return '<text x="'+p[0]+'" y="73" text-anchor="middle" font-size="7" fill="#6B7F86">'+dayName(t[j].date)+'</text>';}).join('')+'</svg>':'<div class="zh-mu">لا توجد أيام مرصودة كافية بعد.</div>';
   var bc=x.byClass||[],bm=Math.max.apply(null,bc.map(function(q){return q.n;}).concat([1]));
-  var bars=bc.length?bc.slice(0,5).map(function(q){return '<div class="zh-bk"><span>'+h(q.label)+'</span><div><em style="width:'+Math.round(q.n/bm*100)+'%"></em></div><b>'+q.n+'</b></div>';}).join(''):'<div class="zh-mu">لا يوجد غياب مسجّل اليوم.</div>';
+  var mkB=function(L,c,emp){var m=Math.max.apply(null,L.map(function(q){return q.n;}).concat([1]));return L.length?L.slice(0,5).map(function(q){return '<div class="zh-bk"><span>'+h(q.label)+'</span><div><em style="width:'+Math.round(q.n/m*100)+'%'+(c?';background:'+c:'')+'"></em></div><b>'+q.n+'</b></div>';}).join(''):'<div class="zh-mu">'+emp+'</div>';};var zb=STATE.zhB?1:0;var bars='<div class="zh-bt"><button class="'+(zb?'':'on')+'" onclick="zhBT(this,0)">الغياب</button><button class="'+(zb?'on':'')+'" onclick="zhBT(this,1)">التأخر</button></div><div class="zh-bp"'+(zb?' style="display:none"':'')+'>'+mkB(bc,'','لا يوجد غياب مسجّل اليوم.')+'</div><div class="zh-bp"'+(zb?'':' style="display:none"')+'>'+mkB(x.byClassL||[],'#D98A1B','لا يوجد تأخر مسجّل اليوم.')+'</div>';
   var hv=x.heat||[],hx=1;hv.forEach(function(r){r.forEach(function(v){if(v>hx)hx=v;});});
   var dn=['أحد','اثنين','ثلاثاء','أربعاء','خميس'];
   var grid='<div class="zh-hm"><span></span>'+[1,2,3,4,5,6,7].map(function(i){return '<span>'+i+'</span>';}).join('')+hv.map(function(r,i){return '<span>'+dn[i]+'</span>'+r.map(function(v){return '<i title="'+v+'" style="display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:800;font-size:13px;color:'+(v&&v/hx>0.45?'#fff':'#0B3746')+';background:rgba(14,124,114,'+(v?(0.12+0.88*v/hx).toFixed(2):0.05)+')">'+(v||'')+'</i>';}).join('');}).join('')+'</div>';
-  return '<div class="zh-rd"><div><h3>الغياب خلال هذا الأسبوع (الأحد إلى الخميس)</h3>'+line+'</div><div><h3>أعلى الفصول غياباً اليوم</h3>'+bars+'</div><div><h3>الغياب بين الحصص</h3>'+grid+'</div></div>';
+  return '<div class="zh-rd"><div><h3>الغياب خلال هذا الأسبوع (الأحد إلى الخميس)</h3>'+line+'</div><div><h3 class="zh-bh">أعلى الفصول '+(STATE.zhB?'تأخراً':'غياباً')+' اليوم</h3>'+bars+'</div><div><h3>الغياب بين الحصص</h3>'+grid+'</div></div>';
 }
 function hs2(d){var t=String(hijri(d)).split("/");return t.length>2?t[0]+"/"+t[1]:String(d).slice(5);}
 function hd2Set(k,v){STATE.h2v=STATE.h2v||{};STATE.h2v[k]=v;var e=document.getElementById("hd2");if(e)e.innerHTML=homeD2Body();}
@@ -3503,6 +3503,16 @@ window.drawTAbs=function(d){STATE.tabd=d;var L=d.list,P=L.filter(function(x){ret
 window.tAbsEx=function(i,v){var x=STATE.tabd.list[i];call('tAbsAct',{teacher:x.teacher,dates:x.dates,op:'ex',v:v?1:''}).then(function(d){toast('تم: '+(v?'غياب بعذر':'غياب بدون عذر'));drawTAbs(d);}).catch(fail);};
 window.tAbsQ=function(i){var x=STATE.tabd.list[i];call('tAbsAct',{teacher:x.teacher,dates:x.dates,op:'q'}).then(function(){STATE.td=x.from;STATE.tchv='abs';printTForm(x.teacher);}).catch(fail);};
 })();
+</script>
+<style>
+.zh-bt{display:inline-flex;gap:4px;background:#EEF3F4;border-radius:10px;padding:3px;margin:0 0 8px}
+.zh-bt button{border:0;background:transparent;border-radius:8px;padding:4px 14px;font:inherit;font-size:14px;font-weight:700;color:#4A5F66;cursor:pointer}
+.zh-bt button.on{background:#fff;color:#0B3746;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+body.dk .zh-bt{background:#22313a}body.dk .zh-bt button.on{background:#33454f;color:#fff}
+</style><script>
+window.zhBT=function(b,i){STATE.zhB=i;var w=b.closest('div').parentNode,P=w.querySelectorAll('.zh-bp'),B=w.querySelectorAll('.zh-bt button');
+  for(var j=0;j<P.length;j++){P[j].style.display=j===i?'':'none';B[j].classList.toggle('on',j===i);}
+  var hh=w.querySelector('.zh-bh');if(hh)hh.textContent=i?'أعلى الفصول تأخراً اليوم':'أعلى الفصول غياباً اليوم';};
 </script>
 </body>
 </html>

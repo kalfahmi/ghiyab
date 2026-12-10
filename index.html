@@ -3414,15 +3414,26 @@ body.dk .tpl{background:#1E2D35!important}body.dk .tpl b.r{color:#cfe3ea}
 function ck(s){return String(s||'');}
 function cutReason(s){s=ck(s);var i=s.indexOf(' - الإجراء');if(i>0)s=s.slice(0,i);return s.replace(/\s*\|\s*/g,' · ').trim();}
 var FL=[[/خصم|حسم/, 'خصم درجة من السلوك'],[/تعهد/,'تعهد'],[/إشعار ولي الأمر|اشعار ولي الامر|إشعار ولي الامر/,'إشعار ولي الأمر'],[/استدعاء ولي الأمر/,'استدعاء ولي الأمر'],[/حرمان/,'حرمان'],[/نقل لفصل آخر/,'نقل لفصل آخر'],[/تحويل للمرشد|للموجه|تحويل الطالب للموجه/,'تحويل للمرشد']];
+function plural(n){return n==1?'درجة واحدة':n==2?'درجتين':n+' درجات';}
 function depLine(r,acts){
-  var all=r.reason+' '+acts.map(function(a){return a.action;}).join(' '),dg=(all.match(/الدرجة\s*\(?(\d)/)||all.match(/\bد(\d)\//)||[])[1];
-  var pr=0;acts.forEach(function(a){var m=ck(a.action).match(/الإجراء\s*(\d+)/g);if(m)m.forEach(function(x){pr=Math.max(pr,+x.replace(/\D/g,''));});});
-  var fl=[];FL.forEach(function(f){if(acts.some(function(a){return f[0].test(ck(a.action));})&&fl.indexOf(f[1])<0)fl.push(f[1]);});
+  var b=r.beh||null,all=r.reason+' '+acts.map(function(a){return a.action;}).join(' ');
+  var dg=b?b.deg:(all.match(/الدرجة\s*\(?(\d)/)||all.match(/\bد(\d)\//)||[])[1];
+  var pr=b?b.k:0;acts.forEach(function(a){var m=ck(a.action).match(/الإجراء\s*(\d+)/g);if(m)m.forEach(function(x){pr=Math.max(pr,+x.replace(/\D/g,''));});});
+  var fl=[];
+  if(b&&b.pts)fl.push('حسم '+plural(b.pts)+' من السلوك');
+  var src=(b?b.step+' ':'')+acts.map(function(a){return ck(a.action);}).join(' ');
+  FL.forEach(function(f){if(b&&b.pts&&f[1]==='خصم درجة من السلوك')return;if(f[0].test(src)&&fl.indexOf(f[1])<0)fl.push(f[1]);});
+  if(b&&/دعوة ولي الأمر/.test(b.step)&&fl.indexOf('استدعاء ولي الأمر')<0)fl.push('استدعاء ولي الأمر');
+  if(b&&/نقله إلى فصل آخر/.test(b.step)&&fl.indexOf('نقل لفصل آخر')<0)fl.push('نقل لفصل آخر');
   var parts=[];if(dg)parts.push('مخالفة من الدرجة '+dg);if(pr)parts.push('الإجراء '+pr);
   var txt=parts.concat(fl).join(' – ');
-  if(!txt)txt=hjTxt(acts[acts.length-1].action);
+  if(!txt)txt=acts.length?hjTxt(acts[acts.length-1].action):hjTxt(r.doneNote||'')||'أُغلقت الإحالة';
   return txt;}
-function who(acts){var me=BOOT.user.name,b=acts.filter(function(a){return a.by&&a.by!==me;}).map(function(a){return a.by;});var l=b[b.length-1]||'',d=acts[acts.length-1].date;return (l?h(l)+' · ':'')+hdb(d);}
+function depHtml(r,acts){
+  var man=acts.filter(function(a){return !a.auto;});
+  if(r.status==='done')return h(depLine(r,acts))+'<small>'+(r.doneBy?h(r.doneBy)+' · ':'')+hdb(r.doneAt||r.date)+'</small>';
+  if(man.length)return h(depLine(r,man))+'<small>'+(man[man.length-1].by?h(man[man.length-1].by)+' · ':'')+hdb(man[man.length-1].date)+'</small>';
+  return '<span class="no">لم يتخذ إجراء بعد</span>'+(r.beh?'<small>المقرر نظاماً: الدرجة '+r.beh.deg+' – الإجراء '+r.beh.k+(r.beh.pts?' – حسم '+plural(r.beh.pts):'')+'</small>':'');}
 window.pageTProc=function(){call('myProcs',{}).then(function(d){
   var L=d.list.slice();
   if(!L.length){$('view').innerHTML='<div class="note blue">لا توجد إحالات منك حتى الآن.</div>';return;}
@@ -3436,8 +3447,8 @@ window.pageTProc=function(){call('myProcs',{}).then(function(d){
     var c=dep?g.c:r;
     var html='<div class="card tpc"><div class="row between"><b style="font-size:17px">'+h(r.name)+'</b><span class="muted">الفصل '+h(r.label)+' · '+hdb(r.date)+'</span></div>';
     html+='<div class="tpl t"><b class="r">الأستاذ</b><div>'+h(r.kindName)+' – إلى '+h(r.targetName)+(r.resp?' ('+h(r.resp)+')':'')+(r.reason?'<small>السبب: '+h(cutReason(r.reason))+'</small>':'')+'</div></div>';
-    if(dep)html+='<div class="tpl d"><b class="r">الوكيل</b><div>'+(acts.length?h(depLine(r,acts))+'<small>'+who(acts)+'</small>':'<span class="no">لم يتخذ إجراء بعد</span>')+'</div></div>';
-    if(c||(dep&&acts.some(function(a){return /تحويل للمرشد|للموجه/.test(ck(a.action));}))){
+    if(dep)html+='<div class="tpl d"><b class="r">الوكيل</b><div>'+depHtml(r,acts)+'</div></div>';
+    if(c||(dep&&(acts.some(function(a){return /تحويل للمرشد|للموجه/.test(ck(a.action));})||(r.status==='done'&&r.beh&&/للموجه|للمرشد/.test(r.beh.step))))){
       var cd=c&&c.done&&c.done.length?c.done[c.done.length-1]:null;
       html+='<div class="tpl c"><b class="r">المرشد</b><div>'+(cd?h(hjTxt(ck(cd.action).replace(/^معالجة المرشد الطلابي\s*–?\s*/,''))||'تمت المعالجة')+'<small>'+(cd.by?h(cd.by)+' · ':'')+hdb(cd.date)+'</small>':'<span class="no">لم يتخذ إجراء بعد</span>')+'</div></div>';}
     return html+'</div>';}).join('');

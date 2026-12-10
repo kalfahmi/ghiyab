@@ -29,22 +29,34 @@ function referrals_($u, $p) {
   return ['list' => $list];
 }
 function myProcs_($u, $p) {
-  global $KIND_NAMES;
+  global $KIND_NAMES, $BEH_STEPS;
   if ($u->role !== 'teacher') err_('هذه الصفحة للمعلم');
   $stu = studentMap_(); $names = userNames_(); $users = read_('Users'); $acts = af_(read_('Actions'), dupAct_());
-  $list = [];
-  foreach (read_('Referrals') as $r) {
+  $list = []; $refs = read_('Referrals');
+  foreach ($refs as $r) {
     if ($r->by !== $u->username || !isset($stu[$r->studentId])) continue;
-    $s = $stu[$r->studentId]; $done = [];
+    $s = $stu[$r->studentId]; $done = []; $beh = null;
     if ($r->target === 'counselor') { if ($r->status === 'done') $done[] = ['date' => sl_(str_(truthy_($r->doneAt) ? $r->doneAt : $r->date), 0, 10), 'action' => 'معالجة المرشد الطلابي' . (truthy_($r->note) ? ' – ' . $r->note : ''), 'by' => ($names[$r->doneBy] ?? '') ?: $r->doneBy, 'role' => 'المرشد الطلابي']; }
-    else foreach ($acts as $a) {
+    else {
+      // نافذة الإحالة: من تاريخها حتى إغلاقها (أو حتى إحالة الوكيل التالية للطالب إن كانت مفتوحة)
+      $end = null;
+      if ($r->status === 'done' && truthy_($r->doneAt)) { $ts = strtotime(str_($r->doneAt)); $end = $ts ? date('Y-m-d H:i', $ts + 300) : null; }
+      $nextD = null;
+      foreach ($refs as $q) if ($q !== $r && $q->studentId === $r->studentId && $q->target === 'deputy' && strcmp($q->date, $r->date) > 0 && ($nextD === null || strcmp($q->date, $nextD) < 0)) $nextD = $q->date;
+      foreach ($acts as $a) {
       if ($a->studentId !== $s->id || strcmp($a->date, $r->date) < 0) continue;
+      if (preg_match('/^\[سلّم التأخر\]/u', str_($a->action))) continue;
+      if ($end !== null) { if (strcmp(sl_(str_($a->at ?: $a->date), 0, 16), $end) > 0) continue; }
+      elseif ($nextD !== null && strcmp($a->date, $nextD) >= 0) continue;
       $k = $a->kind ?: actKind_(explode(' – ', str_($a->action))[0]);
       if ($k !== '' && $k !== $r->kind) continue;
-      $done[] = ['date' => $a->date, 'action' => $a->action, 'by' => ($names[$a->by] ?? '') ?: $a->by, 'role' => 'الوكيل'];
+      $auto = $a->by === $r->by; // ما سجّله النظام تلقائياً باسم المعلم عند الإحالة
+      $done[] = ['date' => $a->date, 'action' => $a->action, 'by' => ($names[$a->by] ?? '') ?: $a->by, 'role' => 'الوكيل', 'auto' => $auto ? 1 : 0];
+      if (!$beh && preg_match('/^\[سلوك\] د(\d)\/م[^\/]*\/ت(\d)\/خ(\d+)/u', str_($a->action), $m)) { $st = $BEH_STEPS[(int)$m[1]] ?? []; $beh = ['deg' => (int)$m[1], 'k' => (int)$m[2], 'pts' => (int)$m[3], 'step' => $st[(int)$m[2] - 1] ?? '']; }
+      }
     }
     ssort_($done, function ($x, $y) { return strcmp($x['date'], $y['date']) < 0 ? -1 : (strcmp($x['date'], $y['date']) > 0 ? 1 : 0); });
-    $list[] = ['date' => $r->date, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'status' => $r->status, 'resp' => refResp_($r, $names, $users, $s->classKey), 'done' => $done];
+    $list[] = ['date' => $r->date, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'status' => $r->status, 'resp' => refResp_($r, $names, $users, $s->classKey), 'done' => $done, 'beh' => $beh, 'doneBy' => $r->status === 'done' ? (($names[$r->doneBy] ?? '') ?: $r->doneBy) : '', 'doneAt' => $r->status === 'done' ? sl_(str_($r->doneAt), 0, 10) : '', 'doneNote' => $r->status === 'done' ? refNote_($r->note) : ''];
   }
   ssort_($list, function ($a, $b) { return strcmp($a['date'], $b['date']) < 0 ? 1 : (strcmp($a['date'], $b['date']) > 0 ? -1 : 0); });
   return ['list' => $list];

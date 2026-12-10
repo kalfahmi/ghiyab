@@ -1048,7 +1048,7 @@ function drawTForm(d){
     html+='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap"><b style="font-size:18px;color:#0B3746">اسم النموذج: مساءلة غياب</b><b>رمز النموذج: (و.م.ع.ن-02-04)</b></div>';
     html+='<table class="tf"><tr><th style="width:18%">المدرسة</th><td colspan="10" style="text-align:right">'+h(S.schoolName)+'</td></tr><tr><th>السجل المدني</th>'+nidBoxes(t.nid)+'</tr></table>';
     html+='<table class="tf"><tr><th>الاسم</th><th>التخصص</th><th>المستوى / المرتبة</th><th>رقم الوظيفة</th><th>الدرجة</th><th>العمل الحالي</th><th>عدد أيام الغياب</th></tr><tr><td>'+h(t.fullName)+'</td><td>'+h(t.spec)+'</td><td>'+h(t.rank)+'</td><td>'+h(t.jobNo)+'</td><td>'+h(t.degree)+'</td><td>'+h(t.job)+'</td><td><b>'+d.count+'</b></td></tr>'+
-      '<tr><td colspan="7" style="text-align:right;background:#F1F8F3">إنه في يوم <b>'+dayName(d.from)+'</b> الموافق <b>'+hijri(d.from)+'</b> تغيبت عن العمل إلى يوم <b>'+dayName(d.to)+'</b> الموافق <b>'+hijri(d.to)+'</b></td></tr></table>';
+      '<tr><td colspan="7" style="text-align:right;background:#F1F8F3">إنه في يوم <b>'+dayName(d.from)+'</b> الموافق <b>'+hijri(d.from)+'</b> تغيبت عن العمل إلى يوم <b>'+dayName(d.to)+'</b> الموافق <b>'+hijri(d.to)+'</b> (<b>'+d.count+'</b> '+(d.count===1?'يوم':d.count===2?'يومان':d.count<=10?'أيام':'يوماً')+')</td></tr></table>';
     html+='<div class="tfp"><div style="'+hd+'">(1) طلب الإفادة</div><p>المكرم / <b>'+h(t.name)+'</b> &nbsp;&nbsp;&nbsp; وفقه الله</p><p>السلام عليكم ورحمة الله وبركاته وبعد ،،،</p><p>من خلال متابعة سجل العمل تبيّن غيابكم خلال الفترة الموضحة أعلاه، آمل الإفادة عن أسباب ذلك وعليكم تقديم ما يؤيد عذركم خلال أسبوع من تاريخه، علماً بأنه في حالة عدم الالتزام سيتم اتخاذ اللازم حسب التعليمات.</p>'+
       '<p style="display:flex;justify-content:space-between"><span>اسم الرئيس المباشر: <b>'+h(S.principalName)+'</b></span><span class="sgi">التوقيع: '+(sgImg('principal')||'..............')+stImg()+'</span><span>التاريخ: '+hijri(BOOT.today)+'</span></p>';
     html+='<div style="'+hd+'">(2) الإفادة</div><p>المكرم / قائد المدرسة &nbsp;&nbsp;&nbsp; وفقه الله</p><p>السلام عليكم ورحمة الله وبركاته وبعد:</p><p>أفيدكم أن غيابي كان للأسباب التالية:</p><p>'+dots+dots+dots+dots+'</p><p>'+dots+dots+dots+dots+'</p><p>وسأقوم بتقديم ما يثبت ذلك خلال أسبوع من تاريخه.</p>'+
@@ -1110,19 +1110,19 @@ function hudParse(lines){
     if(!st&&lateRep&&tm)st='L';
     if(!st)return;
     if(tm&&tm.length===4)tm='0'+tm;
-    var ex=(l.match(/إجاز[ةه][^\d—]*/)||[''])[0].trim();if(/مشكل[ةه]\s*تقني[ةه]|عطل\s*تقني|مشكل[ةه]\s*فني[ةه]/.test(l)){st='P';ex='مشكلة تقنية';}
+    var ex='',sm=l.match(/(غائب|متأخر|مستأذن|خروج مبكر|بدون إذن)\s*(.*)$/);if(sm)ex=sm[2].replace(/\d{1,2}:\d{2}\s*[صم]?/g,'').replace(/^[\s—–\-ـ]+|[\s—–\-ـ]+$/g,'').trim();if(!ex){var ej=l.match(/إجاز[ةه][^\d—]*/);if(ej)ex=ej[0].trim();}
     var nm=(l.split(m[2])[1]||'').replace(/\s(معلم|وكيل|اداري|إداري|مرشد|موجه|حارس|مستخدم|غائب|متأخر|مستأذن)(\s.*)?$/,'').trim();
     rows.push({nid:m[2],name:nm,st:st,time:tm,ex:ex});
   });
   if(!rows.length){toast('لم أجد في الملف أسماء بحالة غياب أو تأخر أو استئذان');return;}
   call('matchNid',{rows:rows.map(function(r){return {nid:r.nid,name:r.name};})}).then(function(M){
     var by={};STATE.tdd.teachers.forEach(function(t){by[t.username]=t;});
-    var lab={A:'غائب',P:'حاضر (مشكلة تقنية)',E:'مستأذن',L:'متأخر',X:'خروج مبكر'},ok=0,html='';
+    var lab={A:'غائب',P:'حاضر',E:'مستأذن',L:'متأخر',X:'خروج مبكر'},ok=0,html='';
     rows.forEach(function(r,i){
       var x=M[i],t=x&&by[x.u],res;
       if(t){t.absent=r.st==='A';t.absEx=r.st==='A'&&!!r.ex;t.excused=r.st==='E';t.late=r.st==='L';t.early=r.st==='X';t.time=r.time||'';ok++;res='<span style="color:#1B7F4B">✔ طُبّق'+(x.by==='name'?' (بالاسم)':'')+'</span>'+((r.st!=='A'&&r.st!=='P'&&!r.time)?'<div style="color:#B36200">حدّد الوقت</div>':'');}
       else res='<span style="color:#B91C1C">'+(!x?'غير موجود في المستخدمين':x.role!=='teacher'?'ليس معلماً – لم يُسجَّل':'خارج قائمتك')+'</span>';
-      html+='<tr><td>'+(i+1)+'</td><td style="text-align:right">'+h(x?x.name:r.name)+'</td><td>'+lab[r.st]+(r.time?' '+h(r.time):'')+'</td><td>'+h(r.ex||'—')+'</td><td>'+res+'</td></tr>';
+      html+='<tr><td>'+(i+1)+'</td><td style="text-align:right">'+h(x?x.name:r.name)+'</td><td>'+lab[r.st]+(r.st==='A'?(r.ex?' <b style="color:#2E7D5B">بعذر</b>':' <b style="color:#8E1F1F">بدون عذر</b>'):'')+(r.time?' '+h(r.time):'')+'</td><td>'+h(r.ex||'—')+'</td><td>'+res+'</td></tr>';
     });
     drawTeachers(STATE.tdd);
     $('adm').insertAdjacentHTML('afterbegin','<div class="card" style="display:flex;flex-direction:column;gap:8px;border:2px solid #2C7BB6"><h3>نتيجة الاستيراد من «حضوري»</h3><div class="muted">'+h(title)+'</div>'+
@@ -3455,6 +3455,53 @@ window.pageTProc=function(){call('myProcs',{}).then(function(d){
     return html+'</div>';}).join('');
 }).catch(fail);};
 if(PAGES.tproc)PAGES.tproc[1]=pageTProc;
+})();
+</script>
+<style>
+.tabv{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.tabv .chip{font-size:15.5px;padding:8px 16px}
+.tabv .chip .n{display:inline-block;background:#C23B3B;color:#fff;border-radius:10px;padding:0 7px;font-size:12.5px;margin-inline-start:6px}
+.tab-card{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
+.tab-card .hd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.tab-card .k{display:inline-block;border-radius:6px;padding:0 8px;font-size:13px;color:#fff;background:#C23B3B}
+.tab-card .k.L{background:#D9A21B}.tab-card .k.X{background:#7B3FA0}
+.tab-card .ln{font-size:15px;line-height:1.7}
+.tab-card .ops{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tab-card.dn{opacity:.75;background:#F6FAF8}
+.tab-card .ok{color:#1B7F4B;font-weight:700;font-size:13.5px}
+</style><script>
+(function(){
+/* ---------- تبويب «غياب المعلمين»: غياب آخر 10 أيام حتى يُتخذ إجراء (مساءلة / تحديد نوع الغياب) ---------- */
+function canAbs(){return !!(BOOT.user&&BOOT.user.edu);}
+function tabBar(){if(!canAbs())return '';var v=STATE.tchv||'att',n=STATE.tabN;
+  return '<div class="tabv"><button class="chip'+(v==='att'?' on':'')+'" onclick="STATE.tchv=\'att\';admTeachers()">حضور المعلمين</button><button class="chip'+(v==='abs'?' on':'')+'" onclick="STATE.tchv=\'abs\';admTeachers()">غياب المعلمين'+(n?'<span class="n">'+n+'</span>':'')+'</button></div>';}
+var _adm=admTeachers;admTeachers=function(){if(STATE.tchv==='abs'&&canAbs()){$('adm').innerHTML=tabBar()+'<div class="loading">جارٍ التحميل…</div>';call('tAbsList',{}).then(drawTAbs).catch(fail);return;}_adm();
+  if(canAbs())call('tAbsList',{}).then(function(d){STATE.tabN=d.list.filter(function(x){return x.pending;}).length;var b=document.querySelector('#adm .tabv');if(b)b.outerHTML=tabBar();}).catch(function(){});};
+var _dt2=drawTeachers;drawTeachers=function(d){_dt2(d);var a=$('adm');if(!a)return;
+  // المساءلة تُصدر من تبويب «غياب المعلمين» فقط
+  Array.prototype.forEach.call(a.querySelectorAll('.trow button'),function(b){if(/printTForm/.test(b.getAttribute('onclick')||'')){var s=document.createElement('span');s.className='tpr';b.replaceWith(s);}});
+  if(canAbs()&&!a.querySelector('.tabv'))a.insertAdjacentHTML('afterbegin',tabBar());};
+function dd(x){return dayName(x)+' '+hijri(x);}
+function nDays(n){return n===1?'يوم':n===2?'يومان':n<=10?n+' أيام':n+' يوماً';}
+function line(x){
+  if(x.kind==='A')return x.count>1?'غياب من يوم <b>'+dd(x.from)+'</b> إلى يوم <b>'+dd(x.to)+'</b> ('+nDays(x.count)+')':'غياب يوم <b>'+dd(x.from)+'</b>';
+  if(x.kind==='L')return 'تأخر يوم <b>'+dd(x.from)+'</b>'+(x.time?' – حضر الساعة '+h(x.time):'')+(x.lateMin?' (تأخر '+x.lateMin+' دقيقة)':'');
+  return 'خروج مبكر دون إذن يوم <b>'+dd(x.from)+'</b>'+(x.time?' الساعة '+h(x.time):'');}
+window.drawTAbs=function(d){STATE.tabd=d;var L=d.list,P=L.filter(function(x){return x.pending;}),D=L.filter(function(x){return !x.pending;});STATE.tabN=P.length;
+  var KN={A:'غائب',L:'متأخر',X:'خروج مبكر'};
+  var card=function(x){var i=L.indexOf(x),dn=!x.pending;
+    var ops='<div class="ops">';
+    if(x.kind==='A')ops+='<span class="tex"><button class="opt'+(x.ex===1?' on Y':'')+'" onclick="tAbsEx('+i+',1)">بعذر</button><button class="opt'+(x.ex===0?' on N':'')+'" onclick="tAbsEx('+i+',0)">بدون عذر</button></span>';
+    ops+='<button class="btn sec sm" onclick="tAbsQ('+i+')">🖨 '+(x.kind==='A'?'مساءلة غياب':'تنبيه '+(x.kind==='L'?'تأخر':'انصراف'))+'</button>';
+    var done=[];if(x.acts.indexOf('q')>=0)done.push(x.kind==='A'?'صدرت المساءلة':'صدر التنبيه');if(x.acts.indexOf('ex')>=0)done.push('حُدد نوع الغياب: '+(x.ex===1?'بعذر':'بدون عذر'));
+    if(done.length)ops+='<span class="ok">✓ '+done.join(' · ')+(x.actBy?' – '+h(x.actBy):'')+'</span>';
+    return '<div class="card tab-card'+(dn?' dn':'')+'"><div class="hd"><b style="font-size:17px">'+h(x.name)+'</b><span class="k '+x.kind+'">'+KN[x.kind]+'</span></div><div class="ln">'+line(x)+'</div>'+ops+'</div></div>';};
+  var html=tabBar()+'<div class="note blue">يظهر هنا غياب المعلمين وتأخرهم وخروجهم المبكر خلال آخر 10 أيام، ويبقى في القائمة حتى يُتخذ إجراء: إصدار المساءلة أو تحديد نوع الغياب (بعذر / بدون عذر). الغياب في أيام دراسية متتالية يظهر في سطر واحد.</div>';
+  html+=P.length?P.map(card).join(''):'<div class="note">لا يوجد غياب بانتظار إجراء.</div>';
+  if(D.length)html+='<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-weight:700">تم اتخاذ الإجراء ('+D.length+')</summary>'+D.map(card).join('')+'</details>';
+  $('adm').innerHTML=html;};
+window.tAbsEx=function(i,v){var x=STATE.tabd.list[i];call('tAbsAct',{teacher:x.teacher,dates:x.dates,op:'ex',v:v?1:''}).then(function(d){toast('تم: '+(v?'غياب بعذر':'غياب بدون عذر'));drawTAbs(d);}).catch(fail);};
+window.tAbsQ=function(i){var x=STATE.tabd.list[i];call('tAbsAct',{teacher:x.teacher,dates:x.dates,op:'q'}).then(function(){STATE.td=x.from;STATE.tchv='abs';printTForm(x.teacher);}).catch(fail);};
 })();
 </script>
 </body>

@@ -245,11 +245,15 @@ function saveTeacherAbsence_($u, $p) {
   foreach ($ex as $k => $v) $nr[$k] = (object)['status' => 'E', 'time' => $v];
   return withLock_(function () use ($u, $p, $date, $set, $ex, $lt, $xe, $nr, $aex) {
     $allS = isEdu_($u) && truthy_($p['all'] ?? '');
-    $rows = af_(read_('TeacherAbsence'), function ($r) use ($date, $allS, $u) { return $r->date !== $date || (!$allS && !myTeacher_($u, $r->teacher)); }); $at = now_();
+    $old = []; foreach (read_('TeacherAbsence') as $r) if ($r->date === $date) $old[$r->teacher] = $r;
+    $rows = af_(read_('TeacherAbsence'), function ($r) use ($date, $allS, $u) { return $r->date !== $date || (!$allS && !myTeacher_($u, $r->teacher)); }); $at = now_(); $n0 = count($rows);
     foreach (jsKeys_($set) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'A', 'time' => '', 'excuse' => isset($aex[$x]) ? '1' : ''];
     foreach (jsKeys_($ex) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'E', 'time' => $ex[$x]];
     foreach (jsKeys_($lt) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'L', 'time' => $lt[$x]];
     foreach (jsKeys_($xe) as $x) $rows[] = (object)['date' => $date, 'teacher' => (string)$x, 'by' => $u->username, 'at' => $at, 'status' => 'X', 'time' => $xe[$x]];
+    // الإجراء المتخذ (مساءلة / تحديد نوع الغياب) يبقى ما دامت الحالة نفسها
+    for ($i = $n0; $i < count($rows); $i++) { $o = $old[$rows[$i]->teacher] ?? null;
+      if ($o && $o->status === $rows[$i]->status) { $rows[$i]->act = $o->act ?? ''; $rows[$i]->actAt = $o->actAt ?? ''; $rows[$i]->actBy = $o->actBy ?? ''; } }
     rewrite_('TeacherAbsence', $rows);
     $subs = read_('Substitutes');
     $keep = af_($subs, function ($r) use ($date, $allS, $u, $nr) { return $r->date !== $date || (!$allS && !myTeacher_($u, $r->teacher)) || (offP_($nr[$r->teacher] ?? null, $date, $r->period) && !offP_($nr[$r->sub] ?? null, $date, $r->period)); });

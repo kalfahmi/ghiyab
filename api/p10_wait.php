@@ -179,3 +179,53 @@ function myClsRep_($u, $p) {
     'summary' => array_values($cls), 'list' => $list, 'teacher' => $u->name,
     'settings' => ['schoolName' => $S['schoolName'], 'principalTitle' => $S['principalTitle'], 'principalName' => $S['principalName']]];
 }
+
+/* غياب المعلمين: غياب/تأخر/خروج آخر 10 أيام حتى يُتخذ إجراء (مساءلة أو تحديد نوع الغياب) */
+function tAbsList_($u, $p) {
+  eduOnly_($u);
+  $to = today_(); $win = date('Y-m-d', strtotime($to . ' -10 days')); $far = date('Y-m-d', strtotime($to . ' -60 days'));
+  $us = []; foreach (read_('Users') as $x) $us[$x->username] = $x;
+  $by = []; foreach (read_('TeacherAbsence') as $r) if (in_array($r->status ?: 'A', ['A', 'L', 'X'], true) && strcmp($r->date, $far) >= 0 && strcmp($r->date, $to) <= 0) $by[$r->teacher][$r->date] = $r;
+  $days = studyDays_($far, $to); $pos = array_flip($days);
+  $out = [];
+  foreach ($by as $t => $recs) {
+    ksort($recs); $run = null;
+    $flush = function () use (&$run, &$out, $win, $us, $t) {
+      if (!$run || strcmp(end($run['dates']), $win) < 0) { $run = null; return; }
+      $rs = $run['recs']; $acts = []; $pend = 0;
+      foreach ($rs as $r) { if (!truthy_($r->act ?? '')) $pend = 1; foreach (explode(',', str_($r->act ?? '')) as $a) if ($a !== '') $acts[$a] = 1; }
+      $last = end($rs); $x = $us[$t] ?? null;
+      $exN = cnt_($rs, function ($r) { return ($r->excuse ?? '') === '1'; });
+      $out[] = ['teacher' => $t, 'name' => $x ? $x->name : $t, 'role' => $x ? $x->role : '', 'kind' => $run['k'], 'from' => $run['dates'][0], 'to' => end($run['dates']), 'count' => count($run['dates']), 'dates' => $run['dates'],
+        'ex' => $exN === count($rs) ? 1 : ($exN ? 2 : 0), 'time' => $run['k'] === 'A' ? '' : str_($last->time), 'lateMin' => $run['k'] === 'L' ? lateMin_($last->date, $last->time) : 0,
+        'pending' => $pend, 'acts' => array_keys($acts), 'actAt' => str_($last->actAt ?? ''), 'actBy' => (($us[$last->actBy ?? ''] ?? null) ? $us[$last->actBy]->name : '')];
+      $run = null;
+    };
+    foreach ($recs as $d => $r) {
+      $k = $r->status ?: 'A';
+      $cont = $run && $k === 'A' && $run['k'] === 'A' && isset($pos[$d]) && isset($pos[end($run['dates'])]) && $pos[$d] === $pos[end($run['dates'])] + 1;
+      if (!$cont) { $flush(); $run = ['k' => $k, 'dates' => [], 'recs' => []]; }
+      $run['dates'][] = $d; $run['recs'][] = $r;
+      if ($k !== 'A') $flush();
+    }
+    $flush();
+  }
+  usort($out, function ($a, $b) { return ($b['pending'] - $a['pending']) ?: strcmp($b['to'], $a['to']) ?: strcmp($a['name'], $b['name']); });
+  return ['today' => $to, 'from' => $win, 'list' => $out];
+}
+function tAbsAct_($u, $p) {
+  eduOnly_($u);
+  $t = str_($p['teacher'] ?? ''); $ds = array_map('str_', (array)($p['dates'] ?? [])); $op = str_($p['op'] ?? '');
+  if ($t === '' || !$ds || !in_array($op, ['q', 'ex'], true)) err_('بيانات ناقصة');
+  withLock_(function () use ($u, $p, $t, $ds, $op) {
+    $rows = read_('TeacherAbsence'); $n = 0;
+    foreach ($rows as $r) if ($r->teacher === $t && in_array($r->date, $ds, true)) {
+      if ($op === 'ex') { if (($r->status ?: 'A') !== 'A') continue; $r->excuse = truthy_($p['v'] ?? '') ? '1' : ''; }
+      $a = af_(explode(',', str_($r->act ?? '')), function ($x) { return $x !== ''; }); if (!in_array($op, $a, true)) $a[] = $op;
+      $r->act = implode(',', $a); $r->actAt = now_(); $r->actBy = $u->username; $n++;
+    }
+    if (!$n) err_('لم أجد سجل الغياب');
+    rewrite_('TeacherAbsence', $rows);
+  });
+  return tAbsList_($u, []);
+}

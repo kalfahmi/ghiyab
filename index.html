@@ -3358,7 +3358,7 @@ window.pageMyCls=function(){var q=STATE.mc=STATE.mc||{per:'week',grade:'',classK
 window.mcSet=function(k,v){var q=STATE.mc;q[k]=v;if(k==='grade')q.classKey='';if(k==='from'||k==='to')q.per='custom';loading();pageMyCls();};
 function hs(d){return hijri(d).replace(/\s*هـ$/,'');}
 window.drawMyCls=function(d){var q=STATE.mc;q.from=d.from;q.to=d.to;var S=d.settings;
-  if(!d.classes.length){$('view').innerHTML='<div class="note blue">لا توجد فصول مرتبطة بك في جدول الحصص.</div>';return;}
+  if(!d.classes.length){$('view').innerHTML='<div class="note blue">لا توجد لك حصص في جدول الحصص.</div>';return;}
   var gs=[];d.classes.forEach(function(c){if(!gs.some(function(g){return g[0]===c.grade;}))gs.push([c.grade,c.gradeName]);});
   var cl=d.classes.filter(function(c){return !q.grade||c.grade==q.grade;});
   var P=[['day','اليوم'],['week','هذا الأسبوع'],['month','هذا الشهر'],['term','الفصل الدراسي']];
@@ -3369,12 +3369,12 @@ window.drawMyCls=function(d){var q=STATE.mc;q.from=d.from;q.to=d.to;var S=d.sett
     '<button class="btn" onclick="window.print()">🖨️ طباعة / حفظ PDF</button></div></div>';
   html+=sheetHead(S);
   var scope=q.classKey?'فصل '+(cl.filter(function(c){return c.key===q.classKey;})[0]||{}).label:q.grade?'الصف '+(gs.filter(function(g){return g[0]==q.grade;})[0]||['',''])[1]:'جميع فصولي';
-  html+='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><b style="font-size:19px;color:var(--navy)">تقرير غياب طلاب فصولي – '+h(scope)+'</b><span class="muted">من '+hs(d.from)+' إلى '+hijri(d.to)+'</span></div>';
-  html+='<div class="muted">المعلم: <b>'+h(d.teacher)+'</b> · أيام دراسية في المدة: '+d.days+' · عدد الطلاب: '+d.students+'</div>';
-  html+='<table><tr><th>الصف</th><th>الفصل</th><th>الطلاب</th><th>أيام الغياب</th><th>الاستئذان</th><th>التأخر</th><th>نسبة الغياب</th></tr>'+d.summary.map(function(c,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+h(c.gradeName)+'</td><td><b>'+c.label+'</b></td><td>'+c.n+'</td><td><b style="color:#C0392B">'+c.A+'</b></td><td>'+c.E+'</td><td>'+c.L+'</td><td>'+c.pct+'%</td></tr>';}).join('')+'</table>';
+  html+='<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px"><b style="font-size:19px;color:var(--navy)">تقرير غياب طلابي في حصصي – '+h(scope)+'</b><span class="muted">من '+hs(d.from)+' إلى '+hijri(d.to)+'</span></div>';
+  html+='<div class="muted">المعلم: <b>'+h(d.teacher)+'</b> · أيام دراسية: '+d.days+' · حصصك في المدة: '+d.held+' · عدد الطلاب: '+d.students+'</div><div class="muted" style="font-size:11px">يُحسب الغياب من رصد حصصك أنت فقط (حصص جدولك وحصص الانتظار المسندة لك)، لا من الغياب اليومي ولا من حصص المعلمين الآخرين.</div>';
+  html+='<table><tr><th>الصف</th><th>الفصل</th><th>الطلاب</th><th>حصصك</th><th>حصص الغياب</th><th>الاستئذان</th><th>التأخر</th><th>نسبة الغياب</th></tr>'+d.summary.map(function(c,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+h(c.gradeName)+'</td><td><b>'+c.label+'</b></td><td>'+c.n+'</td><td>'+c.held+'</td><td><b style="color:#C0392B">'+c.A+'</b></td><td>'+c.E+'</td><td>'+c.L+'</td><td>'+c.pct+'%</td></tr>';}).join('')+'</table>';
   html+='<b style="color:var(--navy);margin-top:6px">الطلاب الغائبون والمتأخرون ('+d.list.length+')</b>';
-  html+='<table><tr><th>م</th><th style="text-align:right">اسم الطالب</th><th>الفصل</th><th>الغياب</th><th>الاستئذان</th><th>التأخر</th><th style="text-align:right">أيام الغياب</th></tr>'+
-    (d.list.length?d.list.map(function(s,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right;font-weight:700">'+h(s.name)+'</td><td>'+s.label+'</td><td><b style="color:'+(s.A?'#C0392B':'inherit')+'">'+(s.A||'—')+'</b></td><td>'+(s.E||'—')+'</td><td>'+(s.L||'—')+'</td><td class="mcd">'+s.dates.map(function(x){return dayName(x)+' '+hs(x);}).join('، ')+'</td></tr>';}).join(''):'<tr><td colspan="7">لا يوجد غياب أو تأخر في هذه المدة 🎉</td></tr>')+'</table>';
+  html+='<table><tr><th>م</th><th style="text-align:right">اسم الطالب</th><th>الفصل</th><th>حصص الغياب</th><th>الاستئذان</th><th>التأخر</th><th style="text-align:right">الحصص التي غاب فيها</th></tr>'+
+    (d.list.length?d.list.map(function(s,i){return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right;font-weight:700">'+h(s.name)+'</td><td>'+s.label+'</td><td><b style="color:'+(s.A?'#C0392B':'inherit')+'">'+(s.A||'—')+'</b></td><td>'+(s.E||'—')+'</td><td>'+(s.L||'—')+'</td><td class="mcd">'+s.dates.map(function(x){var a=x.split('|');return dayName(a[0])+' '+hs(a[0])+' (ح'+a[1]+')';}).join('، ')+'</td></tr>';}).join(''):'<tr><td colspan="7">لا يوجد غياب أو تأخر في حصصك في هذه المدة 🎉</td></tr>')+'</table>';
   html+='<div style="flex:1"></div></div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';
   $('view').innerHTML=html;};
 })();

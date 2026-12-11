@@ -36,6 +36,8 @@ function dash_($u, $p) {
     $per[$r->date] = ($per[$r->date] ?? 0) + 1;
     if ($r->date === $date) $cls[$r->classKey] = ($cls[$r->classKey] ?? 0) + 1;
   }
+  $fdT = fdOn_($date);
+  foreach ($fdT as $id => $fk) if (isset($stu[$id])) { $per[$date] = ($per[$date] ?? 0) + 1; $cls[$fk] = ($cls[$fk] ?? 0) + 1; }
   $trend = []; $sun = addDays_($date, -wday_($date));
   for ($wi = 0; $wi < 5; $wi++) { $wd0 = addDays_($sun, $wi); if (strcmp($wd0, $date) <= 0 && isStudyDay_($wd0)) $trend[] = ['date' => $wd0, 'n' => $per[$wd0] ?? 0]; }
   $trendL = array_map(function ($q) use ($perL) { return ['date' => $q['date'], 'n' => $perL[$q['date']] ?? 0]; }, $trend);
@@ -51,6 +53,7 @@ function dash_($u, $p) {
   $heatL = $heat;
   $hs = addDays_($date, -28);
   $dayAbs = []; foreach (read_('Daily') as $r) if ($r->status === 'A' && strcmp($r->date, $hs) >= 0) $dayAbs[$r->date . '|' . $r->studentId] = 1; // الغائب يوماً كاملاً لا يُحسب غياباً بين الحصص
+  foreach ($fdT as $id => $fk) $dayAbs[$date . '|' . $id] = 1;
   foreach (read_('Periods') as $r) {
     if (($r->status !== 'A' && $r->status !== 'L') || strcmp($r->date, $hs) < 0 || !isset($stu[$r->studentId]) || isset($dayAbs[$r->date . '|' . $r->studentId])) continue;
     $w = wday_($r->date); $pi = num_($r->period) - 1;
@@ -81,6 +84,7 @@ function dash_($u, $p) {
     try {
       $pm = []; $fullDayA = [];
       foreach (read_('Daily') as $r) if ($r->date === $date && ($r->status === 'A' || $r->status === 'E')) $fullDayA[$r->studentId] = 1;
+      foreach ($fdT as $id => $fk) $fullDayA[$id] = 1;
       foreach (read_('PeriodAbs') as $r) {
         if ($r->date !== $date || !isset($stu[$r->studentId]) || isset($fullDayA[$r->studentId])) continue;
         if (!truthy_($r->back) && !truthy_($r->excuse) && !periodEnded_($date, $r->period)) continue;
@@ -90,7 +94,7 @@ function dash_($u, $p) {
         if (truthy_($r->start) && ($e->start === '' || strcmp($r->start, $e->start) < 0)) $e->start = $r->start;
         if (!truthy_($r->back) && !truthy_($r->excuse)) $e->out = true;
       }
-      foreach (pmiss_($u) as $r) { if (!isset($pm[$r['id']])) $pm[$r['id']] = (object)['id' => $r['id'], 'name' => $r['name'], 'label' => $r['label'], 'periods' => [], 'start' => '', 'out' => true]; $e = $pm[$r['id']]; $e->periods[] = $r['period']; $e->out = true; }
+      foreach (pmiss_($u) as $r) { if (isset($fullDayA[$r['id']])) continue; if (!isset($pm[$r['id']])) $pm[$r['id']] = (object)['id' => $r['id'], 'name' => $r['name'], 'label' => $r['label'], 'periods' => [], 'start' => '', 'out' => true]; $e = $pm[$r['id']]; $e->periods[] = $r['period']; $e->out = true; }
       $pl2 = [];
       foreach (jsKeys_($pm) as $k) { $x = $pm[$k]; $pp = $x->periods; ssort_($pp, function ($a, $b) { return $a - $b; }); $x->periods = $pp; $pl2[] = $x; }
       ssort_($pl2, function ($a, $b) { return (($b->out ? 1 : 0) - ($a->out ? 1 : 0)) ?: ($b->periods[count($b->periods) - 1] - $a->periods[count($a->periods) - 1]); });
@@ -102,6 +106,7 @@ function dash_($u, $p) {
   $pset = []; $dfull = [];
   foreach ($pdays as $d) { $pset[$d] = []; $dfull[$d] = []; }
   foreach (read_('Daily') as $r) if ($r->status === 'A' && isset($dfull[$r->date])) $dfull[$r->date][$r->studentId] = 1;
+  foreach ($pdays as $d) foreach (fdOn_($d) as $id => $fk) $dfull[$d][$id] = 1;
   foreach (read_('Periods') as $r) if ($r->status === 'A' && isset($pset[$r->date]) && isset($stu[$r->studentId]) && !isset($dfull[$r->date][$r->studentId])) $pset[$r->date][$r->studentId] = 1;
   $pcount = function ($d) use ($pset) { return count($pset[$d] ?? []); };
   $pg = ['n' => $pcount($date), 'prev' => count($pdays) > 1 ? $pcount($pdays[1]) : null, 'spark' => array_map($pcount, array_reverse($pdays))];
@@ -266,7 +271,7 @@ function dismDel_($u, $p) {
 
 function home_($u, $p) {
   global $GRADE_NAMES;
-  backfillP1_();
+  backfillP1_(); fdSweep_();
   $date = normDate_($p['date'] ?? '') ?: today_();
   $sc = scope_($u); $scSet = [];
   foreach ($sc as $k) $scSet[$k] = 1;
@@ -277,6 +282,9 @@ function home_($u, $p) {
     if ($r->date !== $date || !isset($stu[$r->studentId])) continue;
     if ($r->status === 'A' || ($r->status === 'E' && $r->prev === 'A')) { $A++; $g = $stu[$r->studentId]->grade; $byGrade[$g] = ($byGrade[$g] ?? 0) + 1; } elseif ($r->status === 'E') $E++; else $L++;
   }
+  $forgot = [];
+  foreach (fdOn_($date) as $id => $fk) { if (!isset($stu[$id])) continue; $A++; $g = $stu[$id]->grade; $byGrade[$g] = ($byGrade[$g] ?? 0) + 1; $forgot[] = ['id' => $id, 'name' => $stu[$id]->name, 'label' => classInfo_($fk)['label'], 'classKey' => $fk]; }
+  ssort_($forgot, function ($a, $b) { return (strcmp($a['label'], $b['label']) < 0 ? -1 : (strcmp($a['label'], $b['label']) > 0 ? 1 : 0)) ?: localeCmp_($a['name'], $b['name']); });
   $pdt = addDays_($date, -1); $pn = 0;
   while ($pn < 10 && !isStudyDay_($pdt)) { $pdt = addDays_($pdt, -1); $pn++; }
   $prev = ['date' => $pdt, 'absent' => 0, 'late' => 0, 'excused' => 0, 'depLate' => 0, 'visitors' => null]; $dm = []; $dmp = [];
@@ -304,7 +312,7 @@ function home_($u, $p) {
     'date' => $date, 'studyDay' => isStudyDay_($date), 'total' => count($studs), 'absent' => $A, 'late' => $L, 'excused' => $E,
     'pct' => count($studs) ? jsRound_($A / count($studs) * 1000) / 10 : 0,
     'alerts' => $counts, 'grades' => $grades, 'missing' => $missing, 'periodsMissing' => $periodsMissing, 'pstat' => $pstat, 'teachers' => isMgr_($u) ? teacherStats_($date, $u) : null,
-    'depLate' => count($dm), 'prev' => $prev,
+    'depLate' => count($dm), 'prev' => $prev, 'forgot' => $forgot,
     'visitors' => isMgr_($u) ? cnt_(read_('Visits'), function ($r) use ($date) { return $r->date === $date; }) : null,
   ];
 }
@@ -314,7 +322,9 @@ function classDaily_($u, $p) {
   $k = $p['classKey'] ?? null; $date = normDate_($p['date'] ?? '') ?: today_();
   if (!canSee_($u, $k)) err_('لا تملك صلاحية على هذا الفصل');
   $st = [];
-  foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k) $st[$r->studentId] = $r->status;
+  $fdS = []; $fdB = [];
+  foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k) { $st[$r->studentId] = $r->status; if ($r->by === FD_BY) $fdB[$r->studentId] = 1; }
+  foreach (fdOn_($date) as $id => $fk) if ($fk === $k && !isset($st[$id])) { $st[$id] = 'A'; $fdS[$id] = 1; }
   $names = userNames_();
   $rounds = [];
   foreach (read_('AdminRounds') as $r) if ($r->date === $date && $r->classKey === $k) $rounds[] = ['round' => $r->round, 'by' => $r->by, 'at' => $r->at, 'byName' => ($names[$r->by] ?? '') ?: $r->by];
@@ -327,7 +337,7 @@ function classDaily_($u, $p) {
   }
   $pml = permitList_()['m'];
   $students = [];
-  foreach (students_() as $s) if ($s->classKey === $k) $students[] = ['id' => $s->id, 'name' => $s->name, 'status' => $st[$s->id] ?? 'P', 'att' => $att[$s->id] ?? 0, 'p1a' => isset($p1a[$s->id]) ? 1 : 0, 'pn' => cnt_($pml[$s->id] ?? [], function ($x) use ($date) { return $x['date'] !== $date; })];
+  foreach (students_() as $s) if ($s->classKey === $k) $students[] = ['id' => $s->id, 'name' => $s->name, 'status' => $st[$s->id] ?? 'P', 'fd' => isset($fdS[$s->id]) ? 1 : (isset($fdB[$s->id]) ? 2 : 0), 'att' => $att[$s->id] ?? 0, 'p1a' => isset($p1a[$s->id]) ? 1 : 0, 'pn' => cnt_($pml[$s->id] ?? [], function ($x) use ($date) { return $x['date'] !== $date; })];
   return ['date' => $date, 'classKey' => $k, 'studyDay' => canRecU_($u, $date), 'rounds' => $rounds, 'students' => $students];
 }
 function saveDaily_($u, $p) {
@@ -372,7 +382,7 @@ function classPeriod_($u, $p) {
   $k = $p['classKey'] ?? null; $date = perDate_($u, $p); $per = str_(truthy_($p['period'] ?? '') ? $p['period'] : 1);
   if (!canSee_($u, $k)) err_('لا تملك صلاحية على هذا الفصل');
   $daily = []; $pa = []; $dAt = []; $dBy = []; $dRole = []; $names = userNames_(); $roles = []; foreach (read_('Users') as $x) $roles[$x->username] = $x->role;
-  foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k) { $daily[$r->studentId] = $r->status; $dAt[$r->studentId] = sl_(str_($r->at ?: ''), 11, 16); $dBy[$r->studentId] = ($names[$r->by] ?? '') ?: $r->by; $dRole[$r->studentId] = $roles[$r->by] ?? ''; }
+  foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k) { $daily[$r->studentId] = $r->status; $dAt[$r->studentId] = sl_(str_($r->at ?: ''), 11, 16); $dBy[$r->studentId] = ($names[$r->by] ?? '') ?: $r->by; $dRole[$r->studentId] = $r->by === FD_BY ? 'auto' : ($roles[$r->by] ?? ''); }
   foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per) $pa[$r->studentId] = $r->status;
   $saved = first_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return $r->date === $date && $r->classKey === $k && $r->period === $per; });
   $students = [];
@@ -461,6 +471,56 @@ function backfillP1_() {
   });
   propSet_('BF_P1', '1');
   unset($_cache['_stats_' . today_()]);
+}
+/* ---------- الغياب المنسي (طلب المستخدم 2026-12-11) ----------
+ * الطالب الغائب في كل الحصص المرصودة لفصله في يوم (حصتان مرصودتان على الأقل) ولا يوجد له أي رصد يومي
+ * (غياب/تأخر/استئذان) = غائب يوماً كاملاً نسي الإداري تغييبه.
+ * اليوم الحالي يُحسب مباشرة (fdOn_)، والأيام المنتهية يُكتب غيابها في Daily مرة واحدة لكل يوم (fdSweep_)
+ * حتى يدخل في التنبيهات والتقارير وملف الطالب، ويستطيع الإداري تعديله بعد ذلك دون أن يُعاد. */
+const FD_BY = 'تلقائي – غائب عن جميع الحصص';
+function fdScan_($from, $to) {
+  $inR = function ($d) use ($from, $to) { return strcmp($d, $from) >= 0 && strcmp($d, $to) <= 0; };
+  $rounds = []; foreach (read_('PeriodRounds') as $r) if ($inR($r->date)) $rounds[$r->date . '|' . $r->classKey][str_($r->period)] = 1;
+  $has = []; foreach (read_('Daily') as $r) if ($inR($r->date)) $has[$r->date . '|' . $r->studentId] = 1;
+  $abs = []; $other = [];
+  foreach (read_('Periods') as $r) {
+    if (!$inR($r->date)) continue;
+    $kk = $r->date . '|' . $r->studentId;
+    if ($r->status === 'A') $abs[$kk][$r->classKey][str_($r->period)] = 1; else $other[$kk] = 1;
+  }
+  $sm = studentMap_(); $out = [];
+  foreach ($abs as $kk => $byC) {
+    if (isset($has[$kk]) || isset($other[$kk])) continue;
+    [$d, $id] = explode('|', $kk, 2);
+    $s = $sm[$id] ?? null; if (!$s) continue;
+    $k = $s->classKey; $rp = $rounds[$d . '|' . $k] ?? []; $ap = $byC[$k] ?? [];
+    if (count($rp) < 2) continue;
+    $all = true; foreach ($rp as $pp => $_) if (!isset($ap[$pp])) { $all = false; break; }
+    if ($all) $out[] = ['date' => $d, 'studentId' => $id, 'classKey' => $k];
+  }
+  return $out;
+}
+function fdOn_($date) {
+  global $_cache;
+  $ck = '_fd_' . $date; $last = propGet_('FD_LAST');
+  if ($last !== null && $last !== '' && strcmp($date, $last) <= 0) return [];
+  if (!isset($_cache[$ck])) { $m = []; foreach (fdScan_($date, $date) as $x) $m[$x['studentId']] = $x['classKey']; $_cache[$ck] = $m; }
+  return $_cache[$ck];
+}
+function fdSweep_() {
+  global $_cache;
+  $t = today_(); $y = addDays_($t, -1); $last = propGet_('FD_LAST');
+  if ($last !== null && $last !== '' && strcmp($last, $y) >= 0) return;
+  withLock_(function () use ($last, $y) {
+    $from = ($last !== null && $last !== '') ? addDays_($last, 1) : '2000-01-01';
+    $add = fdScan_($from, $y);
+    if (!$add) return;
+    $at = now_(); $dd = read_('Daily');
+    foreach ($add as $x) $dd[] = (object)['date' => $x['date'], 'studentId' => $x['studentId'], 'classKey' => $x['classKey'], 'status' => 'A', 'by' => FD_BY, 'at' => $at, 'prev' => ''];
+    rewrite_('Daily', $dd);
+  });
+  propSet_('FD_LAST', $y);
+  foreach (array_keys($_cache) as $k) if (strpos($k, '_fd_') === 0 || strpos($k, '_stats_') === 0) unset($_cache[$k]);
 }
 function permitList_() {
   global $_cache;

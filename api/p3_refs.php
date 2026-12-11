@@ -85,6 +85,7 @@ function pmiss_($u) {
   $d = today_(); $sc = []; $sm = studentMap_(); $nm = userNames_(); $w = wday_($d);
   foreach (scope_($u) as $k) $sc[$k] = 1;
   $dly = []; foreach (read_('Daily') as $r) if ($r->date === $d && ($r->status === 'A' || $r->status === 'E')) $dly[$r->studentId] = 1;
+  foreach (fdOn_($d) as $id => $fk) $dly[$id] = 1;
   $pa = []; foreach (read_('PeriodAbs') as $r) if ($r->date === $d) $pa[$r->studentId . '|' . $r->period] = 1;
   $sch = []; if ($w <= 4) foreach (read_('Schedule') as $r) if (num_($r->day) === $w + 1) $sch[$r->classKey . '|' . $r->period] = $r->teacher;
   $sub = []; foreach (read_('Substitutes') as $r) if ($r->date === $d && truthy_($r->sub)) $sub[$r->classKey . '|' . $r->period] = $r->sub;
@@ -103,6 +104,7 @@ function periodAbs_($u) {
   foreach (scope_($u) as $k) $sc[$k] = 1;
   $old = addDays_($d, -7); $fullDay = [];
   foreach (read_('Daily') as $r) if (strcmp($r->date, $old) >= 0 && ($r->status === 'A' || $r->status === 'E')) $fullDay[$r->date . '|' . $r->studentId] = 1;
+  foreach (fdOn_($d) as $id => $fk) $fullDay[$d . '|' . $id] = 1;
   $out = [];
   foreach (read_('PeriodAbs') as $r) {
     if (!(isset($sc[$r->classKey]) && !isset($fullDay[$r->date . '|' . $r->studentId]) && (($r->date === $d && (truthy_($r->back) || truthy_($r->excuse) || periodEnded_($d, $r->period))) || (strcmp($r->date, $d) < 0 && strcmp($r->date, $old) >= 0 && !truthy_($r->back) && !truthy_($r->excuse))))) continue;

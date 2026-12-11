@@ -396,7 +396,7 @@ function drawDaily(){
   if(d.rounds.length) html+='<div class="note ok">'+d.rounds.map(function(r){return 'الرصد '+(r.round==='1'?'الأول':'الثاني')+': '+h(r.byName)+' – '+h(r.at.slice(11));}).join(' · ')+'</div>';
   html+='<div class="list rl">'+d.students.map(function(x,i){
     var lab={P:'حاضر',A:'غائب',L:'متأخر',E:'مستأذن'}[x.status];
-    return '<div class="li '+x.status+'" onclick="toggleDaily('+i+')"><span class="s" style="width:24px">'+(i+1)+'</span><span class="n">'+h(x.name)+(x.status==='L'?'<div class="s">حضر مع المعلم – لا يُحتسب غياباً</div>':'')+'</span><span class="pill '+x.status+'">'+lab+'</span></div>';
+    return '<div class="li '+x.status+'" onclick="toggleDaily('+i+')"><span class="s" style="width:24px">'+(i+1)+'</span><span class="n">'+h(x.name)+(x.status==='L'?'<div class="s">حضر مع المعلم – لا يُحتسب غياباً</div>':'')+(x.fd===1&&x.status==='A'?'<div class="s" style="color:var(--redink);font-weight:700">غائب عن جميع الحصص ولم يُرصد – احتُسب غائباً يوماً كاملاً</div>':x.fd===2&&x.status==='A'?'<div class="s">سُجّل تلقائياً: غائب عن جميع الحصص</div>':'')+'</span><span class="pill '+x.status+'">'+lab+'</span></div>';
   }).join('')+'</div>';
   if(canRecordDaily()) html+='<div class="sticky-save" style="display:flex;gap:10px">'+saveCnt(ab,d.students.filter(function(x){return x.status==='E';}).length)+''+(ab===0&&!d.rounds.some(function(r){return r.round===s.round;})?'<button class="btn" style="flex:1;height:54px" onclick="dFlushNow(1)">اعتماد الفصل: لا يوجد غياب</button>':'<div class="muted" style="flex:1;align-self:center">يُحفظ تلقائياً عند كل تغيير</div>')+'</div>';
   $('view').innerHTML=html;
@@ -433,7 +433,7 @@ function myDayTable(){var m=STATE.my,s=STATE.p;if(!m||!m.total)return '';
 function perClass(k){STATE.p.classKey=k;renderPeriod();}
 function perNo(n){STATE.p.period=n;renderPeriod();}
 function renderPeriod(){loading();call('classPeriod',{classKey:STATE.p.classKey,period:STATE.p.period}).then(function(d){STATE.p.data=d;drawPeriod();}).catch(fail);}
-function dRoleLbl(r){return r==='teacher'?'معلم الحصة الأولى':r==='deputy'?'الوكيل':r==='principal'?'مدير المدرسة':r==='admin'?'مسؤول النظام':r==='counselor'?'المرشد الطلابي':'الإداري المسؤول';}
+function dRoleLbl(r){return r==='auto'?'النظام':r==='teacher'?'معلم الحصة الأولى':r==='deputy'?'الوكيل':r==='principal'?'مدير المدرسة':r==='admin'?'مسؤول النظام':r==='counselor'?'المرشد الطلابي':'الإداري المسؤول';}
 function drawPeriod(){
   var s=STATE.p,d=s.data,html='',my=STATE.my&&STATE.my.total;
   if(my){var mc=STATE.my.cells[s.period];html+=myDayTable()+'<div class="note ok" style="font-size:16px"><b>الحصة '+s.period+(mc&&mc.classKey===s.classKey?' – الفصل '+mc.label+(mc.sub?' (انتظار بدلاً عن '+h(mc.sub)+')':''):'')+'</b></div>';}
@@ -3547,6 +3547,79 @@ window.zhHT=function(b,i){STATE.zhH=i;var w=b.closest('div').parentNode,P=w.quer
   for(var j=0;j<P.length;j++){P[j].style.display=j===i?'':'none';B[j].classList.toggle('on',j===i);}
   var hh=w.querySelector('.zh-hh');if(hh)hh.textContent=(i?'التأخر':'الغياب')+' بين الحصص';};
 })();
+</script>
+<style id="kpiCss">
+/* بطاقات الرئيسية الأربع: لون خاص لكل بطاقة (طلب المستخدم 2026-12-11) */
+.kc{--kc:#E24B4B;--kbg:#FDECEC;background:var(--cardBg,#fff);border-radius:16px;padding:16px;box-shadow:0 1px 6px rgba(0,0,0,.08);display:flex;flex-direction:column;gap:6px;min-width:0;position:relative;overflow:hidden}
+.kc::before{content:'';position:absolute;top:0;right:0;left:0;height:4px;background:var(--kc)}
+.kc .kh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.kc .ki{width:40px;height:40px;border-radius:12px;background:var(--kbg);display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 40px}
+.kc .kt{text-align:left;color:var(--kc);font-weight:800}
+.kc .kt small{font-weight:400;font-size:12px;color:#6B7B83;white-space:nowrap;display:inline-block}
+.kc .kv{text-align:left}
+.kc .kv b{font-size:32px;color:var(--kc);font-weight:800}
+.kc .kv span{color:var(--kc);opacity:.85;font-weight:700}
+.kc .kf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.kc .kd{background:#EEF2F4;border-radius:12px;padding:2px 8px;font-size:12px;color:#52606A}
+.kc .kfg{display:inline-flex;align-items:center;gap:4px;margin-top:2px;align-self:flex-end;background:var(--kbg);color:var(--kc);border:1px dashed var(--kc);border-radius:12px;padding:3px 9px;font-size:12.5px;font-weight:700;cursor:pointer}
+.kc .kr{display:flex;align-items:center;gap:10px}
+.kc .kr .kp{font-size:12px;color:#6B7B83;line-height:1.5}
+.kc.k1{--kc:#E24B4B;--kbg:#FDECEC}
+.kc.k2{--kc:#D98A1B;--kbg:#FFF3DF}
+.kc.k3{--kc:#2E7DD1;--kbg:#E8F2FD}
+.kc.k4{--kc:#D63B3B;--kbg:#FDECEC}
+body.dk .kc{background:#16232A!important;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+body.dk .kc.k1{--kc:#FF7A7A;--kbg:rgba(255,122,122,.14)}
+body.dk .kc.k2{--kc:#F2B04E;--kbg:rgba(242,176,78,.14)}
+body.dk .kc.k3{--kc:#6FB0F5;--kbg:rgba(111,176,245,.14)}
+body.dk .kc.k4{--kc:#FF6B6B;--kbg:rgba(255,107,107,.14)}
+body.dk .kc .kd{background:#22333C;color:#B8C6CC}
+body.dk .kc .kt small,body.dk .kc .kr .kp{color:#93A4AB}
+body.dk .kc .kring{stroke:rgba(255,255,255,.1)}
+@media(max-width:899px){.kc .kv b{font-size:30px}.kc .kt{font-size:17px}.kc .kd,.kc .kr .kp{font-size:13.5px}}
+.fdl{list-style:none;padding:0;margin:8px 0;max-height:52vh;overflow:auto}
+.fdl li{display:flex;justify-content:space-between;gap:10px;padding:7px 4px;border-bottom:1px solid #EEF2F4}
+body.dk .fdl li{border-bottom-color:#22333C}
+</style>
+<script>
+/* بطاقات الرئيسية: خط ملوّن لكل بطاقة، ودائرة نسبة لـ«غائب عن الحصة»، والغياب المنسي داخل الغياب */
+function kpiDonut(n,total){
+  var p=total?Math.round(n/total*1000)/10:0,r=24,c=2*Math.PI*r,f=Math.min(p,100)/100*c;
+  return '<svg viewBox="0 0 60 60" width="66" height="66" role="img" aria-label="'+p+'% من الطلاب"><circle class="kring" cx="30" cy="30" r="'+r+'" fill="none" style="stroke:var(--kbg)" stroke-width="7"/>'+
+    '<circle cx="30" cy="30" r="'+r+'" fill="none" style="stroke:var(--kc)" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+f.toFixed(2)+' '+c.toFixed(2)+'" transform="rotate(-90 30 30)"'+(f?'':' opacity="0"')+'/>'+
+    '<text x="30" y="34.5" text-anchor="middle" font-size="'+(p>=10?13:14)+'" font-weight="800" style="fill:var(--kc);font-family:inherit">'+p+'%</text></svg>';
+}
+function kSpark(a){
+  if(!a||a.length<2)return '<svg viewBox="0 0 100 24" width="100" height="24"><line x1="0" x2="100" y1="20" y2="20" style="stroke:var(--kc)" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  var mx=Math.max.apply(null,a.concat([1])),pts=a.map(function(v,i){return (i*100/(a.length-1)).toFixed(1)+','+(22-v*20/mx).toFixed(1);}).join(' ');
+  return '<svg viewBox="0 0 100 24" width="100" height="24"><polyline points="'+pts+'" fill="none" style="stroke:var(--kc)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function kpiCard(ttl,val,unit,prev,col,bg,icon,spark,cls,extra,bottom){
+  var dl=prev==null?'':(val-prev);
+  var bd=prev==null||typeof val!=='number'?'':'<span class="kd"><b style="color:'+(dl>0?'#C23B3B':dl<0?'#0B7A45':'#52606A')+'">'+(dl>0?'+':'')+dl+'</b> عن اليوم السابق</span>';
+  return '<div class="kc '+(cls||'')+'"><div class="kh"><span class="ki">'+icon+'</span><span class="kt">'+ttl+'</span></div>'+
+    '<div class="kv"><b>'+val+'</b> <span>'+unit+'</span></div>'+(extra||'')+'<div class="kf">'+(bottom!=null?bottom:kSpark(spark))+bd+'</div></div>';
+}
+function homeKpis(d,x){
+  var tr=(x&&x.trend||[]).map(function(t){return t.n;}),trL=(x&&x.trendL||[]).map(function(t){return t.n;}),pg=x&&x.pg,pv=d.prev||{};
+  var lab=function(t){return t+' <small>('+d.date+')</small>';};
+  var fg=d.forgot||[];STATE.hForgot=fg;
+  var fgc=fg.length&&d.studyDay?'<span class="kfg" onclick="fdShow()" title="غائبون عن جميع الحصص ولم يُرصد غيابهم في الغياب اليومي">⚠ منهم '+fg.length+' لم يُرصد غيابهم</span>':'';
+  var tot=(x&&x.total)||d.total||0,pn=pg?pg.n:0;
+  var ring='<div class="kr">'+kpiDonut(pn,tot)+'<span class="kp">من '+tot+' طالب</span></div>';
+  return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;padding:14px 20px">'+
+    kpiCard(lab('الغياب'),d.studyDay?d.absent:'—','طالب',d.studyDay&&pv.absent!=null?pv.absent:null,'','','🚫',tr,'k1',fgc)+
+    kpiCard(lab('التأخر'),d.late,'طالب',pv.late!=null?pv.late:null,'','','⏰',trL.length>1?trL:null,'k2')+
+    kpiCard(lab('الاستئذان'),d.excused||0,'طالب',pv.excused!=null?pv.excused:null,'','','📝',null,'k3')+
+    kpiCard(lab('غائب عن الحصة'),pn,'طالب',pg&&pg.prev!=null?pg.prev:null,'','','🚪',null,'k4','',ring)+'</div>';
+}
+function fdShow(){
+  var L=STATE.hForgot||[];if(!L.length)return;
+  var canD=BOOT.user.role!=='counselor'&&BOOT.user.role!=='principal';
+  var body='<div class="note orange" style="margin:6px 0">غائبون عن جميع الحصص المرصودة اليوم ولم يُرصدوا في الغياب اليومي، فاحتُسبوا غياب يوم كامل. يظهرون في الغياب اليومي محددين غائبين: يُثبَّت غيابهم مع أول حفظ لفصلهم، أو تلقائياً في اليوم التالي. وإن كان أحدهم حاضراً فغيّره إلى حاضر من الغياب اليومي.</div>'+
+    '<ul class="fdl">'+L.map(function(s){return '<li><b>'+h(s.name)+'</b><span class="muted">'+h(s.label)+'</span></li>';}).join('')+'</ul>';
+  var m=modal('لم يُرصد غيابهم ('+L.length+')',body,canD?'فتح الغياب اليومي':'إغلاق',function(){if(canD)go('daily');});
+}
 </script>
 </body>
 </html>

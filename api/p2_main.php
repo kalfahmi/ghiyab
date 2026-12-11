@@ -478,6 +478,7 @@ function backfillP1_() {
  * اليوم الحالي يُحسب مباشرة (fdOn_)، والأيام المنتهية يُكتب غيابها في Daily مرة واحدة لكل يوم (fdSweep_)
  * حتى يدخل في التنبيهات والتقارير وملف الطالب، ويستطيع الإداري تعديله بعد ذلك دون أن يُعاد. */
 const FD_BY = 'تلقائي – غائب عن جميع الحصص';
+const FD_BACKFILL = true; // true: أول تشغيل يحتسب الأيام السابقة أيضاً، false: من يوم النشر فقط
 function fdScan_($from, $to) {
   $inR = function ($d) use ($from, $to) { return strcmp($d, $from) >= 0 && strcmp($d, $to) <= 0; };
   $rounds = []; foreach (read_('PeriodRounds') as $r) if ($inR($r->date)) $rounds[$r->date . '|' . $r->classKey][str_($r->period)] = 1;
@@ -511,6 +512,7 @@ function fdSweep_() {
   global $_cache;
   $t = today_(); $y = addDays_($t, -1); $last = propGet_('FD_LAST');
   if ($last !== null && $last !== '' && strcmp($last, $y) >= 0) return;
+  if (($last === null || $last === '') && !FD_BACKFILL) { propSet_('FD_LAST', $y); return; }
   withLock_(function () use ($last, $y) {
     $from = ($last !== null && $last !== '') ? addDays_($last, 1) : '2000-01-01';
     $add = fdScan_($from, $y);

@@ -3556,9 +3556,10 @@ window.zhHT=function(b,i){STATE.zhH=i;var w=b.closest('div').parentNode,P=w.quer
 .kc .ki{width:40px;height:40px;border-radius:12px;background:var(--kbg);display:flex;align-items:center;justify-content:center;font-size:20px;flex:0 0 40px}
 .kc .kt{text-align:left;color:var(--kc);font-weight:800}
 .kc .kt small{font-weight:400;font-size:12px;color:#6B7B83;white-space:nowrap;display:inline-block}
-.kc .kv{text-align:left}
-.kc .kv b{font-size:32px;color:var(--kc);font-weight:800}
-.kc .kv span{color:var(--kc);opacity:.85;font-weight:700}
+.kc .kv{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kc .kv .kn{text-align:left}
+.kc .kv .kn b{font-size:32px;color:var(--kc);font-weight:800}
+.kc .kv .kn span{color:var(--kc);opacity:.85;font-weight:700}
 .kc .kf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .kc .kd{background:#EEF2F4;border-radius:12px;padding:2px 8px;font-size:12px;color:#52606A}
 .kc .kfg{display:inline-flex;align-items:center;gap:4px;margin-top:2px;align-self:flex-end;background:var(--kbg);color:var(--kc);border:1px dashed var(--kc);border-radius:12px;padding:3px 9px;font-size:12.5px;font-weight:700;cursor:pointer}
@@ -3576,7 +3577,7 @@ body.dk .kc.k4{--kc:#FF6B6B;--kbg:rgba(255,107,107,.14)}
 body.dk .kc .kd{background:#22333C;color:#B8C6CC}
 body.dk .kc .kt small,body.dk .kc .kr .kp{color:#93A4AB}
 body.dk .kc .kring{stroke:rgba(255,255,255,.1)}
-@media(max-width:899px){.kc .kv b{font-size:30px}.kc .kt{font-size:17px}.kc .kd,.kc .kr .kp{font-size:13.5px}}
+@media(max-width:899px){.kc .kv .kn b{font-size:30px}.kc .kt{font-size:17px}.kc .kd,.kc .kr .kp{font-size:13.5px}}
 .fdl{list-style:none;padding:0;margin:8px 0;max-height:52vh;overflow:auto}
 .fdl li{display:flex;justify-content:space-between;gap:10px;padding:7px 4px;border-bottom:1px solid #EEF2F4}
 body.dk .fdl li{border-bottom-color:#22333C}
@@ -3584,9 +3585,9 @@ body.dk .fdl li{border-bottom-color:#22333C}
 <script>
 /* بطاقات الرئيسية: خط ملوّن لكل بطاقة، ودائرة نسبة لـ«غائب عن الحصة»، والغياب المنسي داخل الغياب */
 function kpiDonut(n,total){
-  var p=total?Math.round(n/total*1000)/10:0,r=24,c=2*Math.PI*r,f=Math.min(p,100)/100*c;
-  return '<svg viewBox="0 0 60 60" width="66" height="66" role="img" aria-label="'+p+'% من الطلاب"><circle class="kring" cx="30" cy="30" r="'+r+'" fill="none" style="stroke:var(--kbg)" stroke-width="7"/>'+
-    '<circle cx="30" cy="30" r="'+r+'" fill="none" style="stroke:var(--kc)" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+f.toFixed(2)+' '+c.toFixed(2)+'" transform="rotate(-90 30 30)"'+(f?'':' opacity="0"')+'/>'+
+  var p=total?Math.round(n/total*1000)/10:0,r=24,c=2*Math.PI*r,f=Math.min(p,100)/100*c;if(f>0&&f<4)f=4;
+  return '<svg viewBox="0 0 60 60" width="66" height="66" role="img" aria-label="'+p+'% من الطلاب"><title>'+n+' من '+total+' طالب ('+p+'%)</title><circle class="kring" cx="30" cy="30" r="'+r+'" fill="none" style="stroke:var(--kbg)" stroke-width="7"/>'+
+    '<circle cx="30" cy="30" r="'+r+'" fill="none" style="stroke:var(--kc)" stroke-width="7" stroke-linecap="'+(f>=8?'round':'butt')+'" stroke-dasharray="'+f.toFixed(2)+' '+c.toFixed(2)+'" transform="rotate(-90 30 30)"'+(f?'':' opacity="0"')+'/>'+
     '<text x="30" y="34.5" text-anchor="middle" font-size="'+(p>=10?13:14)+'" font-weight="800" style="fill:var(--kc);font-family:inherit">'+p+'%</text></svg>';
 }
 function kSpark(a){
@@ -3594,11 +3595,11 @@ function kSpark(a){
   var mx=Math.max.apply(null,a.concat([1])),pts=a.map(function(v,i){return (i*100/(a.length-1)).toFixed(1)+','+(22-v*20/mx).toFixed(1);}).join(' ');
   return '<svg viewBox="0 0 100 24" width="100" height="24"><polyline points="'+pts+'" fill="none" style="stroke:var(--kc)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 }
-function kpiCard(ttl,val,unit,prev,col,bg,icon,spark,cls,extra,bottom){
+function kpiCard(ttl,val,unit,prev,col,bg,icon,spark,cls,extra,tot){
   var dl=prev==null?'':(val-prev);
   var bd=prev==null||typeof val!=='number'?'':'<span class="kd"><b style="color:'+(dl>0?'#C23B3B':dl<0?'#0B7A45':'#52606A')+'">'+(dl>0?'+':'')+dl+'</b> عن اليوم السابق</span>';
   return '<div class="kc '+(cls||'')+'"><div class="kh"><span class="ki">'+icon+'</span><span class="kt">'+ttl+'</span></div>'+
-    '<div class="kv"><b>'+val+'</b> <span>'+unit+'</span></div>'+(extra||'')+'<div class="kf">'+(bottom!=null?bottom:kSpark(spark))+bd+'</div></div>';
+    '<div class="kv">'+(typeof val==='number'&&tot?kpiDonut(val,tot):'<span></span>')+'<span class="kn"><b>'+val+'</b> <span>'+unit+'</span></span></div>'+(extra||'')+'<div class="kf">'+kSpark(spark)+bd+'</div></div>';
 }
 function homeKpis(d,x){
   var tr=(x&&x.trend||[]).map(function(t){return t.n;}),trL=(x&&x.trendL||[]).map(function(t){return t.n;}),pg=x&&x.pg,pv=d.prev||{};
@@ -3606,12 +3607,11 @@ function homeKpis(d,x){
   var fg=d.forgot||[];STATE.hForgot=fg;
   var fgc=fg.length&&d.studyDay?'<span class="kfg" onclick="fdShow()" title="غائبون عن جميع الحصص ولم يُرصد غيابهم في الغياب اليومي">⚠ منهم '+fg.length+' لم يُرصد غيابهم</span>':'';
   var tot=(x&&x.total)||d.total||0,pn=pg?pg.n:0;
-  var ring='<div class="kr">'+kpiDonut(pn,tot)+'<span class="kp">من '+tot+' طالب</span></div>';
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;padding:14px 20px">'+
-    kpiCard(lab('الغياب'),d.studyDay?d.absent:'—','طالب',d.studyDay&&pv.absent!=null?pv.absent:null,'','','🚫',tr,'k1',fgc)+
-    kpiCard(lab('التأخر'),d.late,'طالب',pv.late!=null?pv.late:null,'','','⏰',trL.length>1?trL:null,'k2')+
-    kpiCard(lab('الاستئذان'),d.excused||0,'طالب',pv.excused!=null?pv.excused:null,'','','📝',null,'k3')+
-    kpiCard(lab('غائب عن الحصة'),pn,'طالب',pg&&pg.prev!=null?pg.prev:null,'','','🚪',null,'k4','',ring)+'</div>';
+    kpiCard(lab('الغياب'),d.studyDay?d.absent:'—','طالب',d.studyDay&&pv.absent!=null?pv.absent:null,'','','🚫',tr,'k1',fgc,tot)+
+    kpiCard(lab('التأخر'),d.late,'طالب',pv.late!=null?pv.late:null,'','','⏰',trL.length>1?trL:null,'k2','',tot)+
+    kpiCard(lab('الاستئذان'),d.excused||0,'طالب',pv.excused!=null?pv.excused:null,'','','📝',null,'k3','',tot)+
+    kpiCard(lab('غائب عن الحصة'),pn,'طالب',pg&&pg.prev!=null?pg.prev:null,'','','🚪',pg?pg.spark:null,'k4','',tot)+'</div>';
 }
 function fdShow(){
   var L=STATE.hForgot||[];if(!L.length)return;

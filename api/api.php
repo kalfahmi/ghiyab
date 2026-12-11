@@ -48,6 +48,7 @@ function api($token, $action, $p) {
     $fn = $ACTIONS[$action] ?? null;
     if (!$fn) return ['error' => 'إجراء غير معروف'];
     $sweep = function () { try { behRefSweep_(); } catch (Throwable $e) { error_log('[ghiyab] behRefSweep: ' . $e->getMessage()); } };
+    try { fdSweep_(); } catch (Throwable $e) { error_log('[ghiyab] fdSweep: ' . $e->getMessage()); }
     $sweep();
     $snap = null; if (!in_array($action, ['backupRestore', 'wipeData'], true)) try { $snap = pushSnap_(); } catch (Throwable $e) {}
     $out = $fn($user, $p);

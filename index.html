@@ -443,7 +443,7 @@ function drawPeriod(){
   if(!my&&BOOT.mySubs&&BOOT.mySubs.length) html+='<div class="note org"><b>حصص الانتظار اليوم:</b> '+BOOT.mySubs.map(function(x){return '<button class="chip" style="margin:3px" onclick="STATE.p.classKey=\''+x.classKey+'\';STATE.p.period='+x.period+';renderPeriod()">الحصة '+x.period+' – '+x.label+' (بدلاً عن '+h(x.forName)+')</button>';}).join('')+'</div>';
   var nA=d.students.filter(function(x){return x.daily==='A';}).length;
   if(nA) html+='<div class="note red" style="font-size:17px;font-weight:800">يوجد '+nA+' طالب رُصد غيابه اليوم (في الرصد اليومي أو الحصة الأولى). الرجاء التأكد من حضوره قبل تغيير حالته.</div>';
-  html+='<div class="note red" style="font-size:18px;font-weight:800;border:2.5px solid #C62828;color:#B71C1C">⚠️ إذا سجّلت الطالب المرصود غيابه حاضراً يتحول إلى <u>متأخر</u> ولا يُحتسب غياباً.</div>';
+  html+='<div class="note red" style="font-size:18px;font-weight:800;border:2.5px solid #C62828;color:#B71C1C">⚠️ الطالب الذي رصد الإداري غيابه صباحاً إذا سجّلته حاضراً يتحول إلى <u>متأخر</u> ولا يُحتسب غياباً.</div>';
   if(d.saved) html+='<div class="note ok">رُصدت هذه الحصة: '+h(d.saved.by)+' – '+h(d.saved.at.slice(11))+'</div>';
   html+='<div class="list rl">'+d.students.map(function(x,i){
     var st=x.status, cls=st, lab={A:'غائب',L:'متأخر',E:'مستأذن'}[st]||'حاضر', note='';
@@ -2714,7 +2714,7 @@ function pFlushNow(force){
   if(force===1){var s0=STATE.p;window._pP={classKey:s0.classKey,period:s0.period,date:adP()?STATE.pd:'',absent:[],late:[],excused:[]};s0.dirty=(s0.dirty||0)+1;}
   var P=window._pP;if(!P)return;window._pP=null;var s=STATE.p,ver=s.dirty;
   call('savePeriod',P).then(function(r){
-    toast('✓ حُفظ تلقائياً'+(r&&r.late?' – '+r.late+' متأخر':''));
+    toast('✓ حُفظ تلقائياً'+(r&&r.fixed?' – أُلغي الغياب المرصود بالخطأ':'')+(r&&r.late?' – '+r.late+' متأخر':''));
     if(s.dirty!==ver||s.classKey!==P.classKey||s.period!==P.period)return;
     (BOOT.user.role==='teacher'?loadMyDay():Promise.resolve()).then(function(){return call('classPeriod',{classKey:P.classKey,period:P.period,date:P.date});}).then(function(d){if(s.dirty===ver&&PAGE==='period'){s.data=d;drawPeriod();}});
   }).catch(fail);
@@ -3620,6 +3620,27 @@ function fdShow(){
     '<ul class="fdl">'+L.map(function(s){return '<li><b>'+h(s.name)+'</b><span class="muted">'+h(s.label)+'</span></li>';}).join('')+'</ul>';
   var m=modal('لم يُرصد غيابهم ('+L.length+')',body,canD?'فتح الغياب اليومي':'إغلاق',function(){if(canD)go('daily');});
 }
+</script>
+<script>
+/* تصحيح خطأ رصد الغياب في الحصة (طلب المستخدم 2026-12-14):
+ * الضغط على طالب «غائب» يعرض اختياراً صريحاً بدل التنقل عبر «متأخر»:
+ * حاضر = الرصد كان خطأً (يُحذف أثره ولا يُعدّ تأخراً ولا مخالفة)، متأخر = حضر متأخراً فعلاً، مستأذن. */
+function perFixOn(x){return x.status==='A'&&!(x.daily==='A'&&!(x.dailyRole==='teacher'&&+STATE.p.period===1));}
+var _tgP=togglePer;
+togglePer=function(i){var x=STATE.p.data.students[i];if(!perFixOn(x))return _tgP(i);
+  var m=document.createElement('div');m.className='mdl';
+  var B=function(st,ic,t,d,c){return '<button class="btn'+(c?'':' sec')+'" data-st="'+st+'" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;height:auto;padding:12px 14px;width:100%"><b style="font-size:17px">'+ic+' '+t+'</b><span style="font-size:14px;font-weight:500;opacity:.85">'+d+'</span></button>';};
+  m.innerHTML='<div class="box2"><h3>تغيير حالة: '+h(x.name)+'</h3><div class="muted" style="margin-bottom:10px">الطالب مرصود غائباً في الحصة '+STATE.p.period+'. اختر الحالة الصحيحة:</div>'+
+    '<div style="display:flex;flex-direction:column;gap:10px">'+
+    B('P','✓','حاضر – رصدته غائباً بالخطأ','يُلغى الغياب تماماً، ولا يُسجَّل تأخراً ولا مخالفة',1)+
+    B('L','⏰','حضر متأخراً','كان غائباً عند بداية الحصة ثم حضر – يُسجَّل وقت حضوره')+
+    B('E','📝','مستأذن','')+
+    '</div><div class="row" style="margin-top:12px"><button class="btn sec" id="mno">إلغاء</button></div></div>';
+  document.body.appendChild(m);
+  var close=function(){m.remove();};
+  m.querySelector('#mno').onclick=close;m.onclick=function(e){if(e.target===m)close();};
+  [].slice.call(m.querySelectorAll('[data-st]')).forEach(function(b){b.onclick=function(){x.status=b.getAttribute('data-st');close();drawPeriod();pAuto();};});
+};
 </script>
 </body>
 </html>

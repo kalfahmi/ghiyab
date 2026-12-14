@@ -416,6 +416,14 @@ function savePeriod_($u, $p) {
     foreach (jsKeys_($absent) as $id) if (isset($ids[$id])) $rows[] = (object)['date' => $date, 'classKey' => $k, 'period' => $per, 'studentId' => $id, 'status' => 'A', 'by' => $u->username, 'at' => $t];
     foreach (jsKeys_($lateM) as $id) if (isset($ids[$id])) $rows[] = (object)['date' => $date, 'classKey' => $k, 'period' => $per, 'studentId' => $id, 'status' => 'L', 'by' => $u->username, 'at' => $t];
     foreach (jsKeys_($excM) as $id) if (isset($ids[$id])) $rows[] = (object)['date' => $date, 'classKey' => $k, 'period' => $per, 'studentId' => $id, 'status' => 'E', 'by' => $u->username, 'at' => $t];
+    $prevA = []; foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per && $r->status === 'A') $prevA[$r->studentId] = 1;
+    /* تصحيح خطأ المعلم (طلب المستخدم 2026-12-14): طالب رُصد غائباً ثم أُعيد «حاضراً» = الرصد كان خطأً،
+     * فيُحذف أثره بدل اعتباره «متأخراً عن الحصة» (سلوك) أو «متأخراً صباحاً». «متأخر» تبقى تعني حضر متأخراً. */
+    $fixP = []; $fixPA = 0;
+    foreach ($ids as $id => $_) if (!isset($absent[$id]) && !isset($lateM[$id]) && !isset($excM[$id])) $fixP[$id] = 1;
+    $roles = []; foreach (read_('Users') as $x) $roles[$x->username] = $x->role;
+    $dA = []; foreach (read_('Daily') as $r) if ($r->date === $date && $r->status === 'A') $dA[$r->studentId] = $r;
+    $selfD = function ($id) use ($dA, $roles, $u, $prevA, $per) { $r = $dA[$id] ?? null; return $r && $per === '1' && (($roles[$r->by] ?? '') === 'teacher' || ($r->by === $u->username && isset($prevA[$id]))); };
     rewrite_('Periods', $rows);
     if ($per !== '1') {
       $pa = read_('PeriodAbs'); $chg = false; $hhmm = hhmm_(); $ps = periodStart_($date, $per);
@@ -426,6 +434,9 @@ function savePeriod_($u, $p) {
         if (!$ex) { $pa[] = (object)['date' => $date, 'classKey' => $k, 'period' => $per, 'studentId' => $id, 'teacher' => $u->username, 'start' => $st0, 'back' => '', 'at' => $t]; $chg = true; }
         elseif (truthy_($ex->back)) { $ex->back = ''; $chg = true; }
       }
+      $n0 = count($pa);
+      $pa = af_($pa, function ($r) use ($date, $k, $per, $fixP, $dA) { return !($r->date === $date && $r->classKey === $k && $r->period === $per && isset($fixP[$r->studentId]) && !isset($dA[$r->studentId]) && !truthy_($r->excuse ?? '')); });
+      if (count($pa) !== $n0) { $chg = true; $fixPA = $n0 - count($pa); }
       foreach ($pa as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per && !isset($absent[$r->studentId]) && !truthy_($r->back ?? '')) { $r->back = $hhmm; $chg = true; }
       if ($chg) rewrite_('PeriodAbs', $pa);
     }
@@ -437,6 +448,9 @@ function savePeriod_($u, $p) {
       if ($addA) rewrite_('Daily', $dd);
     }
     $late = 0; $daily = read_('Daily'); $conv = [];
+    $n0 = count($daily);
+    $daily = af_($daily, function ($r) use ($date, $k, $fixP, $selfD) { return !($r->date === $date && $r->classKey === $k && $r->status === 'A' && isset($fixP[$r->studentId]) && $selfD($r->studentId)); });
+    $fixed = $n0 - count($daily); if ($fixed) rewrite_('Daily', $daily);
     foreach ($daily as $r) {
       if ($r->date === $date && $r->classKey === $k && $r->status === 'A' && isset($ids[$r->studentId]) && !isset($absent[$r->studentId])) {
         $r->status = isset($excM[$r->studentId]) ? 'E' : 'L'; $r->by = $u->username; $r->at = $t; $late++;
@@ -448,7 +462,7 @@ function savePeriod_($u, $p) {
     $pr = af_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return !($r->date === $date && $r->classKey === $k && $r->period === $per); });
     $pr[] = (object)['date' => $date, 'classKey' => $k, 'period' => $per, 'by' => $u->username, 'at' => $t];
     rewrite_('PeriodRounds', $pr);
-    return ['ok' => true, 'late' => $late];
+    return ['ok' => true, 'late' => $late, 'fixed' => $fixed + $fixPA];
   });
 }
 

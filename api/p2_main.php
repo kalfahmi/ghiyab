@@ -581,16 +581,18 @@ function alerts_($u) {
   foreach (students_() as $s) {
     if (!isset($sc[$s->classKey])) continue;
     $x = $st[$s->id] ?? [];
-    if ((($x['lateStreak'] ?? 0) ?: 0) < $lod) continue;
-    $lates[] = ['id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'phone' => $s->phone, 'streak' => $x['lateStreak'], 'late' => ($x['late'] ?? 0) ?: 0, 'level' => $x['lateStreak'] >= $lrd ? 'red' : 'orange', 'ref' => ($dr[$s->id] ?? '') ?: '',
-      'hd' => any_($rf, function ($r) use ($s, $x) { return $r->studentId === $s->id && $r->target === 'deputy' && strcmp($r->date, $x['lateFrom']) >= 0; })];
+    $rn = (($x['lateRunN'] ?? 0) ?: 0);
+    if ($rn < $lod) continue;
+    $lates[] = ['id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'phone' => $s->phone, 'streak' => $rn, 'late' => ($x['late'] ?? 0) ?: 0, 'level' => $rn >= $lrd ? 'red' : 'orange', 'ref' => ($dr[$s->id] ?? '') ?: '',
+      'from' => $x['lateRunFrom'], 'to' => $x['lateRunTo'], 'cur' => (($x['lateStreak'] ?? 0) >= $lod && $x['lateFrom'] === $x['lateRunFrom']) ? 1 : 0,
+      'hd' => any_($rf, function ($r) use ($s, $x) { return $r->studentId === $s->id && $r->target === 'deputy' && strcmp($r->date, $x['lateRunFrom']) >= 0; })];
   }
   $ddm = depDates_(null);
   foreach (students_() as $s) {
     if (!isset($sc[$s->classKey]) || empty($ddm[$s->id])) continue;
     $ds = array_map('strval', array_keys($ddm[$s->id])); sort($ds, SORT_STRING); $n = count($ds); $lst = $ds[$n - 1];
     if ($n < $lod) continue;
-    $lates[] = ['id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'phone' => $s->phone, 'streak' => $n, 'late' => $n, 'dep' => 1, 'level' => $n >= $lrd ? 'red' : 'orange', 'ref' => ($dr[$s->id] ?? '') ?: '',
+    $lates[] = ['id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'phone' => $s->phone, 'streak' => $n, 'late' => $n, 'dep' => 1, 'to' => $lst, 'level' => $n >= $lrd ? 'red' : 'orange', 'ref' => ($dr[$s->id] ?? '') ?: '',
       'hd' => any_($rf, function ($r) use ($s, $lst) { return $r->studentId === $s->id && $r->target === 'deputy' && strcmp($r->date, $lst) >= 0; })];
   }
   ssort_($lates, function ($a, $b) { return $b['streak'] - $a['streak']; });

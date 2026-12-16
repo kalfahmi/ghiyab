@@ -107,7 +107,7 @@ function periodAbs_($u) {
   foreach (fdOn_($d) as $id => $fk) $fullDay[$d . '|' . $id] = 1;
   $out = [];
   foreach (read_('PeriodAbs') as $r) {
-    if (!(isset($sc[$r->classKey]) && !isset($fullDay[$r->date . '|' . $r->studentId]) && (($r->date === $d && (truthy_($r->back) || truthy_($r->excuse) || periodEnded_($d, $r->period))) || (strcmp($r->date, $d) < 0 && strcmp($r->date, $old) >= 0 && !truthy_($r->back) && !truthy_($r->excuse))))) continue;
+    if (!(isset($sc[$r->classKey]) && !isset($fullDay[$r->date . '|' . $r->studentId]) && (($r->date === $d && (truthy_($r->back) || truthy_($r->excuse) || periodEnded_($d, $r->period))) || (strcmp($r->date, $d) < 0 && strcmp($r->date, $old) >= 0 && !truthy_($r->excuse))))) continue;
     $s = $sm[$r->studentId] ?? null;
     $out[] = ['id' => $r->studentId, 'name' => $s && truthy_($s->name) ? $s->name : $r->studentId, 'label' => classInfo_($r->classKey)['label'], 'period' => num_($r->period), 'start' => $r->start, 'back' => $r->back, 'teacher' => sn_(($nm[$r->teacher] ?? '') ?: $r->teacher), 'ref' => ($dr[$r->studentId] ?? '') ?: '', 'date' => $r->date, 'classKey' => $r->classKey, 'excuse' => $r->excuse ?: ''];
   }

@@ -320,6 +320,9 @@ function stats_($asOf) {
     if ($j >= 0 && $sdays[$j] === $asOf && !isset($l[$asOf])) $j--;
     for (; $j >= 0 && isset($l[$sdays[$j]]); $j--) $lateStreak++;
     $lateFrom = $lateStreak ? $sdays[$j + 1] : '';
+    // آخر سلسلة تأخر متتالية بلغت حد التنبيه (تبقى في التنبيهات حتى يُتخذ إجراء، ولو انقطع التأخر بعدها)
+    $lrN = 0; $lrF = ''; $lrT = ''; $rn = 0; $rf = '';
+    foreach ($sdays as $d) { if (isset($l[$d])) { if (!$rn) $rf = $d; $rn++; if ($rn >= $orange) { $lrN = $rn; $lrF = $rf; $lrT = $d; } } elseif ($d !== $asOf) $rn = 0; }
     $presentRun = 0; for ($i = $nd - 1; $i >= 0 && !isset($a[$days[$i]]); $i--) $presentRun++;
     $base = $T['days'] ?: (n0_($S['termDays']) ?: $nd);
     $pct = $base ? $count / $base * 100 : 0;
@@ -328,7 +331,7 @@ function stats_($asOf) {
     foreach (array_slice($days, -10) as $d) $recent[] = ['d' => $d, 's' => isset($a[$d]) ? 'A' : (isset($l[$d]) ? 'L' : (isset($e[$d]) ? 'E' : 'P'))];
     $out[$s->id] = [
       'days' => $nd, 'base' => $base, 'absent' => $count, 'late' => $lateCount, 'excused' => $excCount, 'pct' => round1_($pct),
-      'streak' => $streak, 'lateStreak' => $lateStreak, 'lateFrom' => $lateFrom, 'presentRun' => $presentRun, 'lastAbs' => $lastAbs, 'level' => $level,
+      'streak' => $streak, 'lateStreak' => $lateStreak, 'lateFrom' => $lateFrom, 'lateRunN' => $lrN, 'lateRunFrom' => $lrF, 'lateRunTo' => $lrT, 'presentRun' => $presentRun, 'lastAbs' => $lastAbs, 'level' => $level,
       'recent' => $recent,
     ];
   }

@@ -3688,8 +3688,12 @@ body.dk .al2bar .chip em{background:#24353D;color:var(--ink)} body.dk .al2-m{bor
 .sl-day>b{display:block;background:#F2F6F8;padding:8px 12px;font-size:15.5px;color:var(--navy)}
 .sl-g{padding:6px 12px 4px}
 .sl-g+.sl-g{border-top:1px dashed #E1E8EC}
-.sl-g>u{text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:800;color:var(--c)}
-.sl-g>u:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sl-g>u{text-decoration:none;display:flex;align-items:center;gap:8px;margin:4px -12px 6px;padding:9px 14px;font-size:15.5px;font-weight:800;color:#fff;background:var(--c);box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}
+.sl-g>u:before{content:"";width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.85)}
+.sl-g>u em{font-style:normal;margin-inline-start:auto;background:rgba(255,255,255,.25);border-radius:11px;padding:1px 10px;font-size:14px}
+.sl-g+.sl-g{border-top:0!important}
+.al3-n{flex-wrap:wrap}
+.al3-n .vl{flex-basis:100%;font-size:12.5px;font-weight:800;color:var(--vc);background:color-mix(in srgb,var(--vc) 12%,transparent);border:1px solid color-mix(in srgb,var(--vc) 35%,transparent);border-radius:8px;padding:2px 9px;max-width:fit-content}
 .sl-l{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:6px 0;border-bottom:1px solid #F0F3F5}
 .sl-l:last-child{border-bottom:0}
 .sl-l>span{flex:1;line-height:1.7}
@@ -3720,32 +3724,36 @@ body.dk .sl-day{border-color:#24353D} body.dk .sl-day>b{background:#1D2D35;color
 .al3-a select.inp{width:auto;height:36px;padding:2px 8px;font-size:14px}
 body.dk .al3{background:#16232A} body.dk .al3-l{border-color:#24353D} body.dk .al3-n .cl{background:#1D2D35;color:#CFE3EA}
 @media(max-width:700px){.al3-l{grid-template-columns:1fr;gap:4px}.al3>b small{display:none}}
+/* المخططات: الغياب بالأحمر (طلب المستخدم 2026-12-16) */
+.zh-bk em{background:#C0392B}
+.bar i{background:linear-gradient(180deg,#E05A4A,#B02A2A)}
 </style>
 <script>
 (function(){
 function dt(d){return d?dayName(d)+' '+hijri(d):'';}
 function ph(x){return x.phone?'📞 <a href="tel:'+h(x.phone)+'" onclick="event.stopPropagation()">'+h(x.phone)+'</a>':'<b style="color:var(--redink)">📞 أكمل رقم الجوال</b>';}
 function refd(x){return '<span class="badge ok">✓ تمت الإحالة'+(x.ref?' ('+h(x.ref)+')':'')+'</span>';}
-function line(x,info,st,act){
-  return '<div class="al3-l" onclick="go(\'student\',\''+h(x.id)+'\')"><div class="al3-n"><b>'+h(x.name)+'</b><span class="cl">'+h(x.label||'')+'</span></div>'+
+function line(x,info,st,act,vl,vc){
+  return '<div class="al3-l" onclick="go(\'student\',\''+h(x.id)+'\')"><div class="al3-n">'+(vl?'<span class="vl" style="--vc:'+(vc||'var(--red)')+'">'+vl+'</span>':'')+'<b>'+h(x.name)+'</b><span class="cl">'+h(x.label||'')+'</span></div>'+
     '<div class="al3-t"><span>'+info+'</span>'+(st?'<span class="al3-s">'+st+'</span>':'')+'</div><div class="al3-a">'+(act||'')+'</div></div>';
 }
+function vlTxt(t){return String(t).replace(/^متغيب (\d+) أيام فأكثر/,'غياب $1 أيام أو أكثر');}
 function T(t,c){return '<i class="tg'+(c?' '+c:'')+'">'+t+'</i>';}
 function absLine(x){
   return line(x,'غياب <b>'+x.absent+'</b> أيام · النسبة <b>'+x.pct+'%</b> · متتالي الآن <b>'+x.streak+'</b> · '+ph(x),
     (x.action?T('آخر إجراء: '+h(x.action),'ok'):T('لم يُتخذ إجراء بعد'))+(x.suggest?T('مقترح تأكيد الانتظام','ok'):''),
-    x.hd?refd(x):qRefBtn(x.id,x.name,'A',alertReason(x),x.ref));
+    x.hd?refd(x):qRefBtn(x.id,x.name,'A',alertReason(x),x.ref),h(vlTxt(alertReason(x))),x.level==='pct'?'var(--blue)':x.level==='orange'?'#C77A00':'var(--red)');
 }
 function lateLine(x){
   var why=x.dep?'تأخر في الانصراف '+x.late+' مرات':'متأخر '+x.streak+' أيام متتالية'+(x.from?' (من '+hijri(x.from)+' إلى '+hijri(x.to)+')':'');
   var info=x.dep?'تأخر في الانصراف <b>'+x.late+'</b> مرات'+(x.to?' · آخرها '+dt(x.to):'')+' · '+ph(x)
     :'<b>'+x.streak+'</b> أيام متتالية من '+dt(x.from)+' إلى '+dt(x.to)+' · مجموع التأخر <b>'+x.late+'</b> · '+ph(x);
   var st=x.hd?'':x.dep?T('لم يُتخذ إجراء بعد'):x.cur?T('مستمر حتى اليوم','now'):T('سابق ولم يُتخذ إجراء');
-  return line(x,info,st,x.hd?refd(x):qRefBtn(x.id,x.name,'A',why,x.ref));
+  return line(x,info,st,x.hd?refd(x):qRefBtn(x.id,x.name,'A',why,x.ref),x.dep?'تأخر في الانصراف '+x.late+' مرات':'تأخر '+x.streak+' أيام متتالية','#C77A00');
 }
 function permLine(x){
   return line(x,'استأذن <b>'+x.count+'</b> مرات · '+(x.run>3?x.run+' أيام متصلة':'أيام متفرقة')+' · آخرها '+dt(x.last)+' · '+ph(x),T('يعود إذا تكرر الاستئذان','now'),
-    canQRef()?'<button class="btn sm" data-id="'+h(x.id)+'" onclick="event.stopPropagation();permAckDo(this)">✔ تم اتخاذ الإجراء</button>':'');
+    canQRef()?'<button class="btn sm" data-id="'+h(x.id)+'" onclick="event.stopPropagation();permAckDo(this)">✔ تم اتخاذ الإجراء</button>':'','استئذان متكرر','var(--blue)');
 }
 function paLine(i,isDone){
   var x=STATE.pa3[i],can=canQRef(),a='',old=x.date&&x.date!==BOOT.today;
@@ -3755,12 +3763,12 @@ function paLine(i,isDone){
     else a='<select class="inp" onclick="event.stopPropagation()" onchange="paEx('+i+',this)"><option value="">عذر الطالب…</option>'+PA_EX.map(function(e){return '<option>'+e+'</option>';}).join('')+'</select>';
   }
   var info='الحصة <b>'+x.period+'</b> (بدأت '+h(x.start||'—')+') · '+(x.back?'حضر <b>'+h(x.back)+'</b>':'<b style="color:var(--redink)">لم يحضر</b>')+' · المعلم '+h(x.teacher||'—');
-  return line(x,info,old?T(dt(x.date))+(isDone?'':T('سابق ولم يُتخذ إجراء')):T('اليوم','now'),a);
+  return line(x,info,old?T(dt(x.date))+(isDone?'':T('سابق ولم يُتخذ إجراء')):T('اليوم','now'),a,x.back?'تأخر عن الحصة '+x.period:'غياب عن الحصة '+x.period,x.back?'#C77A00':'var(--red)');
 }
 function box(c,t,subs,note){
   var n=0;subs.forEach(function(g){n+=g[1].length;});if(!n)return '';
   return '<div class="sl-day al3 c-'+c+'"><b><span>'+t+'</span><em>'+n+'</em>'+(note?'<small>'+note+'</small>':'')+'</b>'+subs.map(function(g){if(!g[1].length)return '';
-    return '<div class="sl-g" style="--c:'+g[2]+'"><u>'+g[0]+' · '+g[1].length+'</u>'+g[1].join('')+'</div>';}).join('')+'</div>';
+    return '<div class="sl-g" style="--c:'+g[2]+'"><u>'+g[0]+'<em>'+g[1].length+'</em></u>'+g[1].join('')+'</div>';}).join('')+'</div>';
 }
 drawAlerts=function(){
   STATE.qr=[];
@@ -3806,7 +3814,7 @@ window.stuLog=function(AL){
   AL.forEach(function(a){if(!m[a.date]){m[a.date]=[[],[],[],[],[],[]];days.push(a.date);}m[a.date][stuCat(a)].push(a);});
   return days.map(function(d){
     return '<div class="sl-day"><b>🗓️ '+hdi(d)+'</b>'+m[d].map(function(L,c){if(!L.length)return '';
-      return '<div class="sl-g" style="--c:'+SL_CAT[c][1]+'"><u>'+SL_CAT[c][0]+'</u>'+L.map(function(a){
+      return '<div class="sl-g" style="--c:'+SL_CAT[c][1]+'"><u>'+SL_CAT[c][0]+'<em>'+L.length+'</em></u>'+L.map(function(a){
         return '<div class="sl-l"><span>'+h(hjTxt(String(a.action||'').replace(/^\[سلّم التأخر\]\s*/,'سلّم التأخر – ').replace(/ – أُحيل تلقائياً من النظام$/,'')))+'</span><em>'+kindBadge(a.kind)+'<small class="'+(a.auto?'au':'')+'">'+(a.auto?'⚙️ ':'')+h(a.by)+'</small></em></div>';
       }).join('')+'</div>';}).join('')+'</div>';
   }).join('');
@@ -3834,7 +3842,8 @@ function refLine(x,i,mine){
     ex+='<button class="btn sec sm" onclick="event.stopPropagation();refPledge('+ri+')">✍ تعهد الطالب</button>';
   }
   var oc=mine?'refGo('+i+')':'go(\'student\',\''+h(x.studentId)+'\')';
-  return '<div class="al3-l" onclick="'+oc+'"><div class="al3-n"><b>'+h(x.name)+'</b><span class="cl">'+h(x.label||'')+'</span></div>'+
+  var cat=refCat(x),VC=['var(--red)','#C77A00','var(--red)','#B36200','var(--blue)','#5C6F78'],vl=String(x.reason||'').replace(/ – أُحيل تلقائياً من النظام$/,'').split(/ – | - | \((?:من|غياب) /)[0];vl=vlTxt(vl);
+  return '<div class="al3-l" onclick="'+oc+'"><div class="al3-n"><span class="vl" style="--vc:'+VC[cat]+'">'+h(hjTxt(vl))+'</span><b>'+h(x.name)+'</b><span class="cl">'+h(x.label||'')+'</span></div>'+
     '<div class="al3-t">'+info+'<span style="font-size:13px">'+meta+(x.phone?' · 📞 <a href="tel:'+h(x.phone)+'" onclick="event.stopPropagation()">'+h(x.phone)+'</a>':'')+'</span><span class="al3-s">'+st+'</span>'+(ex?'<span class="al3-s">'+ex+'</span>':'')+'</div><div class="al3-a">'+a+'</div></div>';
 }
 var RC=[['غياب متكرر','var(--red)'],['تأخر متتالي','#D98A1B'],['غياب عن الحصة','#C0392B'],['مخالفات سلوكية','#B36200'],['ضعف دراسي','#2B7BBF'],['أخرى','#5C6F78']];
@@ -3842,7 +3851,7 @@ function refBox(c,t,rows,lineFn,note){
   if(!rows.length)return '';var g=[[],[],[],[],[],[]];rows.forEach(function(x){g[refCat(x)].push(x);});
   var o=rows.filter(function(x){return x.status==='open';}).length;
   return '<div class="sl-day al3 c-'+c+'"><b><span>'+t+'</span><em>'+rows.length+'</em>'+(o?'<i class="tg">بانتظار '+o+'</i>':'')+(note?'<small>'+note+'</small>':'')+'</b>'+g.map(function(L,k){if(!L.length)return '';
-    return '<div class="sl-g" style="--c:'+RC[k][1]+'"><u>'+RC[k][0]+' · '+L.length+'</u>'+L.map(lineFn).join('')+'</div>';}).join('')+'</div>';
+    return '<div class="sl-g" style="--c:'+RC[k][1]+'"><u>'+RC[k][0]+'<em>'+L.length+'</em></u>'+L.map(lineFn).join('')+'</div>';}).join('')+'</div>';
 }
 drawRefsP=function(){
   STATE.qr=[];var L=STATE.refs||[],f=STATE.rfp||'all',o=L.filter(function(x){return x.status==='open';}).length;
@@ -3860,6 +3869,9 @@ drawRefs=function(){
   var out=refBox(f==='open'?'red':'done',f==='open'?'⏳ بانتظار المعالجة':'✓ تمت المعالجة',rows,function(x){return refLine(x,rows.indexOf(x),mine);});
   $('view').innerHTML=html+(out||'<div class="note ok al2none">'+(f==='open'?'لا توجد إحالات بانتظار المعالجة.':'لا توجد إحالات معالجة.')+'</div>');
 };
+
+/* المخططات في الرئيسية: لون الغياب أحمر بدل الأخضر */
+var _hrR=homeReads;homeReads=function(x){return String(_hrR(x)).replace(/#0E7C72/g,'#C0392B').replace(/rgba\(14,124,114,/g,'rgba(192,57,43,');};
 })();
 </script>
 </body>

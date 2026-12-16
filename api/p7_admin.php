@@ -232,17 +232,19 @@ function teachersDay_($u, $p) {
   $busy = [];
   foreach ($sched as $r) $busy[$r->teacher . '|' . $r->period] = 1;
   foreach (jsKeys_($subs) as $k) if (truthy_($subs[$k])) $busy[$subs[$k] . '|' . explode('|', $k)[1]] = 1;
-  $list = array_map(function ($t) use ($sched, $abs, $date, $dc, $subs, $reads, $names, $teachers, $busy, $ROLE_NAMES, $wst) {
+  // من أُعطي انتظاراً في هذا اليوم يختفي من بقية الانتظارات، ويعود إذا أُلغي تكليفه (طلب المستخدم 2026-12-16)
+  $asg = []; foreach (jsKeys_($subs) as $k) if (truthy_($subs[$k])) $asg[$subs[$k]] = 1;
+  $list = array_map(function ($t) use ($sched, $abs, $date, $dc, $subs, $reads, $names, $teachers, $busy, $ROLE_NAMES, $wst, $asg) {
     $mine = af_($sched, function ($r) use ($t) { return $r->teacher === $t->username; });
     ssort_($mine, function ($a, $b) { return num_($a->period) - num_($b->period); });
     $a = $abs[$t->username] ?? null; $sv = $a ? ($a->status ?: 'A') : '';
     return ['username' => $t->username, 'name' => sn_($t->name) . ($t->active === '0' ? ' (موقوف)' : ''), 'role' => $t->role, 'roleName' => roleName_($t), 'active' => $t->active !== '0',
       'absent' => $a !== null && $sv === 'A', 'absEx' => $a !== null && $sv === 'A' && ($a->excuse ?? '') === '1', 'excused' => $a !== null && $a->status === 'E', 'late' => $a !== null && $a->status === 'L', 'early' => $a !== null && $a->status === 'X',
       'saved' => $sv, 'lateMin' => $a && $a->status === 'L' ? lateMin_($date, $a->time) : 0, 'time' => $a ? ($a->time ?: '') : '', 'count' => count($mine),
-      'periods' => !$a ? [] : am_(af_($mine, function ($r) use ($a, $date, $dc) { return offP_($a, $date, $r->period) && (!$dc || !empty($dc[$r->classKey])); }), function ($r) use ($subs, $reads, $names, $teachers, $abs, $date, $busy, $wst) {
+      'periods' => !$a ? [] : am_(af_($mine, function ($r) use ($a, $date, $dc) { return offP_($a, $date, $r->period) && (!$dc || !empty($dc[$r->classKey])); }), function ($r) use ($subs, $reads, $names, $teachers, $abs, $date, $busy, $wst, $asg) {
         $key = $r->classKey . '|' . $r->period; $sub = $subs[$key] ?? ''; $ws = $wst($key, num_($r->period), classInfo_($r->classKey)['label'], $sub);
         return ['period' => num_($r->period), 'classKey' => $r->classKey, 'label' => classInfo_($r->classKey)['label'], 'sub' => $sub, 'readAt' => $reads[$key] ?? '', 'ws' => $ws[0], 'wsOk' => $ws[1], 'subName' => ($names[$sub] ?? '') ?: '',
-          'free' => am_(af_($teachers, function ($o) use ($abs, $date, $r, $busy, $sub) { return $o->role === 'teacher' && $o->active !== '0' && $o->noWait !== '1' && !offP_($abs[$o->username] ?? null, $date, $r->period) && (empty($busy[$o->username . '|' . $r->period]) || $o->username === $sub); }), function ($o) { return ['u' => $o->username, 'name' => sn_($o->name)]; })];
+          'free' => am_(af_($teachers, function ($o) use ($abs, $date, $r, $busy, $sub, $asg) { return $o->role === 'teacher' && $o->active !== '0' && $o->noWait !== '1' && !offP_($abs[$o->username] ?? null, $date, $r->period) && (($o->username === $sub) || (empty($busy[$o->username . '|' . $r->period]) && empty($asg[$o->username]))); }), function ($o) { return ['u' => $o->username, 'name' => sn_($o->name)]; })];
       })];
   }, $teachers);
   return ['date' => $date, 'studyDay' => canRecU_($u, $date), 'periods' => $n, 'teachers' => $list];

@@ -825,7 +825,7 @@ function drawSubs(d){
       t.periods.map(function(p){return '<div class="row between" style="padding:6px 0;border-bottom:1px solid #EEF2F4"><span>الحصة '+p.period+' – فصل '+p.label+(p.sub?(p.ws?(p.wsOk?' <b style="color:#0A7A3B">'+h(p.ws)+'</b>':' <span class="muted" style="font-size:13.5px">· '+h(p.ws)+'</span>'):(p.readAt?' <b style="color:#0A7A3B">✓ اطّلع المعلم البديل '+h(p.readAt.slice(11,16))+'</b>':'')):'')+'</span><select class="inp" style="width:auto;min-width:180px" onchange="setSub('+p.period+',\''+p.classKey+'\',this)"><option value="">— اختر المعلم البديل —</option>'+
         p.free.map(function(f){return '<option value="'+h(f.u)+'"'+(f.u===p.sub?' selected':'')+'>'+h(f.name)+'</option>';}).join('')+'</select></div>';}).join('')+'</div>';
   });
-  html+='<div class="muted">تظهر في القائمة المعلمون الحاضرون غير المشغولين في الحصة نفسها فقط. يرى المعلم البديل الحصة في صفحة «رصد الحصة» ويرصدها.</div></div>';
+  html+='<div class="muted">تظهر في القائمة المعلمون الحاضرون غير المشغولين في الحصة نفسها فقط، ومن أُعطي انتظاراً في هذا اليوم يختفي من بقية الانتظارات ويعود إذا أُلغي تكليفه أو تغيّر. يرى المعلم البديل الحصة في صفحة «رصد الحصة» ويرصدها.</div></div>';
   return html;
 }
 function setSub(per,k,sel){sel.disabled=true;call('saveSubstitute',{date:STATE.sd,period:per,classKey:k,sub:sel.value}).then(function(){toast(sel.value?'تم تعيين المعلم البديل':'أُلغي البديل');admSchedule();}).catch(function(e){fail(e);sel.disabled=false;});}

@@ -506,7 +506,7 @@ function pageStudent(id){
     STATE.skey=s.classKey;
     var fk=STATE.akf||'all',AL=s.actions.filter(function(a){return fk==='all'||a.kind===fk;});
     html+=pledgesCard(s);if(s.visits&&s.visits.length)html+='<div class="card"><h3>زيارات المدرسة المرتبطة بالطالب</h3>'+s.visits.map(function(v){return '<div style="padding:6px 0;border-bottom:1px solid #EEF2F4"><div>'+hdi(v.date)+' '+h(v.time||'')+' · <b>'+h(v.visitor)+'</b>'+(v.rel?' ('+h(v.rel)+')':'')+'</div><div class="muted">'+h(v.reason||'')+' · سجّلها '+h(v.by)+'</div></div>';}).join('')+'</div>';html+='<div class="card"><div class="row between"><h3>سجل الطالب</h3><div class="chips" style="margin:0">'+[['all','الكل'],['B','مخالفات سلوكية'],['A','مخالفات مواظبة'],['C','ضعف دراسي']].map(function(t){return '<button class="chip'+(fk===t[0]?' on':'')+'" onclick="STATE.akf=\''+t[0]+'\';pageStudent()">'+t[1]+'</button>';}).join('')+'</div></div>'+
-      (AL.length?AL.map(function(a){return '<div style="padding:6px 0;border-bottom:1px solid #EEF2F4"><div class="row between"><span>'+hdi(a.date)+' · '+h(hjTxt(a.action))+'</span>'+kindBadge(a.kind)+'</div><div class="muted">'+h(a.by)+'</div></div>';}).join(''):'<div class="muted">لا توجد إجراءات</div>')+'</div>';
+      (AL.length?stuLog(AL):'<div class="muted">لا توجد إجراءات</div>')+'</div>';
     if(f&&!teacher) html+='<div class="note '+(s.suggest?'ok':'blue')+'"><div class="row between"><span>'+(s.suggest?'حضر الطالب '+s.regularDays+' أيام متتالية – يُقترح تأكيد انتظامه':'يظهر اقتراح الانتظام بعد '+s.regularDays+' أيام حضور متتالية')+'</span><button class="btn sm" onclick="regular(this)">تأكيد الانتظام</button></div></div>';
     $('view').innerHTML=html;
   }).catch(fail);
@@ -3684,6 +3684,20 @@ body.dk .al2{background:#16232A;border-color:#24353D;box-shadow:none}
 body.dk .al2-s>div{background:#1D2D35} body.dk .al2-h .cl{background:#1D2D35;color:#CFE3EA}
 body.dk .al2bar .chip em{background:#24353D;color:var(--ink)} body.dk .al2-m{border-color:#2B3C44}
 @media(max-width:700px){.al2sec small{display:none}.al2g{grid-template-columns:1fr}.al2bar{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-inline:-4px;padding-inline:4px}.al2bar .chip{flex:none}.al2-s>div b{font-size:19px}.al2-s>div span{font-size:13.5px}}
+.sl-day{margin-top:12px;border:1px solid #E6ECEF;border-radius:14px;overflow:hidden}
+.sl-day>b{display:block;background:#F2F6F8;padding:8px 12px;font-size:15.5px;color:var(--navy)}
+.sl-g{padding:6px 12px 4px}
+.sl-g+.sl-g{border-top:1px dashed #E1E8EC}
+.sl-g>u{text-decoration:none;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:800;color:var(--c)}
+.sl-g>u:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.sl-l{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:6px 0;border-bottom:1px solid #F0F3F5}
+.sl-l:last-child{border-bottom:0}
+.sl-l>span{flex:1;line-height:1.7}
+.sl-l>em{font-style:normal;display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none;max-width:40%}
+.sl-l>em small{font-size:13px;color:var(--muted);font-weight:700}
+.sl-l>em small.au{color:#6A4BA0}
+body.dk .sl-day{border-color:#24353D} body.dk .sl-day>b{background:#1D2D35;color:#CFE3EA} body.dk .sl-l{border-color:#24353D}
+@media(max-width:700px){.sl-l{flex-direction:column;gap:2px}.sl-l>em{flex-direction:row;max-width:none;align-items:center}}
 </style>
 <script>
 (function(){
@@ -3757,6 +3771,22 @@ drawAlerts=function(){
   }
   html+=out||'<div class="note ok al2none">لا توجد تنبيهات في هذا القسم.</div>';
   $('view').innerHTML=html;
+};
+function stuCat(a){var t=String(a.action||'');
+  if(/الحصة/.test(t))return 2;
+  if(/تأخر|التأخر|متأخر/.test(t))return 1;
+  if(/غياب|متغيب|غائب|المواظبة|مواظبة|الانتظام/.test(t))return 0;
+  return a.kind==='B'?3:a.kind==='C'?4:5;}
+var SL_CAT=[['غياب متكرر','var(--red)'],['تأخر متتالي','#D98A1B'],['غياب عن الحصة','#C0392B'],['مخالفات سلوكية','#B36200'],['ضعف دراسي','#2B7BBF'],['إجراءات أخرى','#5C6F78']];
+window.stuLog=function(AL){
+  var days=[],m={};
+  AL.forEach(function(a){if(!m[a.date]){m[a.date]=[[],[],[],[],[],[]];days.push(a.date);}m[a.date][stuCat(a)].push(a);});
+  return days.map(function(d){
+    return '<div class="sl-day"><b>🗓️ '+hdi(d)+'</b>'+m[d].map(function(L,c){if(!L.length)return '';
+      return '<div class="sl-g" style="--c:'+SL_CAT[c][1]+'"><u>'+SL_CAT[c][0]+'</u>'+L.map(function(a){
+        return '<div class="sl-l"><span>'+h(hjTxt(String(a.action||'').replace(/^\[سلّم التأخر\]\s*/,'سلّم التأخر – ')))+'</span><em>'+kindBadge(a.kind)+'<small class="'+(a.auto?'au':'')+'">'+(a.auto?'⚙️ ':'')+h(a.by)+'</small></em></div>';
+      }).join('')+'</div>';}).join('')+'</div>';
+  }).join('');
 };
 lateCard=lateCard2;
 })();

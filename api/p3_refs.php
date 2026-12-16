@@ -120,13 +120,21 @@ function student_($u, $p) {
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
   $open = syncFollowUps_(); $x = stats_(today_())[$s->id] ?? null; $names = userNames_(); $S = settings_();
   $dup = dupAct_();
-  $acts = array_map(function ($a) use ($names) { return ['date' => $a->date, 'action' => $a->action, 'by' => ($names[$a->by] ?? '') ?: $a->by, 'kind' => $a->kind ?: actKind_(explode(' – ', $a->action)[0])]; }, af_(af_(read_('Actions'), function ($a) use ($s) { return $a->studentId === $s->id; }), $dup));
+  $acts0 = af_(af_(read_('Actions'), function ($a) use ($s) { return $a->studentId === $s->id; }), $dup);
+  // ما سجّله سلّم التأخر تلقائياً عند رصد التأخر يُنسب للنظام لا لراصد التأخر (طلب المستخدم 2026-12-16)
+  $autoAt = []; foreach ($acts0 as $a) if (idx_(str_($a->action ?: ''), 'تلقائياً') >= 0) $autoAt[$a->at . '|' . $a->by] = 1;
+  foreach (read_('Daily') as $r) if ($r->studentId === $s->id && $r->status === 'L' && truthy_($r->at)) $autoAt[$r->at . '|' . $r->by] = $autoAt[$r->at . '|' . $r->by] ?? 2;
+  $acts = array_map(function ($a) use ($names, $autoAt) {
+    $t = str_($a->action ?: ''); $k = $autoAt[$a->at . '|' . $a->by] ?? 0;
+    $auto = $k === 1 || ($k === 2 && preg_match('/^\[سلّم التأخر\]/u', $t));
+    return ['date' => $a->date, 'action' => $a->action, 'by' => $auto ? 'إحالة من النظام' : (($names[$a->by] ?? '') ?: $a->by), 'auto' => $auto ? 1 : 0, 'kind' => $a->kind ?: actKind_(explode(' – ', $a->action)[0])];
+  }, $acts0);
   $acts = array_reverse($acts);
   $myRefs = af_(read_('Referrals'), function ($r) use ($s) { return $r->studentId === $s->id; });
   $viol = ['A' => 0, 'B' => 0, 'C' => 0];
   foreach ($myRefs as $r) if ($r->target === 'deputy' && isset($viol[$r->kind])) $viol[$r->kind]++;
   $refs = array_reverse(array_map(function ($r) use ($names, $u, $KIND_NAMES) {
-    return ['id' => $r->id, 'date' => $r->date, 'kind' => $r->kind, 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'toName' => truthy_($r->toUser) ? implode('، ', array_map(function ($x) use ($names) { return ($names[$x] ?? '') ?: $x; }, explode(',', $r->toUser))) : '', 'by' => ($names[$r->by] ?? '') ?: $r->by, 'status' => $r->status, 'note' => refNote_($r->note), 'doneBy' => ($names[$r->doneBy] ?? '') ?: $r->doneBy, 'canHandle' => $r->status === 'open' && canHandleRef_($u, $r)];
+    return ['id' => $r->id, 'date' => $r->date, 'kind' => $r->kind, 'kindName' => ($KIND_NAMES[$r->kind] ?? '') ?: '', 'reason' => $r->reason, 'targetName' => $r->target === 'deputy' ? 'الوكيل' : 'المرشد الطلابي', 'toName' => truthy_($r->toUser) ? implode('، ', array_map(function ($x) use ($names) { return ($names[$x] ?? '') ?: $x; }, explode(',', $r->toUser))) : '', 'by' => idx_(str_($r->reason ?: ''), 'تلقائياً') >= 0 ? 'إحالة من النظام' : (($names[$r->by] ?? '') ?: $r->by), 'status' => $r->status, 'note' => refNote_($r->note), 'doneBy' => ($names[$r->doneBy] ?? '') ?: $r->doneBy, 'canHandle' => $r->status === 'open' && canHandleRef_($u, $r)];
   }, $myRefs));
   return [
     'id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label'], 'gradeName' => $GRADE_NAMES[$s->grade] ?? null, 'cls' => $s->cls, 'phone' => $s->phone,

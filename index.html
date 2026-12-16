@@ -3773,6 +3773,7 @@ drawAlerts=function(){
   var R=by('red'),O=by('orange'),C=by('pct');
   var nAll=act.length+pAbs.length+pLate.length+lAct.length+PM.length;
   var tabs=[['all','الكل',nAll],['pabs','🚪 غياب عن الحصة',pAbs.length+pLate.length],['red',(S.redDays||5)+' أيام فأكثر',R.length],['orange',(S.orangeDays||3)+' أيام',O.length],['pct','تجاوز النسبة',C.length],['late','⏰ تأخر متتالي',lAct.length],['perm','📝 الاستئذان',PM.length],['done','✓ تمت معالجتها',done.length+pDone.length+lDone.length]];
+  tabs=tabs.filter(function(t){return t[2]||['all','pabs','perm','done'].indexOf(t[0])>=0||f===t[0];});
   var html='<div class="chips al2bar">'+tabs.map(function(t){return '<button class="chip'+(f===t[0]?' on':'')+(t[2]?'':' z')+'" onclick="STATE.af=\''+t[0]+'\';drawAlerts()">'+t[1]+'<em>'+t[2]+'</em></button>';}).join('')+'</div>';
   var A=f==='all',out='',RED='var(--red)',ORG='#D98A1B',BLU='var(--blue)';
   var pa=function(l,d){return l.map(function(i){return paLine(i,d);});};
@@ -3790,6 +3791,7 @@ drawAlerts=function(){
     if(A||f==='perm')out+=box('perm','📝 الاستئذان المتكرر',[['استئذان متكرر',PM.map(permLine),BLU]]);
   }
   html+=out||'<div class="note ok al2none">لا توجد تنبيهات في هذا القسم.</div>';
+  if(f!=='done')html+='<div class="note blue al2none">🤖 الغياب المتكرر (3 أيام، 5 أيام، تجاوز النسبة) والتأخر المتتالي والتأخر في الانصراف تُحال تلقائياً من النظام إلى الوكيل والمرشد الطلابي، وتجدها في <a href="#" onclick="go(\'referrals\');return false">المحالون</a> وفي «تمت معالجتها».</div>';
   $('view').innerHTML=html;
 };
 lateCard=function(x){return lateLine(x);};
@@ -3805,7 +3807,7 @@ window.stuLog=function(AL){
   return days.map(function(d){
     return '<div class="sl-day"><b>🗓️ '+hdi(d)+'</b>'+m[d].map(function(L,c){if(!L.length)return '';
       return '<div class="sl-g" style="--c:'+SL_CAT[c][1]+'"><u>'+SL_CAT[c][0]+'</u>'+L.map(function(a){
-        return '<div class="sl-l"><span>'+h(hjTxt(String(a.action||'').replace(/^\[سلّم التأخر\]\s*/,'سلّم التأخر – ')))+'</span><em>'+kindBadge(a.kind)+'<small class="'+(a.auto?'au':'')+'">'+(a.auto?'⚙️ ':'')+h(a.by)+'</small></em></div>';
+        return '<div class="sl-l"><span>'+h(hjTxt(String(a.action||'').replace(/^\[سلّم التأخر\]\s*/,'سلّم التأخر – ').replace(/ – أُحيل تلقائياً من النظام$/,'')))+'</span><em>'+kindBadge(a.kind)+'<small class="'+(a.auto?'au':'')+'">'+(a.auto?'⚙️ ':'')+h(a.by)+'</small></em></div>';
       }).join('')+'</div>';}).join('')+'</div>';
   }).join('');
 };
@@ -3819,7 +3821,7 @@ function refCat(x){var t=String(x.reason||'');
   return x.kind==='B'?3:x.kind==='C'?4:5;}
 function refLine(x,i,mine){
   var dep=BOOT.user.role==='deputy',ri=STATE.refs.indexOf(x),late=/تأخر[^–]*– الإجراء (\d)/.exec(x.reason||'');
-  var info='<span>'+h(hjTxt(x.reason||'—'))+'</span>';
+  var info='<span>'+h(hjTxt(String(x.reason||'—').replace(/ – أُحيل تلقائياً من النظام$/,'')))+'</span>';
   var meta='🗓️ '+hdi(x.date)+' · أحاله: '+(x.auto?'<b style="color:#6A4BA0">⚙️ إحالة من النظام</b>':h(x.by))+(x.resp?' · المسؤول: '+h(x.resp):'')+(mine?' · إلى '+h(x.targetName):'');
   var st=x.status==='open'?T('بانتظار المعالجة'):T('تمت المعالجة: '+h(x.doneBy||'')+(x.note?' – '+h(x.note):''),'ok');
   var a='',ex='';

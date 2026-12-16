@@ -561,9 +561,50 @@ function permAck_($u, $p) {
   try { kvDel_('BA_' . $u->username); } catch (Throwable $e) {}
   return ['ok' => true, 'n' => $n];
 }
+/* الإحالة التلقائية للوكيل والمرشد: الغياب المتكرر (3 أيام، 5 أيام، تجاوز النسبة) والتأخر المتتالي والتأخر في الانصراف (طلب المستخدم 2026-12-16) */
+const AUTO_REF_ON = true;
+function autoRefSweep_($force = false) {
+  if (!AUTO_REF_ON) return 0;
+  if (!$force) { try { if (kvGet_('AR_SWEEP')) return 0; kvPut_('AR_SWEEP', '1', 60); } catch (Throwable $e) {} }
+  $S = settings_(); $lod = num_($S['orangeDays']); $lrd = num_($S['redDays']);
+  $sfx = ' – أُحيل تلقائياً من النظام';
+  $todo = [];
+  $open = syncFollowUps_(); $st = stats_(today_()); $rf = read_('Referrals');
+  $has = function ($id, $from, $needle) use ($rf) { return any_($rf, function ($r) use ($id, $from, $needle) { return $r->studentId === $id && $r->target === 'deputy' && strcmp($r->date, $from) >= 0 && ($needle === '' || idx_(str_($r->reason ?: ''), $needle) >= 0); }); };
+  $ddm = depDates_(null);
+  foreach (students_() as $s) {
+    $f = $open[$s->id] ?? null; $x = $st[$s->id] ?? [];
+    if ($f) {
+      $why = $f->level === 'red' ? 'متغيب ' . $lrd . ' أيام فأكثر' : ($f->level === 'orange' ? 'متغيب ' . $lod . ' أيام فأكثر' : 'تجاوز نسبة الغياب ' . num_($S['pctLimit']) . '%');
+      if (!$has($s->id, $f->openedOn ?: '', $why)) $todo[] = [$s, 'A', $why . ' (غياب ' . (($x['absent'] ?? 0) ?: 0) . ' أيام، النسبة ' . (($x['pct'] ?? 0) ?: 0) . '%)' . $sfx];
+    }
+    $rn = (($x['lateRunN'] ?? 0) ?: 0);
+    if ($rn >= $lod && !$has($s->id, $x['lateRunFrom'], '')) $todo[] = [$s, 'A', 'متأخر ' . $rn . ' أيام متتالية (من ' . $x['lateRunFrom'] . ' إلى ' . $x['lateRunTo'] . ')' . $sfx];
+    if (!empty($ddm[$s->id])) {
+      $ds = array_map('strval', array_keys($ddm[$s->id])); sort($ds, SORT_STRING); $n = count($ds); $lst = $ds[$n - 1];
+      if ($n >= $lod && !$has($s->id, $lst, '')) $todo[] = [$s, 'A', 'تأخر في الانصراف ' . $n . ' مرات (آخرها ' . $lst . ')' . $sfx];
+    }
+  }
+  if (!$todo) return 0;
+  withLock_(function () use ($todo) {
+    $t = today_(); $at = now_(); $A = []; $R = [];
+    foreach ($todo as $q) {
+      [$s, $kind, $why] = $q;
+      $A[] = toRow_('Actions', ['date' => $t, 'studentId' => $s->id, 'action' => ACT_TO_DEPUTY . ' – ' . $why, 'by' => 'النظام', 'at' => $at, 'kind' => $kind]);
+      $A[] = toRow_('Actions', ['date' => $t, 'studentId' => $s->id, 'action' => ACT_TO_COUNSELOR . ' – ' . $why, 'by' => 'النظام', 'at' => $at, 'kind' => $kind]);
+      $d = newRef_($t, $s->id, 'deputy', '', 'النظام', $why); $d->kind = $kind; $R[] = $d;
+      $c = newRef_($t, $s->id, 'counselor', counselorsFor_($s->classKey), 'النظام', $why); $c->kind = $kind; $R[] = $c;
+    }
+    append_('Actions', $A);
+    append_('Referrals', array_map(function ($r) { return toRow_('Referrals', $r); }, $R));
+  });
+  resetCache_();
+  return count($todo);
+}
 function alerts_($u) {
   global $LEVEL_RANK;
   backfillP1_();
+  try { autoRefSweep_(); } catch (Throwable $e) { error_log('[ghiyab] autoRefSweep: ' . $e->getMessage()); }
   $open = syncFollowUps_(); $st = stats_(today_()); $la = lastActions_(); $S = settings_(); $dr = openDepRefs_(); $rf = read_('Referrals');
   $sc = []; foreach (scope_($u) as $k) $sc[$k] = 1;
   $list = [];

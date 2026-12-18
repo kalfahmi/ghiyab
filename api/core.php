@@ -36,9 +36,10 @@ $SHEETS = [
   'MadKeys'      => ['username', 'hash', 'at', 'ua', 'last'],
   'MadClass'     => ['classroomId', 'classKey', 'at'],
   'MadStu'       => ['mid', 'studentId', 'at'],
-  'StudentInfo'  => ['id', 'at', 'filler', 'fillerOther', 'fillerName', 'fillerPhone', 'data', 'src', 'reopen', 'by'],
+  'StudentNotes' => ['id', 'sid', 'text', 'by', 'byU', 'at'],
+  'StudentInfo'  => ['id', 'at', 'filler', 'fillerOther', 'fillerName', 'fillerPhone', 'data', 'src', 'reopen', 'by', 'edBy', 'edAt'],
 ];
-const SCHEMA_V = '10';
+const SCHEMA_V = '11';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];

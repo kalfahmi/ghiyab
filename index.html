@@ -3927,23 +3927,53 @@ function siApply(){
   call('sinfo',{id:id}).then(function(d){siDraw(bx,d,{id:id,phone:t.dataset.phone,name:t.dataset.name});}).catch(fail);
 }
 function siDraw(bx,d,s){
-  var r=d.rec,html='';
+  STATE.siD=d;STATE.siS=s;var r=d.rec,html='';
   if(!r||r.reopen){
     html='<div class="card"><div class="note blue">'+(r&&r.reopen?'فُتحت التعبئة من جديد لهذا الطالب، وتظهر البيانات السابقة أدناه حتى يعبّئها ولي الأمر.':'لم يعبّئ ولي الأمر بيانات هذا الطالب بعد.')+'</div>'+
-      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sec sm" onclick="siCopy(siUrl())">📋 نسخ رابط التعبئة</button>'+(s.phone?waBtn(s.phone,siMsg(s.name),'إرسال الرابط لولي الأمر'):'')+'</div></div>';
-    if(!r){bx.innerHTML=html;return;}
+      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sec sm" onclick="siCopy(siUrl())">📋 نسخ رابط التعبئة</button>'+(s.phone?waBtn(s.phone,siMsg(s.name),'إرسال الرابط لولي الأمر'):'')+(d.canEdit&&!r?'<button class="btn sm" onclick="siEdit(\''+h(s.id)+'\')">✏️ إدخال البيانات من المدرسة</button>':'')+'</div></div>';
+    if(!r){bx.innerHTML=html+siNotesH(d,s.id);return;}
   }
   var a=r.a||{},src=r.src==='import'?' · مستوردة من نموذج Microsoft':'';
-  html+='<div class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><div><div class="muted">عبّأها: <b>'+h(r.by)+'</b>'+(r.fillerPhone?' · <a href="tel:'+h(r.fillerPhone)+'">'+h(r.fillerPhone)+'</a>':'')+'</div><div class="muted">'+h(hijri(r.at.slice(0,10)))+src+'</div></div>'+
-    '<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="siPrintOne(\''+h(s.id)+'\')">🖨 طباعة بيانات الطالب</button>'+(d.canReopen&&!r.reopen?'<button class="btn sec sm" onclick="siReopen(\''+h(s.id)+'\')">↺ فتح التعبئة من جديد</button>':'')+'</div>'+'</div>'+siFlags(r.flags)+'</div>';
+  html+='<div class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><div><div class="muted">عبّأها: <b>'+h(r.by)+'</b>'+(r.fillerPhone?' · <a href="tel:'+h(r.fillerPhone)+'">'+h(r.fillerPhone)+'</a>':'')+'</div><div class="muted">'+h(hijri(r.at.slice(0,10)))+src+'</div>'+(r.edBy?'<div class="muted">✏️ آخر تعديل: <b>'+h(r.edBy)+'</b> · '+h(hijri(r.edAt.slice(0,10)))+' '+h(r.edAt.slice(11,16))+'</div>':'')+'</div>'+
+    '<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="siPrintOne(\''+h(s.id)+'\')">🖨 طباعة بيانات الطالب</button>'+(d.canEdit?'<button class="btn sm" style="background:#B36200" onclick="siEdit(\''+h(s.id)+'\')">✏️ تعديل</button>':'')+(d.canReopen&&!r.reopen?'<button class="btn sec sm" onclick="siReopen(\''+h(s.id)+'\')">↺ فتح التعبئة من جديد</button>':'')+'</div>'+'</div>'+siFlags(r.flags)+'</div>';
   d.sections.forEach(function(S){
     var items=S.f.filter(function(f){return f[2]!=='pledge'&&f[0]!=='msg'&&a[f[0]]&&siShown(f,a);});
     if(!items.length)return;
     html+='<div class="si-sec"><h4>'+h(S.t)+'</h4><div class="si-kv">'+items.map(function(f){var v=a[f[0]];return '<div><span>'+h(f[6]||f[1])+': </span><b>'+(f[2]==='phone'?'<a href="tel:'+h(v)+'">'+h(v)+'</a>':h(v))+'</b></div>';}).join('')+'</div></div>';
   });
   if(a.msg)html+='<div class="si-sec"><h4>رسالة ولي الأمر للمدرسة</h4><div>'+h(a.msg)+'</div></div>';
+  html+=siNotesH(d,s.id);
   html+='<div class="muted">🔒 تظهر هذه البيانات للمسؤول والمدير والوكلاء والمرشدين فقط</div>';
   bx.innerHTML=html;
+}
+/* ملاحظات المرشد */
+function siNotesH(d,id){
+  var N=d.notes||[];
+  return '<div class="si-sec" id="siNotes"><h4>📝 ملاحظات المرشد</h4>'+(N.length?N.map(function(n){return '<div style="padding:7px 0;border-bottom:1px solid #EEF2F4"><div style="white-space:pre-wrap;font-size:15px">'+h(n.text)+'</div><div class="row between"><span class="muted">'+h(n.by)+' · '+h(hijri(n.at.slice(0,10)))+' '+h(n.at.slice(11,16))+'</span>'+(n.mine?'<button class="btn sec sm" onclick="siNoteDel(\''+h(n.id)+'\',this)">حذف</button>':'')+'</div></div>';}).join(''):'<div class="muted">لا توجد ملاحظات</div>')+
+    (d.canNote?'<div style="margin-top:8px"><textarea class="inp" id="siNoteT" placeholder="اكتب ملاحظة عن الطالب (تظهر للمسؤول والمدير والوكلاء والمرشدين، ولا يراها ولي الأمر)" maxlength="2000"></textarea><button class="btn sm" style="margin-top:6px" onclick="siNoteAdd(\''+h(id)+'\',this)">إضافة الملاحظة</button></div>':'')+'</div>';
+}
+function siNoteRe(r){STATE.siD.notes=r.notes;var e=$('siNotes');if(e)e.outerHTML=siNotesH(STATE.siD,STATE.siS.id);}
+function siNoteAdd(id,b){var t=$('siNoteT').value.trim();if(!t){toast('اكتب الملاحظة');return;}b.disabled=true;call('snoteAdd',{id:id,text:t}).then(function(r){toast('أُضيفت الملاحظة');siNoteRe(r);}).catch(function(e){b.disabled=false;fail(e);});}
+function siNoteDel(nid,b){if(!confirm('حذف الملاحظة؟'))return;b.disabled=true;call('snoteDel',{nid:nid}).then(siNoteRe).catch(function(e){b.disabled=false;fail(e);});}
+/* نموذج التعديل داخل التبويب */
+function siEdit(id){
+  var d=STATE.siD,a=JSON.parse(JSON.stringify((d.rec&&d.rec.a)||{})),bx=$('siBox');if(!bx)return;STATE.siE=a;
+  var html='<div class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><b style="font-size:17px">✏️ تعديل بيانات الطالب</b><div class="row" style="gap:6px"><button class="btn sm" onclick="siEditSave(\''+h(id)+'\',this)">حفظ التعديل</button><button class="btn sec sm" onclick="siApply()">إلغاء</button></div></div><div class="muted">يُسجَّل اسمك وتاريخ التعديل. اترك الحقل فارغاً إذا لم تكن الإجابة معروفة.</div></div>';
+  d.sections.forEach(function(S){
+    html+='<div class="si-sec"><h4>'+h(S.t)+'</h4><div class="si-kv">'+S.f.filter(function(f){return f[2]!=='pledge';}).map(function(f){var k=f[0],v=a[k]||'',lb='<span>'+h(f[6]||f[1])+'</span>',x;
+      if(f[2]==='choice')x='<select class="inp" data-ek="'+k+'"><option value="">—</option>'+f[3].map(function(o){return '<option'+(v===o?' selected':'')+'>'+h(o)+'</option>';}).join('')+(v&&f[3].indexOf(v)<0?'<option selected>'+h(v)+'</option>':'')+'</select>';
+      else if(f[2]==='textarea')x='<textarea class="inp" data-ek="'+k+'" maxlength="1000">'+h(v)+'</textarea>';
+      else x='<input class="inp" data-ek="'+k+'" value="'+h(v)+'"'+(f[2]==='phone'?' inputmode="tel" maxlength="10" style="direction:ltr;text-align:right"':f[2]==='number'?' inputmode="numeric" maxlength="2"':' maxlength="200"')+'>';
+      return '<div id="ew_'+k+'" style="'+(siShown(f,a)?'':'display:none')+'"><label class="f" style="margin:0">'+lb+x+'</label></div>';}).join('')+'</div></div>';
+  });
+  html+='<div class="row" style="gap:6px;margin-bottom:12px"><button class="btn" onclick="siEditSave(\''+h(id)+'\',this)">حفظ التعديل</button><button class="btn sec" onclick="siApply()">إلغاء</button></div>';
+  bx.innerHTML=html;
+  Array.prototype.forEach.call(bx.querySelectorAll('[data-ek]'),function(e){e.addEventListener(e.tagName==='SELECT'?'change':'input',function(){STATE.siE[e.dataset.ek]=e.value;d.sections.forEach(function(S){S.f.forEach(function(f){var w=$('ew_'+f[0]);if(w)w.style.display=siShown(f,STATE.siE)?'':'none';});});});});
+  bx.scrollIntoView({block:'start'});
+}
+function siEditSave(id,b){
+  var d=STATE.siD,a=STATE.siE,o={};d.sections.forEach(function(S){S.f.forEach(function(f){if(f[2]!=='pledge'&&a[f[0]]&&siShown(f,a))o[f[0]]=String(a[f[0]]).trim();});});
+  b.disabled=true;call('sinfoSave',{id:id,a:o}).then(function(){toast('حُفظ التعديل');siApply();}).catch(function(e){b.disabled=false;fail(e);});
 }
 function siReopen(id){
   modal('فتح التعبئة من جديد','<div class="muted">يستطيع ولي الأمر تعبئة البيانات مرة أخرى من الرابط، وتُستبدل البيانات الحالية بما يرسله. تبقى البيانات الحالية ظاهرة حتى يرسل.</div>','فتح التعبئة',function(){return call('sinfoReopen',{id:id}).then(function(){toast('فُتحت التعبئة لهذا الطالب');siApply();});});

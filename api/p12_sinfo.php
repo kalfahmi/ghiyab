@@ -156,7 +156,7 @@ function pfSubmit_($p) {
     $all = read_('StudentInfo'); $old = null;
     foreach ($all as $i => $r) if ($r->id === $id) { $old = $r; unset($all[$i]); }
     if ($old && $old->reopen !== '1') return ['done' => ['by' => siFillerTxt_($old), 'at' => sl_($old->at, 0, 10)]];
-    $all[] = (object)['id' => $id, 'at' => fmtNow_('Y-m-d H:i'), 'filler' => $filler, 'fillerOther' => $fOther, 'fillerName' => $fName, 'fillerPhone' => $fPhone, 'data' => json_encode($a, JSON_UNESCAPED_UNICODE), 'src' => 'form', 'reopen' => '', 'by' => ''];
+    $all[] = (object)['id' => $id, 'at' => fmtNow_('Y-m-d H:i'), 'filler' => $filler, 'fillerOther' => $fOther, 'fillerName' => $fName, 'fillerPhone' => $fPhone, 'data' => json_encode($a, JSON_UNESCAPED_UNICODE), 'src' => 'form', 'reopen' => '', 'by' => '', 'edBy' => '', 'edAt' => ''];
     rewrite_('StudentInfo', array_values($all));
     return ['ok' => 1];
   });
@@ -187,7 +187,7 @@ function siFlags_($a) {
 }
 function siOut_($r) {
   $a = json_decode($r->data, true) ?: [];
-  return ['at' => $r->at, 'by' => siFillerTxt_($r), 'filler' => $r->filler, 'fillerPhone' => $r->fillerPhone, 'src' => $r->src, 'reopen' => $r->reopen === '1', 'a' => (object)$a, 'flags' => siFlags_($a)];
+  return ['edBy' => $r->edBy ?? '', 'edAt' => $r->edAt ?? '', 'at' => $r->at, 'by' => siFillerTxt_($r), 'filler' => $r->filler, 'fillerPhone' => $r->fillerPhone, 'src' => $r->src, 'reopen' => $r->reopen === '1', 'a' => (object)$a, 'flags' => siFlags_($a)];
 }
 function sinfo_($u, $p) {
   siGuard_($u);
@@ -195,7 +195,7 @@ function sinfo_($u, $p) {
   $s = siStudent_($id);
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
   $r = siRec_($id);
-  return ['rec' => $r ? siOut_($r) : null, 'k' => $s->classKey, 'cous' => siCous_(), 'sections' => siSectionsShort_(), 'canReopen' => in_array($u->role, ['admin', 'principal'], true)];
+  return ['rec' => $r ? siOut_($r) : null, 'k' => $s->classKey, 'cous' => siCous_(), 'sections' => siSectionsShort_(), 'canReopen' => in_array($u->role, ['admin', 'principal'], true), 'canEdit' => siCanEdit_($u), 'notes' => siNotes_($id, $u), 'canNote' => siCanEdit_($u)];
 }
 function sinfoList_($u, $p) {
   siGuard_($u);
@@ -251,10 +251,72 @@ function sinfoImport_($u, $p) {
       // بالترتيب، وتُهمل إجابات التفاصيل إذا كان السؤال الأصلي «لا» (مثل «لا يوجد»)
       foreach ($F as $k => $f) { $v = $in[$k] ?? ''; if (is_scalar($v) && siClean_($v) !== '' && siShown_($f, $a)) $a[$k] = siClean_($v, $f[2] === 'textarea' ? 1000 : 200); }
       $filler = in_array($x['filler'] ?? '', SI_FILLERS, true) ? $x['filler'] : 'أخرى';
-      $by[$id] = (object)['id' => $id, 'at' => siClean_($x['at'] ?? fmtNow_('Y-m-d H:i'), 16), 'filler' => $filler, 'fillerOther' => siClean_($x['fillerOther'] ?? '', 60), 'fillerName' => siClean_($x['fillerName'] ?? '', 80), 'fillerPhone' => siId_($x['fillerPhone'] ?? ''), 'data' => json_encode($a, JSON_UNESCAPED_UNICODE), 'src' => 'import', 'reopen' => '', 'by' => ''];
+      $by[$id] = (object)['id' => $id, 'at' => siClean_($x['at'] ?? fmtNow_('Y-m-d H:i'), 16), 'filler' => $filler, 'fillerOther' => siClean_($x['fillerOther'] ?? '', 60), 'fillerName' => siClean_($x['fillerName'] ?? '', 80), 'fillerPhone' => siId_($x['fillerPhone'] ?? ''), 'data' => json_encode($a, JSON_UNESCAPED_UNICODE), 'src' => 'import', 'reopen' => '', 'by' => '', 'edBy' => '', 'edAt' => ''];
       if (!isset($seen[$id])) { $seen[$id] = 1; if (isset($orig[$id])) $upd++; else $add++; }
     }
     if (empty($p['dry'])) rewrite_('StudentInfo', array_values($by));
     return ['add' => $add, 'upd' => $upd, 'skip' => $skip, 'miss' => array_values(array_unique($miss)), 'dry' => !empty($p['dry'])];
+  });
+}
+
+/* تعديل البيانات من داخل التطبيق (طلب المستخدم 2026-12-18): المسؤول والمدير، ويُسجَّل من عدّل ومتى */
+const SI_EDIT_ROLES = ['admin', 'principal', 'counselor']; // المرشد أيضاً (طلب المستخدم 2026-12-18)
+function siCanEdit_($u) { return in_array($u->role, SI_EDIT_ROLES, true); }
+function sinfoSave_($u, $p) {
+  if (!siCanEdit_($u)) err_('تعديل بيانات الطالب للمسؤول والمدير والمرشد فقط');
+  $id = str_($p['id'] ?? '');
+  $s = siStudent_($id);
+  if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
+  $in = is_array($p['a'] ?? null) ? $p['a'] : [];
+  $a = [];
+  foreach (siFields_() as $k => $f) {
+    if ($f[2] === 'pledge') continue;
+    $v = siClean_(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : '', $f[2] === 'textarea' ? 1000 : 200);
+    if ($v === '' || !siShown_($f, $a)) continue;
+    if ($f[2] === 'choice' && !in_array($v, $f[3], true)) err_('اختيار غير صالح: ' . (SI_SHORT[$k] ?? $f[1]));
+    if ($f[2] === 'phone') { $v = siId_($v); if (!preg_match('/^05\d{8}$/', $v)) err_('رقم الجوال غير صحيح: ' . (SI_SHORT[$k] ?? $f[1])); }
+    if ($f[2] === 'number') { $v = siId_($v); if ($v === '' || (int)$v > 40) err_('اكتب رقماً صحيحاً: ' . (SI_SHORT[$k] ?? $f[1])); }
+    $a[$k] = $v;
+  }
+  return withLock_(function () use ($id, $a, $u) {
+    $all = read_('StudentInfo'); $hit = false; $now = fmtNow_('Y-m-d H:i');
+    foreach ($all as &$r) if ($r->id === $id) {
+      $old = json_decode($r->data, true) ?: [];
+      if (!empty($old['pledge'])) $a['pledge'] = $old['pledge'];
+      $r->data = json_encode($a, JSON_UNESCAPED_UNICODE); $r->edBy = $u->name; $r->edAt = $now; $hit = true;
+    }
+    unset($r);
+    // طالب لم يعبّئ وليّه: تُنشأ بياناته باسم المدرسة، فيرى ولي الأمر أنها عُبّئت
+    if (!$hit) $all[] = (object)['id' => $id, 'at' => $now, 'filler' => 'أخرى', 'fillerOther' => 'المدرسة', 'fillerName' => $u->name, 'fillerPhone' => '', 'data' => json_encode($a, JSON_UNESCAPED_UNICODE), 'src' => 'staff', 'reopen' => '', 'by' => '', 'edBy' => $u->name, 'edAt' => $now];
+    rewrite_('StudentInfo', array_values($all));
+    return ['ok' => 1];
+  });
+}
+
+/* ملاحظات المرشد على الطالب: يكتبها المرشد (والمسؤول والمدير)، ويراها من يرى بيانات الطالب. لا يراها ولي الأمر. */
+function siNotes_($sid, $u) {
+  $o = [];
+  foreach (read_('StudentNotes') as $n) if ($n->sid === $sid) $o[] = ['id' => $n->id, 'text' => $n->text, 'by' => $n->by, 'at' => $n->at, 'mine' => $n->byU === $u->username || in_array($u->role, ['admin', 'principal'], true)];
+  usort($o, function ($a, $b) { return strcmp($b['at'], $a['at']); });
+  return $o;
+}
+function snoteAdd_($u, $p) {
+  if (!siCanEdit_($u)) err_('الملاحظات للمرشد والمسؤول والمدير');
+  $sid = str_($p['id'] ?? ''); $s = siStudent_($sid);
+  if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
+  $t = siClean_($p['text'] ?? '', 2000);
+  if ($t === '') err_('اكتب الملاحظة');
+  append_('StudentNotes', [toRow_('StudentNotes', (object)['id' => uuid_(), 'sid' => $sid, 'text' => $t, 'by' => $u->name, 'byU' => $u->username, 'at' => fmtNow_('Y-m-d H:i')])]);
+  return ['notes' => siNotes_($sid, $u)];
+}
+function snoteDel_($u, $p) {
+  siGuard_($u);
+  $id = str_($p['nid'] ?? '');
+  return withLock_(function () use ($u, $id) {
+    $all = read_('StudentNotes'); $sid = null; $keep = [];
+    foreach ($all as $n) { if ($n->id === $id) { if ($n->byU !== $u->username && !in_array($u->role, ['admin', 'principal'], true)) err_('تحذف ملاحظاتك فقط'); $sid = $n->sid; continue; } $keep[] = $n; }
+    if ($sid === null) err_('الملاحظة غير موجودة');
+    rewrite_('StudentNotes', $keep);
+    return ['notes' => siNotes_($sid, $u)];
   });
 }

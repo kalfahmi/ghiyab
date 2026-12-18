@@ -1,0 +1,156 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>تحديث بيانات الطالب</title>
+<link rel="icon" type="image/png" href="../favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0B3746;--blue:#2B7BBF;--green:#2E9C6A;--bg:#F3F6F8;--ink:#1B2B33;--muted:#5B6B73;--line:#DCE4E8;--red:#C62828}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tajawal,Tahoma,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+.wrap{max-width:560px;margin:0 auto;padding-bottom:40px}
+.top{background:linear-gradient(90deg,#2B7BBF,#2E9C6A);color:#fff;padding:18px 16px 16px;text-align:center}
+.top img{width:56px;height:56px;border-radius:14px;background:#fff;padding:4px}
+.top h1{font-size:20px;margin:6px 0 2px}.top .s{font-size:14px;opacity:.92}
+.c{background:#fff;border-radius:16px;margin:14px 12px;padding:16px;border:1px solid var(--line)}
+h2{font-size:18px;color:var(--navy);margin:0 0 6px}
+label.q{display:block;font-weight:700;font-size:16px;margin:16px 0 7px;line-height:1.5}
+label.q .rq{color:var(--red)}
+.in{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:12px;font:inherit;font-size:16px;background:#fff;color:var(--ink)}
+.in:focus{outline:none;border-color:var(--blue)}
+textarea.in{min-height:90px;resize:vertical}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:800;font-size:17px;color:#fff;background:var(--green);margin-top:16px;cursor:pointer}
+.btn.sec{background:#8A99A1}.btn:disabled{opacity:.6}
+.muted{color:var(--muted);font-size:14.5px;line-height:1.6}
+.big{font-size:22px;font-weight:800;color:var(--navy)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts button{flex:1 1 calc(33% - 8px);min-width:90px;border:1.5px solid var(--line);border-radius:11px;padding:11px 8px;font:inherit;font-weight:700;font-size:15.5px;background:#fff;color:var(--ink);cursor:pointer}
+.opts.two button{flex-basis:calc(50% - 8px)}
+.opts button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.who button.on{background:#E8F5EE;border-color:var(--green);color:#1E6B45}
+.steps{display:flex;gap:5px;margin:12px 12px 0}.steps i{flex:1;height:6px;border-radius:4px;background:#D5DEE3}.steps i.d{background:var(--green)}
+.row{display:flex;gap:10px}.row .btn{flex:1}
+.err{background:#FDECEC;color:#A31F1F;border-radius:10px;padding:10px 12px;margin-top:12px;font-weight:700;display:none}
+.ok{background:#E8F5EE;color:#1E6B45;border-radius:14px;padding:18px;text-align:center;font-weight:700;font-size:17px;line-height:1.7}
+.warn{background:#FFF4E5;color:#7A4300;border-radius:14px;padding:18px;text-align:center;font-weight:700;font-size:17px;line-height:1.7}
+.pl{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-top:16px;font-weight:700;cursor:pointer}
+.pl input{width:22px;height:22px;flex:0 0 auto;margin:2px 0 0}
+.hide{display:none}
+.bad{border-color:var(--red)!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><img src="../icon-192.png" alt=""><h1 id="ttl">تحديث بيانات الطالب</h1><div class="s" id="sch">&nbsp;</div></div>
+  <div id="stepbar" class="steps hide"></div>
+  <div id="v"></div>
+</div>
+<script>
+var API='../api/api.php',D=null,ID='',W={},A={},STEP=-1;
+function $(i){return document.getElementById(i);}
+function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function dg(s){return String(s||'').replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776;});}
+function call(action,p){return fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:action,p:p||{}}),cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).catch(function(){return {error:navigator.onLine===false?'لا يوجد اتصال بالإنترنت':'تعذّر الاتصال، حاول مرة أخرى'};});}
+function hj(d){try{return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'));}catch(e){return d;}}
+function err(m){var e=$('er');if(!e)return;e.textContent=m;e.style.display=m?'block':'none';if(m)e.scrollIntoView({block:'center',behavior:'smooth'});}
+function save(){try{localStorage.setItem('pf_'+ID,JSON.stringify({w:W,a:A}));}catch(e){}}
+function bar(){var b=$('stepbar');if(STEP<0){b.className='steps hide';return;}b.className='steps';b.innerHTML=D.sections.map(function(s,i){return '<i class="'+(i<=STEP?'d':'')+'"></i>';}).join('');}
+
+function home(){
+  STEP=-1;bar();$('ttl').textContent='تحديث بيانات الطالب';
+  $('v').innerHTML='<div class="c"><label class="q" for="nid">رقم هوية الطالب</label><input id="nid" class="in" inputmode="numeric" maxlength="10" autocomplete="off" style="letter-spacing:3px;text-align:center;font-size:20px" placeholder="1xxxxxxxxx"><button class="btn" id="go">متابعة</button><div id="er" class="err"></div><div class="muted" style="margin-top:10px">اكتب رقم هوية الطالب (10 أرقام) ليظهر اسمه، ثم عبّئ البيانات مرة واحدة.</div></div>';
+  $('nid').addEventListener('keydown',function(e){if(e.key==='Enter')look();});
+  $('go').addEventListener('click',look);
+}
+function look(){
+  var v=dg($('nid').value).replace(/\D/g,'');
+  if(v.length!==10){err('رقم الهوية يتكون من 10 أرقام');return;}
+  var b=$('go');b.disabled=true;b.textContent='جارٍ البحث…';
+  call('pfLookup',{id:v}).then(function(r){
+    b.disabled=false;b.textContent='متابعة';
+    if(r.school)$('sch').textContent=r.school;
+    if(r.closed){$('v').innerHTML='<div class="c"><div class="warn">تعبئة البيانات مغلقة حالياً.<br>للاستفسار تواصل مع المدرسة.</div></div>';return;}
+    if(r.error){err(r.error);return;}
+    D=r;ID=v;
+    if(r.done){showDone(r.done);return;}
+    try{var s=JSON.parse(localStorage.getItem('pf_'+ID)||'null');if(s){W=s.w||{};A=s.a||{};}}catch(e){}
+    who();
+  });
+}
+function stuCard(){return '<div class="c" style="text-align:center"><div class="muted">الطالب</div><div class="big">'+h(D.name)+'</div><div class="muted">الصف '+h(D.grade)+' · فصل '+h(D.cls)+'</div></div>';}
+function showDone(d){
+  STEP=-1;bar();
+  $('v').innerHTML=stuCard()+'<div class="c"><div class="warn">تم تعبئة الرابط من قبل<br><span style="font-size:19px">'+h(d.by)+'</span><br><span style="font-weight:500;font-size:15px">بتاريخ '+h(hj(d.at))+'</span></div><div class="muted" style="margin-top:10px;text-align:center">لا يمكن تعبئة البيانات مرة أخرى. إذا احتجت إلى تعديلها تواصل مع المدرسة.</div><button class="btn sec" id="bk">رجوع</button></div>';
+  $('bk').addEventListener('click',home);
+}
+function who(){
+  STEP=-1;bar();
+  $('v').innerHTML=stuCard()+'<div class="c"><label class="q">من يقوم بتعبئة البيانات؟ <span class="rq">*</span></label><div class="opts two who" id="wf">'+D.fillers.map(function(f){return '<button type="button" data-v="'+h(f)+'" class="'+(W.filler===f?'on':'')+'">'+h(f)+'</button>';}).join('')+'</div>'+
+    '<div id="wo" class="'+(W.filler==='أخرى'?'':'hide')+'"><label class="q">اذكر صلتك بالطالب <span class="rq">*</span></label><input id="fo" class="in" maxlength="60" value="'+h(W.fillerOther||'')+'" placeholder="مثال: الخال، العم"></div>'+
+    '<label class="q">اسمك <span class="rq">*</span></label><input id="fn" class="in" maxlength="80" value="'+h(W.fillerName||'')+'">'+
+    '<label class="q">رقم جوالك <span class="rq">*</span></label><input id="fp" class="in" inputmode="tel" maxlength="10" value="'+h(W.fillerPhone||'')+'" placeholder="05xxxxxxxx" style="direction:ltr;text-align:right">'+
+    '<button class="btn" id="st">بدء التعبئة</button><div id="er" class="err"></div><div class="muted" style="margin-top:10px">تُعبّأ البيانات مرة واحدة فقط لكل طالب.</div></div>';
+  Array.prototype.forEach.call($('wf').children,function(b){b.addEventListener('click',function(){W.filler=b.dataset.v;Array.prototype.forEach.call($('wf').children,function(x){x.classList.toggle('on',x===b);});$('wo').className=W.filler==='أخرى'?'':'hide';});});
+  $('st').addEventListener('click',function(){
+    W.fillerOther=$('fo').value.trim();W.fillerName=$('fn').value.trim();W.fillerPhone=dg($('fp').value).replace(/\D/g,'');
+    if(!W.filler)return err('اختر من يقوم بتعبئة البيانات');
+    if(W.filler==='أخرى'&&!W.fillerOther)return err('اذكر صلتك بالطالب');
+    if(!W.fillerName)return err('اكتب اسمك');
+    if(!/^05\d{8}$/.test(W.fillerPhone))return err('رقم الجوال يبدأ بـ 05 ويتكون من 10 أرقام');
+    if(!A.gName&&(W.filler==='الأب'||W.filler==='الأم'||W.filler==='الوصي'))A.gName=W.fillerName;
+    if(!A.gPhone&&(W.filler==='الأب'||W.filler==='الأم'||W.filler==='الوصي'))A.gPhone=W.fillerPhone;
+    if(!A.gRel&&(W.filler==='الأب'||W.filler==='الأم'))A.gRel=W.filler;
+    save();step(0);
+  });
+}
+function shown(f){if(!f[4])return true;var v=A[f[4][0]]||'';return Array.isArray(f[4][1])?f[4][1].indexOf(v)>=0:v===f[4][1];}
+function field(f){
+  var k=f[0],v=A[k]||'',rq=f[5]?' <span class="rq">*</span>':'',x='';
+  if(f[2]==='choice')x='<div class="opts'+(f[3].length===2?' two':'')+'" data-k="'+k+'">'+f[3].map(function(o){return '<button type="button" data-v="'+h(o)+'" class="'+(v===o?'on':'')+'">'+h(o)+'</button>';}).join('')+'</div>';
+  else if(f[2]==='textarea')x='<textarea class="in" data-k="'+k+'" maxlength="1000">'+h(v)+'</textarea>';
+  else if(f[2]==='pledge')return '<label class="pl" id="w_'+k+'"><input type="checkbox" data-k="'+k+'"'+(v?' checked':'')+'><span>'+h(f[1])+rq+'</span></label>';
+  else x='<input class="in" data-k="'+k+'" value="'+h(v)+'"'+(f[2]==='phone'?' inputmode="tel" maxlength="10" placeholder="05xxxxxxxx" style="direction:ltr;text-align:right"':f[2]==='number'?' inputmode="numeric" maxlength="2"':' maxlength="200"')+'>';
+  return '<div id="w_'+k+'" class="'+(shown(f)?'':'hide')+'"><label class="q">'+h(f[1])+rq+'</label>'+x+'</div>';
+}
+function step(i){
+  STEP=i;bar();var S=D.sections[i],last=i===D.sections.length-1;
+  $('ttl').textContent=(i+1)+' من '+D.sections.length+' · '+S.t;
+  $('v').innerHTML='<div class="c"><h2>'+h(S.t)+'</h2><div class="muted">'+h(D.name)+'</div>'+S.f.map(field).join('')+
+    '<div class="row"><button class="btn sec" id="pv">السابق</button><button class="btn" id="nx">'+(last?'إرسال البيانات':'التالي')+'</button></div><div id="er" class="err"></div></div>';
+  window.scrollTo(0,0);
+  var box=$('v');
+  Array.prototype.forEach.call(box.querySelectorAll('.opts'),function(g){Array.prototype.forEach.call(g.children,function(b){b.addEventListener('click',function(){A[g.dataset.k]=b.dataset.v;Array.prototype.forEach.call(g.children,function(x){x.classList.toggle('on',x===b);});g.classList.remove('bad');refresh(S);save();});});});
+  Array.prototype.forEach.call(box.querySelectorAll('input.in,textarea.in'),function(e){e.addEventListener('input',function(){A[e.dataset.k]=e.value;e.classList.remove('bad');save();});});
+  Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'),function(e){e.addEventListener('change',function(){A[e.dataset.k]=e.checked?'1':'';save();});});
+  $('pv').addEventListener('click',function(){if(i===0)who();else step(i-1);});
+  $('nx').addEventListener('click',function(){if(!check(S))return;if(last)send();else step(i+1);});
+}
+function refresh(S){S.f.forEach(function(f){var w=$('w_'+f[0]);if(w&&f[2]!=='pledge')w.className=shown(f)?'':'hide';});}
+function check(S){
+  for(var j=0;j<S.f.length;j++){var f=S.f[j],k=f[0];if(!shown(f))continue;var v=String(A[k]||'').trim(),el=document.querySelector('[data-k="'+k+'"]');
+    if(f[2]==='phone'&&v){v=dg(v).replace(/\D/g,'');A[k]=v;if(!/^05\d{8}$/.test(v)){mark(el);return err('رقم الجوال غير صحيح: '+f[1]);}}
+    if(f[2]==='number'&&v){v=dg(v).replace(/\D/g,'');A[k]=v;if(!v){mark(el);return err('اكتب رقماً: '+f[1]);}}
+    if(f[5]&&!v){mark(el);return err(f[2]==='pledge'?'يجب الإقرار بصحة البيانات':'أكمل: '+f[1]);}}
+  err('');return true;
+}
+function mark(el){if(el)el.classList.add('bad');}
+function send(){
+  var b=$('nx');b.disabled=true;b.textContent='جارٍ الإرسال…';
+  var a={};D.sections.forEach(function(S){S.f.forEach(function(f){if(shown(f)&&A[f[0]])a[f[0]]=A[f[0]];});});
+  call('pfSubmit',{id:ID,filler:W.filler,fillerOther:W.fillerOther,fillerName:W.fillerName,fillerPhone:W.fillerPhone,a:a}).then(function(r){
+    if(r.error){b.disabled=false;b.textContent='إرسال البيانات';err(r.error);return;}
+    try{localStorage.removeItem('pf_'+ID);}catch(e){}
+    if(r.done){showDone(r.done);return;}
+    STEP=-1;bar();$('ttl').textContent='تحديث بيانات الطالب';
+    $('v').innerHTML=stuCard()+'<div class="c"><div class="ok">✓ وصلت البيانات إلى المدرسة<br>شكراً لتعاونكم</div></div>';
+    window.scrollTo(0,0);
+  });
+}
+home();
+</script>
+</body>
+</html>

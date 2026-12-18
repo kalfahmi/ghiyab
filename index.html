@@ -495,7 +495,7 @@ function pageStudent(id){
     var html='<div class="row noprint">'+backBtn()+(BOOT.user.role==='teacher'?'':'<button class="btn sm" onclick="go(\'srec\',\''+h(s.id)+'\')">طباعة السجل الشامل للطالب</button>')+(['deputy','counselor','admin','principal'].indexOf(BOOT.user.role)>=0?'<button class="btn sm" style="background:#0E7490" onclick="summonDlg(\''+h(s.id)+'\')">📨 خطاب استدعاء ولي الأمر</button>':'')+(['deputy','counselor','admin','principal'].indexOf(BOOT.user.role)>=0?'<button class="btn sm" style="background:#6B21A8" onclick="stuPledgeDlg(\''+h(s.id)+'\')">✍ تعهد الطالب</button>':'')+'</div>';
     html+='<div class="card"><div class="row between"><b style="font-size:22px;color:var(--navy)">'+h(s.name)+'</b>'+(f?'<span class="badge '+f.level+'">'+lvlName(f.level)+'</span>':'<span class="badge ok">منتظم</span>')+'</div>'+
       '<div class="muted">الصف '+s.gradeName+' – فصل '+s.cls+' · الهوية '+h(s.id)+'</div>'+
-      '<div class="muted">ولي الأمر: '+(s.phone?'<a href="tel:'+h(s.phone)+'">'+h(s.phone)+'</a>':'<b style="color:var(--redink)">لا يوجد رقم – أكمله من الإدارة</b>')+'</div></div>';
+      '<div class="muted">ولي الأمر: '+(s.phone?'<a href="tel:'+h(s.phone)+'">'+h(s.phone)+'</a>':'<b style="color:var(--redink)">لا يوجد رقم – أكمله من الإدارة</b>')+'</div></div>'+siTabs(s);
     STATE.skey=s.classKey;var V=s.violations||{A:0,B:0};
     html+='<div class="grid">'+kpi(V.B,'مخالفات سلوكية','#6B21A8')+kpi(V.A,'مخالفات مواظبة','#9A4B00')+kpi(V.C||0,'ضعف دراسي','#0E6B66')+kpi(x.absent||0,'أيام غياب','var(--red)')+kpi(x.late||0,'تأخر','#B36200')+kpi(x.excused||0,'استئذان','var(--blue)')+kpi((x.pct||0)+'%','من '+(x.base||0)+' يوماً (أيام الفصل)','var(--navy)')+kpi(x.streak||0,'غياب متتالٍ الآن','var(--red)')+'</div>';
     html+='<div class="card"><h3>آخر 10 أيام دراسية</h3><div class="strip">'+(x.recent||[]).map(function(r){return '<i class="'+r.s+'" title="'+hijri(r.d)+'"></i>';}).join('')+'</div><div class="row muted" style="margin-top:8px">أخضر: حاضر · برتقالي: متأخر · أزرق: مستأذن · أحمر: غائب</div></div>';
@@ -3873,6 +3873,158 @@ drawRefs=function(){
 /* المخططات في الرئيسية: لون الغياب أحمر بدل الأخضر */
 var _hrR=homeReads;homeReads=function(x){return String(_hrR(x)).replace(/#0E7C72/g,'#C0392B').replace(/rgba\(14,124,114,/g,'rgba(192,57,43,');};
 })();
+</script>
+<style>
+/* بيانات الطالب (يعبّئها ولي الأمر) – طلب المستخدم 2026-12-18 */
+body[data-pg=sinfo]{--sec:#0E7490;--secbg:#E3F4F8}
+.si-tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);margin:4px 0 14px}
+.si-tabs button{border:0;background:none;padding:10px 16px;font:inherit;font-weight:700;font-size:16px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+.si-tabs button.on{color:#0E7490;border-bottom-color:#0E7490}
+.si-flags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.si-fl{padding:5px 11px;border-radius:20px;font-weight:700;font-size:14px;line-height:1.5}
+.si-fl.r{background:#FDECEC;color:#A31F1F}.si-fl.o{background:#FFF4E5;color:#7A4300}.si-fl.b{background:#E8F1FB;color:#1F5F99}.si-fl.g{background:#E8F5EE;color:#1E6B45}
+.si-sec{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:10px;background:#fff}
+.si-sec h4{margin:0 0 8px;color:#0E7490;font-size:16.5px}
+.si-kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px}
+.si-kv div{font-size:15px;line-height:1.55}.si-kv div span{color:var(--muted)}
+.si-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #EEF2F4;flex-wrap:wrap}
+.si-row .nm{font-weight:800;cursor:pointer;color:var(--navy)}
+.si-cls{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.si-cls button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:9px;font:inherit;text-align:right;cursor:pointer}
+.si-cls button.on{border-color:#0E7490;background:#E3F4F8}
+.si-cls b{display:block;font-size:15.5px}.si-cls i{display:block;height:6px;border-radius:4px;background:#E3E9EC;margin-top:6px;overflow:hidden}.si-cls i u{display:block;height:100%;background:#2E9C6A}
+.si-link{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.si-link code{direction:ltr;background:#F3F6F8;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14.5px;flex:1;min-width:200px;text-align:left}
+body.dk .si-sec,body.dk .si-cls button{background:transparent}
+</style>
+<script>
+/* ---------- بيانات الطالب: تبويب في بطاقة الطالب + صفحة «بيانات الطلاب» ---------- */
+function siCan(){return ['admin','principal','deputy','counselor'].indexOf(BOOT.user.role)>=0;}
+function siUrl(){return location.origin+location.pathname.replace(/[^\/]*$/,'')+'parent/';}
+function siMsg(name){return 'ولي أمر الطالب '+(name||'')+'، نرجو تعبئة بيانات الطالب عبر الرابط التالي (يُدخل رقم هوية الطالب فقط):\n'+siUrl();}
+function siCopy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast('نُسخ الرابط');}).catch(function(){prompt('انسخ الرابط:',t);});}
+function siFlags(f){return f&&f.length?'<div class="si-flags">'+f.map(function(x){return '<span class="si-fl '+x[0]+'">'+h(x[1])+'</span>';}).join('')+'</div>':'';}
+function siShown(f,a){if(!f[4])return true;var v=a[f[4][0]]||'';return Array.isArray(f[4][1])?f[4][1].indexOf(v)>=0:v===f[4][1];}
+
+function siTabs(s){
+  if(!siCan())return '';
+  if(STATE.stTabSid!==s.id){STATE.stTabSid=s.id;STATE.stTab='log';}
+  setTimeout(siApply,0);
+  return '<div class="si-tabs noprint" id="siTabs" data-id="'+h(s.id)+'" data-phone="'+h(s.phone||'')+'" data-name="'+h(s.name)+'"><button data-t="log" class="'+(STATE.stTab!=='info'?'on':'')+'" onclick="STATE.stTab=\'log\';siApply()">السجل</button><button data-t="info" class="'+(STATE.stTab==='info'?'on':'')+'" onclick="STATE.stTab=\'info\';siApply()">🗂 بيانات الطالب</button></div>';
+}
+function siApply(){
+  var t=$('siTabs');if(!t)return;var info=STATE.stTab==='info';
+  Array.prototype.forEach.call(t.children,function(b){b.classList.toggle('on',b.dataset.t===(info?'info':'log'));});
+  var n=t.nextElementSibling;while(n){if(n.id!=='siBox')n.style.display=info?'none':'';n=n.nextElementSibling;}
+  var bx=$('siBox');
+  if(!info){if(bx)bx.style.display='none';return;}
+  if(!bx){bx=document.createElement('div');bx.id='siBox';t.parentNode.insertBefore(bx,t.nextSibling);}
+  bx.style.display='';bx.innerHTML='<div class="muted">جارٍ التحميل…</div>';
+  var id=t.dataset.id;
+  call('sinfo',{id:id}).then(function(d){siDraw(bx,d,{id:id,phone:t.dataset.phone,name:t.dataset.name});}).catch(fail);
+}
+function siDraw(bx,d,s){
+  var r=d.rec,html='';
+  if(!r||r.reopen){
+    html='<div class="card"><div class="note blue">'+(r&&r.reopen?'فُتحت التعبئة من جديد لهذا الطالب، وتظهر البيانات السابقة أدناه حتى يعبّئها ولي الأمر.':'لم يعبّئ ولي الأمر بيانات هذا الطالب بعد.')+'</div>'+
+      '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sec sm" onclick="siCopy(siUrl())">📋 نسخ رابط التعبئة</button>'+(s.phone?waBtn(s.phone,siMsg(s.name),'إرسال الرابط لولي الأمر'):'')+'</div></div>';
+    if(!r){bx.innerHTML=html;return;}
+  }
+  var a=r.a||{},src=r.src==='import'?' · مستوردة من نموذج Microsoft':'';
+  html+='<div class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><div><div class="muted">عبّأها: <b>'+h(r.by)+'</b>'+(r.fillerPhone?' · <a href="tel:'+h(r.fillerPhone)+'">'+h(r.fillerPhone)+'</a>':'')+'</div><div class="muted">'+h(hijri(r.at.slice(0,10)))+src+'</div></div>'+
+    (d.canReopen&&!r.reopen?'<button class="btn sec sm" onclick="siReopen(\''+h(s.id)+'\')">↺ فتح التعبئة من جديد</button>':'')+'</div>'+siFlags(r.flags)+'</div>';
+  d.sections.forEach(function(S){
+    var items=S.f.filter(function(f){return f[2]!=='pledge'&&f[0]!=='msg'&&a[f[0]]&&siShown(f,a);});
+    if(!items.length)return;
+    html+='<div class="si-sec"><h4>'+h(S.t)+'</h4><div class="si-kv">'+items.map(function(f){var v=a[f[0]];return '<div><span>'+h(f[6]||f[1])+': </span><b>'+(f[2]==='phone'?'<a href="tel:'+h(v)+'">'+h(v)+'</a>':h(v))+'</b></div>';}).join('')+'</div></div>';
+  });
+  if(a.msg)html+='<div class="si-sec"><h4>رسالة ولي الأمر للمدرسة</h4><div>'+h(a.msg)+'</div></div>';
+  html+='<div class="muted">🔒 تظهر هذه البيانات للمسؤول والمدير والوكلاء والمرشدين فقط</div>';
+  bx.innerHTML=html;
+}
+function siReopen(id){
+  modal('فتح التعبئة من جديد','<div class="muted">يستطيع ولي الأمر تعبئة البيانات مرة أخرى من الرابط، وتُستبدل البيانات الحالية بما يرسله. تبقى البيانات الحالية ظاهرة حتى يرسل.</div>','فتح التعبئة',function(){return call('sinfoReopen',{id:id}).then(function(){toast('فُتحت التعبئة لهذا الطالب');siApply();});});
+}
+
+/* ---------- صفحة بيانات الطلاب ---------- */
+PAGES.sinfo=['بيانات الطلاب',function(){call('sinfoList',{}).then(function(d){STATE.si=d;drawSInfo();}).catch(fail);}];
+PAGE_IC.sinfo='🗂️';
+(function(){var _n=navItems;navItems=function(){var l=_n();if(siCan()&&l.indexOf('sinfo')<0){var i=l.indexOf('report');if(i<0)i=l.indexOf('admin');if(i<0)i=l.indexOf('account');if(i<0)i=l.length;l.splice(i,0,'sinfo');}return l;};})();
+var SI_F=[['all','الكل'],['no','لم يعبّئ'],['yes','عبّأ'],['h','🩺 مرض أو إعاقة',/مريض|إعاقة/],['p','نفسية أو إرشاد',/نفسية|إرشاد/],['n','محتاج مادياً',/محتاج/],['s','صعوبات أو ضعف',/صعوبات|ضعيف/],['d','والدان منفصلان أو متوفى',/منفصلان|توفي/],['ph','📵 لا يوافق على الصور',/الصور/],['m','موهبة',/موهبة/]];
+function drawSInfo(){
+  var d=STATE.si,R=d.rows,f=STATE.sif||'all',k=STATE.sik||'',q=(STATE.siq||'').trim();
+  var done=R.filter(function(r){return r.done;}).length,pct=R.length?Math.round(done*100/R.length):0;
+  var cls={};R.forEach(function(r){var c=cls[r.k]||(cls[r.k]={k:r.k,g:r.g,c:r.c,n:0,d:0});c.n++;if(r.done)c.d++;});
+  var CL=Object.keys(cls).map(function(x){return cls[x];}).sort(function(a,b){return a.g-b.g||a.c-b.c;});
+  var html='<div class="grid">'+kpi(done,'عبّأ ولي الأمر','#2E9C6A')+kpi(R.length-done,'لم يعبّئ بعد','var(--red)')+kpi(pct+'%','نسبة التعبئة','#0E7490')+'</div>';
+  html+='<div class="card"><h3>رابط التعبئة لأولياء الأمور</h3><div class="si-link"><code>'+h(siUrl())+'</code><button class="btn sm" onclick="siCopy(siUrl())">📋 نسخ</button>'+waBtn('',siMsg(''),'مشاركة عبر واتساب')+'</div>'+
+    '<div class="muted" style="margin-top:6px">يدخل ولي الأمر رقم هوية الطالب فقط، ويختار من يعبّئ. تُعبّأ مرة واحدة لكل طالب.</div>'+
+    (d.canAdmin?'<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px"><span class="badge '+(d.open?'ok':'orange')+'">'+(d.open?'التعبئة مفتوحة':'التعبئة مغلقة')+'</span><button class="btn sec sm" onclick="siSetOpen('+(d.open?0:1)+')">'+(d.open?'إغلاق التعبئة':'فتح التعبئة')+'</button><button class="btn sec sm" onclick="siImportPick()">⬆ استيراد ردود نموذج Microsoft</button><button class="btn sec sm" onclick="siExport()">⬇ تصدير Excel</button></div>':'<div class="row" style="margin-top:10px"><button class="btn sec sm" onclick="siExport()">⬇ تصدير Excel</button></div>')+'</div>';
+  html+='<div class="card"><h3>التعبئة حسب الفصل</h3><div class="si-cls">'+CL.map(function(c){var p=Math.round(c.d*100/c.n);return '<button class="'+(k===c.k?'on':'')+'" onclick="STATE.sik=STATE.sik===\''+c.k+'\'?\'\':\''+c.k+'\';drawSInfo()"><b>'+c.g+'/'+c.c+'</b><span class="muted">'+c.d+' من '+c.n+' ('+p+'%)</span><i><u style="width:'+p+'%"></u></i></button>';}).join('')+'</div></div>';
+  var F=SI_F.filter(function(x){return x[0]===f;})[0]||SI_F[0];
+  var L=R.filter(function(r){
+    if(k&&r.k!==k)return false;
+    if(q&&r.name.indexOf(q)<0&&r.id.indexOf(q)<0)return false;
+    if(f==='no')return !r.done;if(f==='yes')return r.done;
+    if(F[2])return (r.flags||[]).some(function(x){return F[2].test(x[1]);});
+    return true;
+  });
+  html+='<div class="card"><div class="chips" style="margin-bottom:10px">'+SI_F.map(function(x){var n=x[0]==='all'?0:R.filter(function(r){if(k&&r.k!==k)return false;return x[0]==='no'?!r.done:x[0]==='yes'?r.done:(r.flags||[]).some(function(y){return x[2].test(y[1]);});}).length;return '<button class="chip'+(f===x[0]?' on':'')+'" onclick="STATE.sif=\''+x[0]+'\';drawSInfo()">'+x[1]+(x[0]==='all'?'':' ('+n+')')+'</button>';}).join('')+'</div>'+
+    '<input class="inp" id="siq" placeholder="بحث بالاسم أو رقم الهوية" value="'+h(q)+'" oninput="STATE.siq=this.value;clearTimeout(STATE.siqT);STATE.siqT=setTimeout(function(){drawSInfo();var e=$(\'siq\');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},350)">'+
+    '<div class="muted" style="margin:8px 0">'+L.length+' طالب'+(k?' في الفصل '+k.replace('-','/'):'')+'</div>'+
+    L.slice(0,400).map(function(r){return '<div class="si-row"><div><span class="nm" onclick="STATE.sBack=\'sinfo\';STATE.stTabSid=\''+h(r.id)+'\';STATE.stTab=\'info\';go(\'student\',\''+h(r.id)+'\')">'+h(r.name)+'</span> <span class="muted">'+r.g+'/'+r.c+'</span>'+
+      (r.done?'<div class="muted">عبّأها '+h(r.by)+' · '+h(hijri(r.at.slice(0,10)))+'</div>':'')+siFlags(r.flags)+'</div>'+
+      (r.done?'<span class="badge ok">✓ عبّأ</span>':'<span class="row" style="gap:6px"><span class="badge orange">لم يعبّئ</span>'+(r.phone?waBtn(r.phone,siMsg(r.name),'تذكير'):'')+'</span>')+'</div>';}).join('')+
+    (L.length>400?'<div class="muted">يظهر أول 400 طالب، استخدم البحث أو الفصل لتضييق القائمة</div>':'')+'</div>';
+  $('view').innerHTML=html;
+}
+function siSetOpen(o){call('sinfoOpen',{open:o}).then(function(r){STATE.si.open=r.open;toast(r.open?'فُتحت التعبئة':'أُغلقت التعبئة');drawSInfo();}).catch(fail);}
+function siExport(){
+  toast('جارٍ تجهيز الملف…');
+  Promise.all([loadXLSX(),call('sinfoList',{full:1})]).then(function(x){
+    var d=x[1],F=[];d.sections.forEach(function(S){S.f.forEach(function(f){if(f[2]!=='pledge')F.push(f);});});
+    var aoa=[['الاسم','رقم الهوية','الصف','الفصل','عبّأها','التاريخ','المصدر'].concat(F.map(function(f){return f[6]||f[1];}))];
+    d.rows.forEach(function(r){var a=r.a||{};aoa.push([r.name,r.id,r.g,r.c,r.by||'',r.at||'',r.src==='import'?'نموذج Microsoft':r.src?'رابط التطبيق':''].concat(F.map(function(f){return a[f[0]]||'';})));});
+    var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!views']=[{RTL:true}];var wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'بيانات الطلاب');XLSX.writeFile(wb,'بيانات-الطلاب.xlsx');
+  }).catch(fail);
+}
+/* استيراد ملف ردود نموذج Microsoft Forms (نفس أعمدة نموذج المدرسة) */
+var SI_IMP={'اسم الطالب الرباعي':'_name','رقم هوية الطالب':'_id','وقت الإكمال':'_at','جنسية الطالب':'nat','اسم ولي الأمر':'gName','رقم الجوال الخاص بولي الأمر':'gPhone','صلة القرابة':'gRel','اسم قريب يمكن الرجوع له في حال الضرورة':'kName','صلة القرابة1':'kRel','رقم الجوال الخاص بالقريب':'kPhone',
+  'هل يعاني الطالب من صعوبات تعليمية تؤثر على مستواه الدراسي':'ld','هل سبق للطالب دخول دور ثاني في السنوات الماضية':'rep','هل مستوى الطالب ضعيف':'weak','اذا كانت الاجابة السابقة بنعم ماهي ابرز مواد الضعف؟':'weakSubj','مستوى دخل الأسرة الاقتصادي':'income','مصدر دخل الاسرة':'incSrc','كم عدد افراد الاسرة الذين يعولهم العائل':'dependents',
+  'هل الطالب محتاج ماديا ولا يجد ما يكفيه من المأكل والملبس؟':'needy','هل يحصل الطالب على مكافأة من مؤسسة تكافل':'takaful','هل الطالب يحصل على مكافأة من وزارة التعليم':'moeAid','الحالة الصحية للطالب':'health','الأمراض او الإعاقة التي يعاني منها الطالب':'disease','هل سبق ان اجرى الطالب عمليات جراحية خلال الثلاث سنوات الماضية؟':'surg',
+  'اذا كانت الاجابة نعم ماهي العمليات التي اجراها الطالب':'surgWhat','هل يعاني الطالب من مشكلة نفسية':'psych','ماهي المشكلة التي يعاني منها':'psychWhat','هل يعاني الطالب من مشكلة ما ، ويحتاج إلى رعاية خاصة أو ارشاد نفسي':'care','ماهي المشكلة التي يعاني منها1':'careWhat','اسم الحي السكني للطالب':'hood','اذا كانت غير هذه الأحياء اذكر الحي هنا':'hoodOther',
+  'ملكية السكن':'house','مع من يعيش الطالب':'livesWith','كم عدد افراد الاسرة':'famSize','الحالة الاجتماعية للوالدين':'parents','اذا كان الجواب السابق منفصلان لمن الحضانة؟ ( سيتم طلب اثبات حضانة)':'custody','هل الطالب من ابناء المعلمين او المعلمات المتوفين؟ ( سيتم طلب اثبات شهادة الوفاة)':'tchOrphan','هل الطالب من ابناء شهداء الواجب ؟ ( سيتم طلب اثبات شهادة الوفاة)':'martyr',
+  'هل الاب يعمل':'fWork','أين يعمل الأب':'fWhere','مستوى تعليم الأب':'fEdu','هل الأم تعمل':'mWork','أين تعمل الأم':'mWhere','مستوى تعليم الأم':'mEdu','هل الطالب مسجل في موهبة':'mawhiba','بماذا يبدع الطالب أو يتميز':'talent','هل توافق على نشر صورة ابنكم في موقع المدرسة الرسمي أو موقع التواصل الخاصة بالمدرسة خلال المناسبات والاحتفالات؟':'photo','رسالة ولي الأمر للمدرسة':'msg','أقر بصحة البيانات وأتعهد بتعديلها وفق ما يستجد على الطالب':'pledge'};
+var SI_NORM={'جد / جدة':'جد/جدة','أخ /أخت':'أخ/أخت','أخ / أخت':'أخ/أخت','الأثنان معا':'الاثنان معاً','الاثنان معا':'الاثنان معاً','اخرى':'أخرى','الأبوين معا':'الأبوين معاً','احد الأقارب':'أحد الأقارب','الابتدائية':'ابتدائي','المتوسطة':'متوسط','الثانوية':'ثانوي','الماجستير':'ماجستير','الدكتوراه':'دكتوراه','غير متعلمه':'غير متعلم','غير متعلمة':'غير متعلم'};
+function siKey(t){return String(t||'').replace(/[\u00a0\s]+/g,' ').trim();}
+function siDig(s){return String(s==null?'':s).replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).replace(/[\u200e\u200f\u202a-\u202e]/g,'');}
+function siImportPick(){var i=document.createElement('input');i.type='file';i.accept='.xlsx,.xls,.csv';i.onchange=function(){if(i.files[0])siImportRead(i.files[0]);};i.click();}
+function siImportRead(file){
+  readWB(file).then(function(wb){
+    var A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''}),H=(A[0]||[]).map(siKey),col={};
+    Object.keys(SI_IMP).forEach(function(t){var i=H.indexOf(siKey(t));if(i>=0)col[SI_IMP[t]]=i;});
+    if(col._id==null){toast('لم أجد عمود «رقم هوية الطالب» في الملف');return;}
+    var rows=[];
+    A.slice(1).forEach(function(r){
+      var id=siDig(r[col._id]).replace(/\D/g,'');if(!id)return;
+      var a={};Object.keys(col).forEach(function(k){if(k[0]==='_')return;var v=String(r[col[k]]==null?'':r[col[k]]).trim();if(!v)return;v=SI_NORM[v]||v;
+        if(/Phone$/.test(k))v=siDig(v).replace(/\D/g,'');
+        if(k==='dependents'||k==='famSize'){var n=siDig(v).replace(/\D/g,'');if(n)v=n;}
+        if(k==='custody'&&k){v=/^ال?[أا]م\s*$|للأم|للام|الام/.test(v)?'الأم':/^ال?[أا]ب\s*$|للأب|للاب|الاب/.test(v)?'الأب':v;}
+        a[k]=v;});
+      var at=r[col._at],ats='';if(typeof at==='number'){var dt=new Date(Math.round((at-25569)*864e5));ats=dt.toISOString().slice(0,16).replace('T',' ');}else ats=String(at||'').slice(0,16);
+      var rel=a.gRel||'';
+      rows.push({id:id,name:String(r[col._name]||'').trim(),at:ats,filler:rel==='الأب'||rel==='الأم'?rel:'أخرى',fillerOther:rel==='الأب'||rel==='الأم'?'':rel,fillerName:a.gName||'',fillerPhone:a.gPhone||'',a:a});
+    });
+    if(!rows.length){toast('لا توجد ردود في الملف');return;}
+    call('sinfoImport',{rows:rows,dry:1}).then(function(p){
+      modal('استيراد ردود نموذج Microsoft','<div>في الملف '+rows.length+' رداً.</div><div class="note ok" style="margin:8px 0">جديد: <b>'+p.add+'</b> · تحديث لبيانات مستوردة سابقاً: <b>'+p.upd+'</b></div>'+(p.skip?'<div class="muted">'+p.skip+' طالباً عبّأ وليّه البيانات من الرابط، فلن تُستبدل بياناته.</div>':'')+
+        (p.miss.length?'<div class="note orange" style="margin-top:8px">'+p.miss.length+' رداً لم يُطابق رقم الهوية فيها أي طالب حالي، ولن تُستورد:<div style="max-height:150px;overflow:auto;font-size:13.5px;margin-top:6px">'+p.miss.map(h).join('<br>')+'</div></div>':''),'استيراد',function(){
+        return call('sinfoImport',{rows:rows}).then(function(x){toast('استُورد '+(x.add+x.upd)+' طالباً');PAGES.sinfo[1]();});
+      });
+    }).catch(fail);
+  }).catch(fail);
+}
 </script>
 </body>
 </html>

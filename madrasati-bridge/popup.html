@@ -1,0 +1,16 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>
+body{font-family:Tahoma,Arial,sans-serif;width:290px;margin:0;padding:14px;color:#223}
+h3{margin:0 0 6px;color:#0E8C8C}p{font-size:12px;color:#556;margin:4px 0 10px}
+input{width:100%;box-sizing:border-box;margin:4px 0;padding:7px;border:1px solid #bcc;border-radius:7px;font:inherit}
+button{width:100%;margin-top:8px;padding:8px;border:0;border-radius:8px;background:#0E8C8C;color:#fff;font:inherit;cursor:pointer}
+button.sec{background:#e5eded;color:#223}.err{color:#b3261e;font-size:12px}details{font-size:12px;margin-top:8px}
+</style></head><body>
+<h3>جسر الغياب</h3>
+<div id="out" hidden><p>مربوط بحساب: <b id="who"></b></p><p>افتح أي حصة في مدرستي وارصد كالمعتاد. عند «حفظ» تصل نسخة لتطبيق الغياب.</p><button id="lo" class="sec">إلغاء الربط</button></div>
+<div id="in" hidden>
+<p>سجّل الدخول بحسابك في تطبيق الغياب مرة واحدة. لا تُحفظ كلمة المرور.</p>
+<input id="u" placeholder="اسم المستخدم في تطبيق الغياب" autocomplete="username">
+<input id="pw" type="password" placeholder="الرقم السري" autocomplete="current-password">
+<details><summary>عنوان التطبيق</summary><input id="base" dir="ltr"></details>
+<button id="li">ربط</button><div id="e" class="err"></div></div>
+<script src="popup.js"></script></body></html>

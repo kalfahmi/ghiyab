@@ -1,0 +1,7 @@
+.gh-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid #0E8C8C;border-radius:10px;background:#eef8f8;font-size:14px;direction:rtl}
+.gh-bar b{color:#0E8C8C}
+.gh-bar button{border:0;border-radius:8px;padding:6px 12px;background:#0E8C8C;color:#fff;cursor:pointer;font:inherit}
+.gh-msg{color:#334}
+.gh-msg.ok{color:#11753a;font-weight:600}.gh-msg.err{color:#b3261e;font-weight:600}.gh-msg.warn{color:#9a6700;font-weight:600}
+.gh-late{display:inline-block;margin-inline-start:8px;padding:3px 9px;border:1px dashed #9a6700;border-radius:8px;color:#9a6700;font-size:12px;cursor:pointer;user-select:none;vertical-align:middle}
+.gh-late.on{background:#9a6700;color:#fff;border-style:solid}

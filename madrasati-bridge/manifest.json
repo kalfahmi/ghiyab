@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "جسر الغياب – مدرستي",
+  "short_name": "جسر الغياب",
+  "version": "0.1.0",
+  "description": "يرصد المعلم في منصة مدرستي فقط، وتنتقل نسخة من الرصد إلى تطبيق الغياب للمدرسة. لا يحفظ كلمات مرور ولا يضغط حفظ بدلاً عنك.",
+  "default_locale": "ar",
+  "permissions": ["storage"],
+  "host_permissions": ["https://schools.madrasati.sa/*", "https://kalfahmi.com/*"],
+  "background": { "service_worker": "bg.js" },
+  "action": { "default_popup": "popup.html", "default_title": "جسر الغياب" },
+  "icons": { "48": "icon48.png", "128": "icon128.png" },
+  "content_scripts": [{
+    "matches": ["https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*"],
+    "js": ["content.js"],
+    "css": ["content.css"],
+    "run_at": "document_idle"
+  }]
+}

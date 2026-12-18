@@ -117,7 +117,8 @@
     api('madPing', {}).then(r => { if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); } });
   }
 
-  const scan = () => { const f = document.querySelector(FORM); if (f) { attach(f); lateBtns(f); } };
+  const findForm = () => document.querySelector(FORM) || (document.querySelector('tr.attend-row') || {closest(){return null}}).closest('form');
+  const scan = () => { const f = findForm(); if (f) { attach(f); lateBtns(f); } };
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
   scan();
 })();

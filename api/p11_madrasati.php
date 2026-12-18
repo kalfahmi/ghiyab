@@ -1,0 +1,170 @@
+<?php
+/**
+ * جسر منصة مدرستي (طلب المستخدم 2026-12-18): المعلم يرصد في مدرستي فقط،
+ * وإضافة المتصفح «جسر الغياب» تنسخ الرصد هنا (madPush) أو تملأ مدرستي من رصد التطبيق (madPull).
+ * - الإضافة لا تحفظ كلمة مرور: تسجل الدخول مرة واحدة فتأخذ مفتاح ربط طويل (madLogin) يصلح لإجراءات الجسر فقط.
+ * - طلاب مدرستي لهم أرقام مختلفة: المطابقة بالاسم داخل الفصل أول مرة ثم تُحفظ في MadStu.
+ * - فصل مدرستي (classroomId) يُربط بفصل التطبيق بأكثر فصل تتطابق أسماؤه، ويُحفظ في MadClass.
+ * - «متأخر» غير موجود في مدرستي: من رصده المعلم متأخراً في التطبيق وظهر في مدرستي حاضراً يبقى متأخراً.
+ */
+
+const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink'];
+
+/* ---------- مفتاح الربط ---------- */
+function madKeyHash_($key) { return hash('sha256', 'mad|' . $key); }
+function madLogin_($p) {
+  $r = login_($p);
+  if (isset($r['error'])) return $r;
+  kvDel_('t_' . $r['token']);
+  $u = first_(read_('Users'), function ($x) use ($p) { return $x->username === ($p['u'] ?? null) && $x->active !== '0'; });
+  if (!$u) return ['error' => 'اسم المستخدم أو الرقم السري غير صحيح'];
+  if (empty(pwDone_()[$u->username])) return ['error' => 'ادخل التطبيق أولاً وغيّر الرقم السري، ثم اربط الإضافة'];
+  $key = 'gk_' . bin2hex(random_bytes(24));
+  withLock_(function () use ($u, $key, $p) {
+    append_('MadKeys', [toRow_('MadKeys', (object)['username' => $u->username, 'hash' => madKeyHash_($key), 'at' => now_(), 'ua' => sl_(str_($p['dev'] ?? ''), 0, 80), 'last' => ''])]);
+  });
+  return ['key' => $key, 'name' => $u->name, 'role' => $u->role];
+}
+function madAuth_($key) {
+  if (!is_string($key) || strpos($key, 'gk_') !== 0) return null;
+  $h = madKeyHash_($key);
+  $k = first_(read_('MadKeys'), function ($x) use ($h) { return hash_equals($x->hash, $h); });
+  if (!$k) return null;
+  return first_(read_('Users'), function ($x) use ($k) { return $x->username === $k->username && $x->active !== '0'; });
+}
+function madUnlink_($u, $p) {
+  return withLock_(function () use ($u) {
+    rewrite_('MadKeys', af_(read_('MadKeys'), function ($x) use ($u) { return $x->username !== $u->username; }));
+    return ['ok' => true];
+  });
+}
+function madPing_($u, $p) { return ['ok' => true, 'name' => $u->name, 'role' => $u->role, 'today' => today_()]; }
+
+/* ---------- مطابقة الأسماء ---------- */
+function madNorm_($s) {
+  $s = normName_($s);
+  $s = preg_replace('/[\x{064B}-\x{0652}\x{0640}]/u', '', $s);                // تشكيل وتطويل
+  $s = preg_replace('/(^|\s)(بن|ابن|بنت)(?=\s)/u', ' ', ' ' . $s . ' ');     // «بن» في وسط الاسم
+  $s = preg_replace('/(^|\s)عبد\s+/u', '$1عبد', $s);                         // عبد الله = عبدالله
+  $s = preg_replace('/(^|\s)(ابو|أبو)\s+/u', '$1ابو', $s);
+  return jsTrim_(preg_replace('/\s+/u', ' ', $s));
+}
+function madToks_($s) { $t = madNorm_($s); return $t === '' ? [] : explode(' ', $t); }
+/* درجة تشابه: الاسم الأول شرط، ثم نسبة الكلمات المشتركة */
+function madScore_($a, $b) {
+  $x = madToks_($a); $y = madToks_($b);
+  if (!$x || !$y) return 0;
+  if (implode(' ', $x) === implode(' ', $y)) return 1;
+  if ($x[0] !== $y[0]) return 0;
+  $c = 0; $yy = $y;
+  foreach ($x as $w) { $i = array_search($w, $yy, true); if ($i !== false) { $c++; unset($yy[$i]); } }
+  $sc = $c / max(count($x), count($y));
+  if (end($x) === end($y)) $sc += 0.15;
+  return min($sc, 0.99);
+}
+/* يطابق صفوف مدرستي [{mid,name}] مع طلاب فصل: mid => studentId */
+function madMatch_($rows, $k, $stuMap) {
+  $studs = af_(students_(), function ($s) use ($k) { return $s->classKey === $k; });
+  $byId = []; foreach ($studs as $s) $byId[$s->id] = $s;
+  $out = []; $used = []; $left = [];
+  foreach ($rows as $r) {
+    $mid = str_($r['mid'] ?? '');
+    $sid = $stuMap[$mid] ?? null;
+    if ($sid !== null && isset($byId[$sid]) && !isset($used[$sid])) { $out[$mid] = $sid; $used[$sid] = 1; }
+    else $left[] = $r;
+  }
+  foreach ($left as $r) {
+    $best = null; $bs = 0;
+    foreach ($studs as $s) {
+      if (isset($used[$s->id])) continue;
+      $sc = madScore_($r['name'] ?? '', $s->name);
+      if ($sc > $bs) { $bs = $sc; $best = $s; }
+    }
+    if ($best && $bs >= 0.6) { $out[str_($r['mid'] ?? '')] = $best->id; $used[$best->id] = 1; }
+  }
+  return $out;
+}
+/* فصل مدرستي => فصل التطبيق */
+function madClass_($u, $p, $rows, $date, $per) {
+  $cid = str_($p['classroomId'] ?? '');
+  $scope = scope_($u);
+  $stuMap = []; foreach (read_('MadStu') as $x) $stuMap[$x->mid] = $x->studentId;
+  $known = $cid !== '' ? first_(read_('MadClass'), function ($x) use ($cid) { return $x->classroomId === $cid; }) : null;
+  $cands = $known && in_array($known->classKey, $scope, true) ? [$known->classKey] : $scope;
+  $best = null; $bn = 0; $bm = [];
+  foreach ($cands as $k) {
+    $m = madMatch_($rows, $k, $stuMap);
+    if (count($m) > $bn) { $bn = count($m); $best = $k; $bm = $m; }
+  }
+  $need = max(1, (int)ceil(count($rows) * 0.6));
+  if (!$best || $bn < $need) err_('لم أتعرف على هذا الفصل في تطبيق الغياب (' . str_($p['className'] ?? '') . ') – تأكد أن الفصل ضمن فصولك');
+  return [$best, $bm, !$known && $cid !== ''];
+}
+function madRemember_($cid, $k, $bm, $newClass) {
+  $old = []; foreach (read_('MadStu') as $x) $old[$x->mid] = $x->studentId;
+  $add = []; $t = now_();
+  foreach ($bm as $mid => $sid) if ($mid !== '' && ($old[$mid] ?? null) !== $sid) $add[$mid] = $sid;
+  if ($add) {
+    $rows = af_(read_('MadStu'), function ($x) use ($add) { return !isset($add[$x->mid]); });
+    foreach ($add as $mid => $sid) $rows[] = (object)['mid' => (string)$mid, 'studentId' => $sid, 'at' => $t];
+    rewrite_('MadStu', $rows);
+  }
+  if ($newClass) append_('MadClass', [toRow_('MadClass', (object)['classroomId' => $cid, 'classKey' => $k, 'at' => $t])]);
+}
+function madDate_($p) {
+  $d = normDate_($p['date'] ?? '');
+  if ($d === '') err_('تاريخ الحصة غير مقروء');
+  return $d;
+}
+function madPer_($p) {
+  $per = n0_($p['period'] ?? 0);
+  if ($per < 1 || $per > 8) err_('رقم الحصة غير مقروء');
+  return str_($per);
+}
+
+/* ---------- مدرستي => التطبيق ---------- */
+function madPush_($u, $p) {
+  $date = madDate_($p); $per = madPer_($p);
+  $rows = array_values(array_filter(is_array($p['rows'] ?? null) ? $p['rows'] : [], function ($r) { return is_array($r) && truthy_($r['name'] ?? ''); }));
+  if (!$rows) err_('لا توجد أسماء طلاب في الرصد');
+  if ($date !== today_()) return ['ok' => true, 'skipped' => 'رصد يوم سابق – لم يُنسخ (التطبيق يستقبل رصد اليوم فقط)'];
+  list($k, $bm, $newClass) = madClass_($u, $p, $rows, $date, $per);
+  $cur = []; foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per) $cur[$r->studentId] = $r->status;
+  $had = any_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return $r->date === $date && $r->classKey === $k && $r->period === $per; });
+  $absent = []; $late = []; $exc = []; $unmatched = [];
+  foreach ($rows as $r) {
+    $mid = str_($r['mid'] ?? ''); $sid = $bm[$mid] ?? null;
+    if ($sid === null) { $unmatched[] = str_($r['name']); continue; }
+    $st = str_($r['st'] ?? 'P');
+    if ($st === 'A' || $st === 'AE') { if (($cur[$sid] ?? '') === 'E') $exc[] = $sid; else $absent[] = $sid; }
+    elseif ($st === 'L' || ($cur[$sid] ?? '') === 'L') $late[] = $sid;   // التأخر يُحفظ في التطبيق فقط
+    elseif (($cur[$sid] ?? '') === 'E') $exc[] = $sid;
+  }
+  $next = []; foreach ($absent as $id) $next[$id] = 'A'; foreach ($late as $id) $next[$id] = 'L'; foreach ($exc as $id) $next[$id] = 'E';
+  $same = $had && count($next) === count($cur) && !array_diff_assoc($next, $cur);
+  $label = classInfo_($k)['label'];
+  withLock_(function () use ($p, $k, $bm, $newClass) { madRemember_(str_($p['classroomId'] ?? ''), $k, $bm, $newClass); });
+  if ($same) return ['ok' => true, 'changed' => false, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'unmatched' => $unmatched];
+  $res = savePeriod_($u, ['classKey' => $k, 'period' => $per, 'absent' => $absent, 'late' => $late, 'excused' => $exc]);
+  return ['ok' => true, 'changed' => true, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'late' => count($late), 'unmatched' => $unmatched, 'res' => $res];
+}
+
+/* ---------- التطبيق => مدرستي (تعبئة، والمعلم يضغط حفظ بنفسه) ---------- */
+function madPull_($u, $p) {
+  $date = madDate_($p); $per = madPer_($p);
+  $rows = array_values(array_filter(is_array($p['rows'] ?? null) ? $p['rows'] : [], function ($r) { return is_array($r) && truthy_($r['name'] ?? ''); }));
+  if (!$rows) err_('لا توجد أسماء طلاب في الصفحة');
+  list($k, $bm, $newClass) = madClass_($u, $p, $rows, $date, $per);
+  withLock_(function () use ($p, $k, $bm, $newClass) { madRemember_(str_($p['classroomId'] ?? ''), $k, $bm, $newClass); });
+  $recorded = any_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return $r->date === $date && $r->classKey === $k && $r->period === $per; });
+  $st = [];
+  if ($recorded) { foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per) $st[$r->studentId] = $r->status; }
+  else { foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k && $r->status === 'A') $st[$r->studentId] = 'A'; }
+  $out = []; $unmatched = [];
+  foreach ($rows as $r) {
+    $mid = str_($r['mid'] ?? ''); $sid = $bm[$mid] ?? null;
+    if ($sid === null) { $unmatched[] = str_($r['name']); continue; }
+    $out[] = ['mid' => $mid, 'st' => $st[$sid] ?? 'P'];
+  }
+  return ['ok' => true, 'recorded' => $recorded, 'source' => $recorded ? 'period' : 'daily', 'classKey' => $k, 'label' => classInfo_($k)['label'], 'rows' => $out, 'unmatched' => $unmatched];
+}

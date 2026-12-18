@@ -33,8 +33,11 @@ $SHEETS = [
   'PushSubs'     => ['username', 'endpoint', 'p256dh', 'auth', 'at', 'ua'],
   'PushQ'        => ['id', 'username', 'at', 'title', 'body', 'page', 'sent'],
   'WaitInfo'     => ['date', 'period', 'classKey', 'subject'],
+  'MadKeys'      => ['username', 'hash', 'at', 'ua', 'last'],
+  'MadClass'     => ['classroomId', 'classKey', 'at'],
+  'MadStu'       => ['mid', 'studentId', 'at'],
 ];
-const SCHEMA_V = '8';
+const SCHEMA_V = '9';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];

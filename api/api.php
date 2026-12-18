@@ -12,7 +12,7 @@ set_error_handler(function ($no, $str, $file, $line) {
 });
 require __DIR__ . '/core.php';
 if (!empty(cfg_()['today'])) { $GLOBALS['TODAY_OVERRIDE'] = cfg_()['today']; $GLOBALS['HHMM_OVERRIDE'] = cfg_()['hhmm'] ?? '09:30'; } // للاختبار فقط
-foreach (['p1_base', 'p2_main', 'p3_refs', 'p4_followup', 'p5_reports', 'p6_misc', 'p7_admin', 'p8_boards', 'p9_msgs', 'p10_wait'] as $__f) require __DIR__ . '/' . $__f . '.php';
+foreach (['p1_base', 'p2_main', 'p3_refs', 'p4_followup', 'p5_reports', 'p6_misc', 'p7_admin', 'p8_boards', 'p9_msgs', 'p10_wait', 'p11_madrasati'] as $__f) require __DIR__ . '/' . $__f . '.php';
 
 $ACTIONS = [
   'online' => 'online_', 'permAck' => 'permAck_',
@@ -30,6 +30,7 @@ $ACTIONS = [
   'setPastOpen' => 'setPastOpen_', 'attBoard' => 'attBoard_', 'attExcuse' => 'attExcuse_', 'attMark' => 'attMark_', 'actDedupe' => 'actDedupe_', 'msgTargets' => 'msgTargets_', 'msgSend' => 'msgSend_', 'msgInbox' => 'msgInbox_', 'msgUnread' => 'msgUnread_', 'msgRead' => 'msgRead_', 'msgSent' => 'msgSent_', 'msgDel' => 'msgDel_', 'pushKey' => 'pushKey_', 'pushSub' => 'pushSub_', 'pushUnsub' => 'pushUnsub_', 'pushTest' => 'pushTest_', 'pushPull' => 'pushPull_', 'setUiFont' => 'setUiFont_',
   'lateBoard' => 'lateBoard_', 'attLog' => 'attLog_', 'behComp' => 'behComp_', 'behBoard' => 'behBoard_', 'behLog' => 'behLog_', 'behApply' => 'behApply_',
   'myWait' => 'myWait_', 'waitPrint' => 'waitPrint_', 'waitImport' => 'waitImport_', 'myClsRep' => 'myClsRep_', 'waitAck' => 'waitAck_', 'pledgeSave' => 'pledgeSave_', 'pledgeDel' => 'pledgeDel_', 'wipeData' => 'wipeData_', 'periodUnex' => 'periodUnex_', 'todayList' => 'todayList_',
+  'madPing' => 'madPing_', 'madPush' => 'madPush_', 'madPull' => 'madPull_', 'madUnlink' => 'madUnlink_',
 ];
 
 function api($token, $action, $p) {
@@ -40,7 +41,11 @@ function api($token, $action, $p) {
     if (propGet_('schemaV') !== SCHEMA_V) { ensureSchema_(); propSet_('schemaV', SCHEMA_V); }
     if ($action === 'loginNames') return loginNames_();
     if ($action === 'login') return login_($p);
-    $user = auth_($token);
+    if ($action === 'madLogin') return madLogin_($p);
+    $isKey = is_string($token) && strpos($token, 'gk_') === 0;
+    if ($isKey && !in_array($action, MAD_ACTIONS, true)) return ['error' => 'AUTH'];
+    if (!$isKey && in_array($action, MAD_ACTIONS, true) && $action !== 'madPing') return ['error' => 'هذا الإجراء لإضافة مدرستي فقط'];
+    $user = $isKey ? madAuth_($token) : auth_($token);
     if (!$user) return ['error' => 'AUTH'];
     if ($action !== 'bootstrap' && $action !== 'changePassword' && empty(pwDone_()[$user->username])) return ['error' => 'يجب تغيير الرقم السري أولاً'];
     if ($user->role === 'teacher' && in_array($action, ['alerts', 'report', 'weekly', 'home', 'dash', 'student', 'studentRecord', 'classDaily', 'lateList', 'badges'], true)) return ['error' => 'غير مصرح لدور المعلم'];

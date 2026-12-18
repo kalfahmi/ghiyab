@@ -3841,7 +3841,7 @@ function refLine(x,i,mine){
   }else if(canFollow())a='<button class="btn sec sm" onclick="event.stopPropagation();followCase(\''+x.id+'\')">➕ متابعة الحالة</button>';
   if(dep&&x.target==='deputy'){
     if(!late)ex+='<button class="btn sec sm" onclick="event.stopPropagation();refNotice('+ri+')">📨 إشعار ولي الأمر</button>';
-    else (late[1]==='3'?[['notice','خطاب إشعار ولي الأمر'],['pledge','خطاب التعهد']]:[['summon','خطاب استدعاء ولي الأمر'],['pledge','خطاب التعهد']]).forEach(function(k){ex+='<button class="btn sec sm" onclick="event.stopPropagation();refLate(\''+h(x.studentId)+'\',\''+k[0]+'\')">'+k[1]+'</button>';});
+    else (late[1]==='3'?[['notice','خطاب إشعار ولي الأمر'],['pledge','خطاب التعهد']]:[['summon','خطاب استدعاء ولي الأمر'],['pledge','خطاب التعهد']]).forEach(function(k){ex+='<button class="btn sec sm" onclick="event.stopPropagation();STATE.refAct={id:\''+h(x.id)+'\',how:\''+k[1]+'\'};refLate(\''+h(x.studentId)+'\',\''+k[0]+'\')">'+k[1]+'</button>';});
     ex+='<button class="btn sec sm" onclick="event.stopPropagation();refPledge('+ri+')">✍ تعهد الطالب</button>';
   }
   var oc=mine?'refGo('+i+')':'go(\'student\',\''+h(x.studentId)+'\')';
@@ -3881,6 +3881,20 @@ drawRefs=function(){
 
 /* المخططات في الرئيسية: لون الغياب أحمر بدل الأخضر */
 var _hrR=homeReads;homeReads=function(x){return String(_hrR(x)).replace(/#0E7C72/g,'#C0392B').replace(/rgba\(14,124,114,/g,'rgba(192,57,43,');};
+
+/* اتخاذ إجراء من الإحالة يغلقها فوراً ويسجّله في سجل الطالب (طلب المستخدم 2026-12-18) */
+function refDoneNow(){var a=STATE.refAct;if(!a)return;STATE.refAct=null;
+  call('refDone',{id:a.id,how:a.how}).then(function(){
+    (STATE.refs||[]).forEach(function(x){if(x.id===a.id){x.status='done';x.note=a.how;x.doneBy=BOOT.user.name;}});
+    CC={};toast('✓ أُغلقت الإحالة وسُجّل الإجراء: '+a.how);if(PAGE==='referrals')drawRefs();if(typeof updBadges==='function')updBadges();
+  }).catch(fail);}
+var _rp=refPledge;refPledge=function(i){var x=STATE.refs[i];if(x&&x.status==='open'&&x.target==='deputy')STATE.refAct={id:x.id,how:'توقيع تعهد الطالب'};return _rp(i);};
+var _rn=refNotice;refNotice=function(i){var x=STATE.refs[i];if(x&&x.status==='open'&&x.target==='deputy')STATE.refAct={id:x.id,how:'إشعار ولي الأمر'};return _rn(i);};
+var _cl=call;call=function(a,p){var q=_cl(a,p);if(a==='pledgeSave'&&STATE.refAct&&/تعهد/.test(STATE.refAct.how))q.then(function(){setTimeout(refDoneNow,0);},function(){});return q;};
+var _go=go;go=function(p,a){STATE.refAct=null;return _go(p,a);};
+document.addEventListener('click',function(e){if(!STATE.refAct||/تعهد/.test(STATE.refAct.how))return;var b=e.target.closest&&e.target.closest('button,a');if(!b)return;
+  var oc=String(b.getAttribute('onclick')||''),hr=String(b.getAttribute('href')||'');
+  if(/print\(/.test(oc)||/wa\.me/.test(hr))refDoneNow();},true);
 })();
 </script>
 <style>

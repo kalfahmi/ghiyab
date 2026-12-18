@@ -76,6 +76,24 @@ function handleReferral_($u, $p) {
     return ['ok' => true];
   });
 }
+/* إغلاق إحالة الوكيل فور اتخاذ إجراء منها (تعهد، إشعار ولي الأمر، خطاب) وتسجيل الإجراء في سجل الطالب بنوع الإحالة (طلب المستخدم 2026-12-18) */
+function refDone_($u, $p) {
+  $how = jsTrim_(str_($p['how'] ?? ''));
+  if ($how === '') err_('الإجراء مطلوب');
+  return withLock_(function () use ($u, $p, $how) {
+    $all = read_('Referrals'); $r = first_($all, function ($x) use ($p) { return $x->id === ($p['id'] ?? null); });
+    if (!$r) err_('الإحالة غير موجودة');
+    if ($r->status !== 'open') return ['ok' => true, 'already' => 1];
+    if (!canHandleRef_($u, $r)) err_('هذه الإحالة ليست موجهة إليك');
+    $pre = preg_match(BEH_AUTO_RE, $r->note ?: '', $m) ? 'الإجراء ' . $m[1] . ' – حسم ' . $m[2] . ' درجة – ' : '';
+    $r->status = 'done'; $r->note = $pre . $how; $r->doneBy = $u->username; $r->doneAt = now_();
+    rewrite_('Referrals', $all);
+    $why = preg_replace('/ – أُحيل تلقائياً من النظام$/u', '', str_($r->reason ?: ''));
+    append_('Actions', [toRow_('Actions', ['date' => today_(), 'studentId' => $r->studentId, 'action' => 'إجراء الوكيل: ' . $how . ($why !== '' ? ' – ' . $why : ''), 'by' => $u->username, 'at' => now_(), 'kind' => $r->kind ?: 'B'])]);
+    try { kvDel_('BA_' . $u->username); } catch (Throwable $e) {}
+    return ['ok' => true];
+  });
+}
 function confirmRegular_($u, $p) {
   if ($u->role === 'teacher') err_('تأكيد الانتظام للإداريين والوكيل والمدير');
   $s = first_(students_(), function ($x) use ($p) { return $x->id === ($p['id'] ?? null); });

@@ -71,7 +71,7 @@ function attBoard_($u, $p) {
   $list = []; $sum = ['absent' => 0, 'near' => 0, 'pending' => 0, 'streak' => 0]; $nsd = count($sd);
   foreach (students_() as $s) {
     if (!isset($sc[$s->classKey])) continue;
-    $a = $abs[$s->id] ?? []; $e = $exc[$s->id] ?? []; sort($a, SORT_STRING); sort($e, SORT_STRING);
+    $a = array_values(array_unique($abs[$s->id] ?? [])); $e = array_values(array_diff(array_unique($exc[$s->id] ?? []), $a)); sort($a, SORT_STRING); sort($e, SORT_STRING);
     if (!$a && !$e) continue;
     $run = 0; $best = 0; $prev = -9;
     foreach ($a as $d) { $run = $idx[$d] === $prev + 1 ? $run + 1 : 1; $prev = $idx[$d]; if ($run > $best) $best = $run; }
@@ -112,7 +112,7 @@ function attExcuse_($u, $p) {
     $all = read_('Daily'); $hit = null;
     foreach ($all as $r) if ($r->date === $date && $r->studentId === $s->id && $r->status === 'A') $hit = $r;
     if (!$hit) err_('لا يوجد غياب بلا عذر لهذا الطالب في ذلك التاريخ');
-    $hit->status = 'E'; $hit->prev = 'A';
+    foreach ($all as $r) if ($r->date === $date && $r->studentId === $s->id && $r->status === 'A') { $r->status = 'E'; $r->prev = 'A'; }
     rewrite_('Daily', $all);
     append_('Actions', [toRow_('Actions', ['date' => $t, 'studentId' => $s->id, 'action' => 'قبول عذر غياب ' . $date . ' (' . $type . ')' . ($note !== '' ? ' – ' . $note : '') . ($el > 3 ? ' – بعد المهلة' : ''), 'by' => $u->username, 'at' => now_(), 'kind' => ''])]);
     return ['ok' => true];
@@ -442,7 +442,12 @@ function attRefOf_($r) {
   if ($late) { $st = lateStep_(max($n, 1)); $step = $st ? $st['t'] : ''; $k = $st ? $st['n'] : 1; $what = preg_match('/الانصراف/u', $why) ? 'تأخر في الانصراف' : 'تأخر صباحي متتالٍ'; }
   else { $st = null; foreach ($ATT_STEPS as $x) if ($n >= $x['n']) { $st = $x; break; } if (!$st) $st = $ATT_STEPS[count($ATT_STEPS) - 1]; $step = $st['t']; $k = $st['n']; $what = 'غياب متكرر'; }
   $by = preg_match('/تلقائياً/u', $why) || $r->by === 'النظام' ? 'إحالة من النظام' : (first_(read_('Users'), function ($x) use ($r) { return $x->username === $r->by; }) ?: (object)['name' => $r->by])->name;
-  return ['rid' => $r->id, 'att' => 1, 'logged' => 1, 'late' => $late ? 1 : 0, 'what' => $what, 'n' => $n, 'k' => $k, 'step' => $step, 'reason' => preg_replace('/\s*–\s*أُحيل تلقائياً من النظام$/u', '', $why), 'by' => $by, 'date' => $r->date];
+  $mark = null; $na = 0;
+  if (!$late) { $sm = first_(students_(), function ($x) use ($r) { return $x->id === $r->studentId; });
+    $S = settings_(); $isSd = []; foreach (studyDays_(dataStart_($S, terms_($S)), today_()) as $d) $isSd[$d] = 1;
+    $ad = []; foreach (read_('Daily') as $x) if ($x->studentId === $r->studentId && $x->status === 'A' && isset($isSd[$x->date])) $ad[$x->date] = 1; $na = count($ad);
+    if ($sm && $sm->grade >= 3) $mark = max(0, 100 - $na); }
+  return ['rid' => $r->id, 'att' => 1, 'logged' => 1, 'mark' => $mark, 'na' => $na, 'late' => $late ? 1 : 0, 'what' => $what, 'n' => $n, 'k' => $k, 'step' => $step, 'reason' => preg_replace('/\s*–\s*أُحيل تلقائياً من النظام$/u', '', $why), 'by' => $by, 'date' => $r->date];
 }
 function behApply_($u, $p) {
   mgr_($u);

@@ -3919,7 +3919,7 @@ function attBox(sid,o,card){var c=o.late?'#D98A1B':'#C0392B',items=String(o.step
   return '<div class="'+(card?'card ':'')+'atB" style="--c:'+c+'"><div class="atH">'+(o.late?'⏰':'📅')+' إحالة مواظبة – '+h(o.what||'')+'</div>'+
    '<div class="atR"><span class="vl">'+h(o.reason||'')+'</span><small>'+h(o.by||'')+(o.date?' · '+hdi(o.date):'')+'</small></div>'+
    '<div class="atS"><b>الإجراء الواجب اتخاذه'+(o.k?' (عند '+o.k+(o.late?' مرات':' أيام')+')':'')+':</b><ul>'+items.map(function(t){return '<li>'+h(t)+'</li>';}).join('')+'</ul></div>'+
-   '<div class="note '+(o.late?'org':'blue')+'" style="margin:0">'+(o.late?'يُعالج التأخر وفق لائحة المواظبة، والحسم (إن وجد) من السلوك الإيجابي فقط حسب الإجراء أعلاه.':'الغياب يُحتسب على المواظبة، ولا يُحسم من درجات السلوك.')+'</div>'+
+   '<div class="note '+(o.late?'org':'blue')+'" style="margin:0">'+(o.late?'يُعالج التأخر وفق لائحة المواظبة، والحسم (إن وجد) من السلوك الإيجابي فقط حسب الإجراء أعلاه.':'يُحسم الغياب من درجة المواظبة (درجة عن كل يوم غياب بدون عذر)، ولا يُحسم من درجات السلوك.'+(o.mark!=null?'<div style="margin-top:6px;font-size:15px">درجة المواظبة الآن: <b style="font-size:20px;color:#C0392B">'+o.mark+'</b> / 100 <span class="muted">(حُسم '+(o.na||0)+')</span></div>':''))+'</div>'+
    '<div class="grid"><button class="btn sec" onclick="'+(card?'':'attClose();')+'stuPledgeDlg(\''+sid+'\',\''+pk+'\','+JSON.stringify(o.reason||'').replace(/"/g,'&quot;')+')">✍ تعهد '+(o.late?'بعدم التأخر':'بالانتظام')+'</button><button class="btn sec" onclick="refNoticeBy(\''+o.rid+'\')">📨 إشعار ولي الأمر</button><button class="btn" onclick="'+close+'">✔ إغلاق الإحالة بعد اتخاذ الإجراء</button></div></div>';}
 var _bo3=behOpen;behOpen=function(id){var op=(STATE.bh||{}).open||{},o=op[id];if(!o||!o.att)return _bo3(id);
   delete op[id];try{_bo3(id);}finally{op[id]=o;}
@@ -3929,6 +3929,12 @@ var _db3=drawBeh;drawBeh=function(){_db3.apply(this,arguments);var op=(STATE.bh|
   [].slice.call(t.rows,1).forEach(function(r){var m=/behOpen\('([^']+)'\)/.exec(r.innerHTML),o=m&&op[m[1]];if(!o||!o.att)return;
     var bd=r.querySelector('.badge.orange');if(bd){bd.textContent='⏳ إحالة مواظبة';bd.className='badge '+(o.late?'orange':'red');}r.style.background=o.late?'#FFF8EF':'#FDF0EE';});};
 (function(){var st=document.createElement('style');st.textContent='.atB{flex-shrink:0;border:2px solid var(--c);border-radius:14px;padding:0 0 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden;background:#fff}.atB>*:not(.atH){margin:0 12px}.atH{background:var(--c);color:#fff;font-weight:800;font-size:16px;padding:9px 12px}.atR{display:flex;flex-direction:column;gap:4px}.atR .vl{align-self:flex-start;background:var(--c);color:#fff;border-radius:8px;padding:3px 10px;font-weight:700}.atR small{color:#6b7a80}.atS ul{margin:6px 0 0;padding-right:20px;line-height:1.9}body.dk .atB{background:transparent}';document.head.appendChild(st);})();
+/* إبقاء المؤشر في خانة البحث بعد إعادة رسم صفحات المواظبة */
+['drawAtt','drawAttLate'].forEach(function(fn){var f=window[fn];if(typeof f!=='function')return;window[fn]=function(){
+  var a=document.activeElement,keep=a&&a.tagName==='INPUT'&&/بحث باسم الطالب/.test(a.placeholder||'')?{ph:a.placeholder,p:a.selectionStart}:null;
+  var r=f.apply(this,arguments);
+  if(keep){var e=[].filter.call(document.querySelectorAll('#view input.inp'),function(x){return x.placeholder===keep.ph;})[0];if(e){e.focus();var n=keep.p==null?e.value.length:Math.min(keep.p,e.value.length);try{e.setSelectionRange(n,n);}catch(_){}}}
+  return r;};});
 })();
 </script>
 <style>

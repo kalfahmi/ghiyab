@@ -408,6 +408,17 @@ function savePeriod_($u, $p) {
   foreach (($p['absent'] ?? []) as $id) $absent[(string)$id] = 1;
   foreach (($p['late'] ?? []) as $id) if (!isset($absent[(string)$id])) $lateM[(string)$id] = 1;
   foreach (($p['excused'] ?? []) as $id) if (!isset($absent[(string)$id])) { $excM[(string)$id] = 1; unset($lateM[(string)$id]); }
+  /* قفل الغائب يومياً (طلب المستخدم 2026-12-18): الطالب المرصود غيابه اليومي (من الإداري، أو من معلم الحصة الأولى بعد انتهائها)
+   * لا يغيّر المعلم حالته في الحصص اللاحقة؛ يبقى غائباً، وإن حضر فعلاً يرصد الإداري/الوكيل تأخره.
+   * معلم الحصة الأولى يبقى قادراً على تصحيح غيابه الذي رصده هو في الحصة الأولى. */
+  if ($u->role === 'teacher') {
+    $roles0 = []; foreach (read_('Users') as $x) $roles0[$x->username] = $x->role;
+    foreach (read_('Daily') as $r) {
+      if ($r->date !== $date || $r->status !== 'A') continue;
+      if ($per === '1' && ($roles0[$r->by] ?? '') === 'teacher') continue;
+      $id = (string)$r->studentId; $absent[$id] = 1; unset($lateM[$id], $excM[$id]);
+    }
+  }
   return withLock_(function () use ($u, $k, $date, $per, $absent, $lateM, $excM) {
     $ids = [];
     foreach (students_() as $s) if ($s->classKey === $k) $ids[$s->id] = 1;
@@ -453,17 +464,70 @@ function savePeriod_($u, $p) {
     $fixed = $n0 - count($daily); if ($fixed) rewrite_('Daily', $daily);
     foreach ($daily as $r) {
       if ($r->date === $date && $r->classKey === $k && $r->status === 'A' && isset($ids[$r->studentId]) && !isset($absent[$r->studentId])) {
+        if (!isset($excM[$r->studentId])) $r->prev = 'A:' . $r->by; // يُحفظ راصد الغياب الأصلي ليُعاد إن أُرجع الطالب غائباً
         $r->status = isset($excM[$r->studentId]) ? 'E' : 'L'; $r->by = $u->username; $r->at = $t; $late++;
         if ($r->status === 'L') $conv[] = $r->studentId;
       }
     }
     if ($late) rewrite_('Daily', $daily);
     if ($conv) lateAuto_($conv, $u->username);
+    $fixed += revertConv_($date, $k);
     $pr = af_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return !($r->date === $date && $r->classKey === $k && $r->period === $per); });
     $pr[] = (object)['date' => $date, 'classKey' => $k, 'period' => $per, 'by' => $u->username, 'at' => $t];
     rewrite_('PeriodRounds', $pr);
     return ['ok' => true, 'late' => $late, 'fixed' => $fixed + $fixPA];
   });
+}
+
+/* إرجاع «متأخر» الناتج عن خطأ (طلب المستخدم 2026-12-18): الغائب يومياً الذي سُجّل حاضراً بالخطأ في صفحة الحصة
+ * فتحوّل غيابه اليومي إلى «متأخر» ثم أُعيد غائباً، فصار غائباً في كل حصص يومه: يعود غيابه اليومي كما كان،
+ * ويُحذف ما أضافه سلّم التأخر تلقائياً في تلك اللحظة (إجراء + إحالات مفتوحة). يُستدعى داخل القفل. */
+function revertConv_($date, $k = null) {
+  $roles = []; foreach (read_('Users') as $x) $roles[$x->username] = $x->role;
+  $rp = []; foreach (read_('PeriodRounds') as $r) if ($r->date === $date) $rp[$r->classKey][str_($r->period)] = 1;
+  $st = []; foreach (read_('Periods') as $r) if ($r->date === $date) $st[$r->studentId][str_($r->period)] = $r->status;
+  $daily = read_('Daily'); $hit = [];
+  foreach ($daily as $r) {
+    if ($r->date !== $date || $r->status !== 'L' || ($k !== null && $r->classKey !== $k)) continue;
+    $mk = str_($r->prev ?: ''); $byRole = $roles[$r->by] ?? '';
+    if (!(strpos($mk, 'A:') === 0 || ($mk === '' && $byRole === 'teacher'))) continue; // تحويل من صفحة الحصة فقط، لا تأخر البوابة
+    // غائب في كل الحصص المرصودة لفصله ذلك اليوم = لم يحضر أصلاً، فالتحويل إلى «متأخر» كان خطأً
+    $per = $rp[$r->classKey] ?? []; $ss = $st[$r->studentId] ?? [];
+    if (!$per) continue;
+    $all = true; foreach ($per as $pp => $_) if (($ss[$pp] ?? '') !== 'A') { $all = false; break; }
+    if (!$all) continue;
+    $hit[] = ['id' => $r->studentId, 'by' => $r->by, 'at' => $r->at];
+    $orig = strpos($mk, 'A:') === 0 ? substr($mk, 2) : '';
+    $r->status = 'A'; $r->prev = ''; $r->by = $orig; // سجلات قديمة بلا علامة: الراصد الأصلي غير معروف
+  }
+  if (!$hit) return 0;
+  rewrite_('Daily', $daily);
+  $acts = read_('Actions'); $gone = []; $n0 = count($acts);
+  $acts = af_($acts, function ($a) use ($hit, &$gone) {
+    foreach ($hit as $h) if ($a->studentId === $h['id'] && $a->by === $h['by'] && $a->at === $h['at']) { $gone[] = $a; return false; }
+    return true;
+  });
+  if (count($acts) !== $n0) {
+    rewrite_('Actions', $acts);
+    $refs = read_('Referrals'); $m0 = count($refs);
+    $refs = af_($refs, function ($x) use ($gone) {
+      if ($x->status !== 'open') return true;
+      foreach ($gone as $a) {
+        $t = str_($a->action ?: ''); $tg = strpos($t, ACT_TO_DEPUTY . ' – ') === 0 ? 'deputy' : (strpos($t, ACT_TO_COUNSELOR . ' – ') === 0 ? 'counselor' : '');
+        if ($tg && $x->studentId === $a->studentId && $x->target === $tg && $x->by === $a->by && $x->date === $a->date && str_($x->reason) === substr($t, strpos($t, ' – ') + strlen(' – '))) return false;
+      }
+      return true;
+    });
+    if (count($refs) !== $m0) rewrite_('Referrals', $refs);
+  }
+  global $_cache; unset($_cache['_stats_' . today_()]);
+  return count($hit);
+}
+/* إصلاح الحالات السابقة مرة واحدة: آخر 14 يوماً */
+function revertConvOnce_() {
+  if (propGet_('RV_CONV1') === '1') return;
+  withLock_(function () { for ($i = 0; $i <= 14; $i++) revertConv_(addDays_(today_(), -$i)); });
+  propSet_('RV_CONV1', '1');
 }
 
 /* ---------- التنبيهات ---------- */

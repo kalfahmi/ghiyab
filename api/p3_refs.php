@@ -79,6 +79,48 @@ function periodExcuse_($u, $p) {
     return ['ok' => true, 'msg' => 'سُجّل غياب الطالب بعذر: ' . $txt];
   });
 }
+/* حذف ما رُصد بالخطأ – لمسؤول النظام والمدير فقط (طلب المستخدم 2026-12-18) */
+function canDelWrong_($u) { return $u->role === 'admin' || $u->role === 'principal'; }
+function paDel_($u, $p) {
+  if (!canDelWrong_($u)) err_('الحذف لمسؤول النظام والمدير فقط');
+  $s = first_(students_(), function ($x) use ($p) { return $x->id === ($p['id'] ?? null); });
+  if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
+  $d = normDate_($p['date'] ?? '') ?: today_(); $k = str_($p['classKey'] ?? ''); $per = str_($p['period'] ?? '');
+  if ($per === '') err_('الحصة غير محددة');
+  return withLock_(function () use ($s, $d, $k, $per) {
+    $pa = read_('PeriodAbs'); $n0 = count($pa);
+    $pa = af_($pa, function ($r) use ($s, $d, $k, $per) { return !($r->date === $d && $r->studentId === $s->id && str_($r->period) === $per && ($k === '' || $r->classKey === $k)); });
+    if (count($pa) !== $n0) rewrite_('PeriodAbs', $pa);
+    $pr = read_('Periods'); $m0 = count($pr);
+    $pr = af_($pr, function ($r) use ($s, $d, $k, $per) { return !($r->date === $d && $r->studentId === $s->id && str_($r->period) === $per && $r->status === 'A' && ($k === '' || $r->classKey === $k)); });
+    if (count($pr) !== $m0) rewrite_('Periods', $pr);
+    if (count($pa) === $n0 && count($pr) === $m0) err_('لم يُعثر على الرصد (ربما حُذف مسبقاً)');
+    return ['ok' => true, 'msg' => 'حُذف رصد الحصة ' . $per . ' للطالب ' . $s->name . ' (عُدّ حاضراً)'];
+  });
+}
+function actDel_($u, $p) {
+  if (!canDelWrong_($u)) err_('الحذف لمسؤول النظام والمدير فقط');
+  $s = first_(students_(), function ($x) use ($p) { return $x->id === ($p['id'] ?? null); });
+  if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
+  $at = str_($p['at'] ?? ''); $txt = str_($p['action'] ?? '');
+  if ($at === '' || $txt === '') err_('المخالفة غير محددة');
+  return withLock_(function () use ($s, $at, $txt) {
+    $acts = read_('Actions'); $gone = null;
+    $acts = af_($acts, function ($a) use ($s, $at, $txt, &$gone) { if (!$gone && $a->studentId === $s->id && str_($a->at) === $at && str_($a->action) === $txt) { $gone = $a; return false; } return true; });
+    if (!$gone) err_('لم يُعثر على المخالفة (ربما حُذفت مسبقاً)');
+    rewrite_('Actions', $acts);
+    $tg = strpos($txt, ACT_TO_DEPUTY . ' – ') === 0 ? 'deputy' : (strpos($txt, ACT_TO_COUNSELOR . ' – ') === 0 ? 'counselor' : '');
+    $nr = 0;
+    if ($tg) {
+      $why = substr($txt, strpos($txt, ' – ') + strlen(' – '));
+      $refs = read_('Referrals'); $r0 = count($refs); $one = false;
+      $refs = af_($refs, function ($x) use ($s, $tg, $gone, $why, &$one) { if (!$one && $x->studentId === $s->id && $x->target === $tg && $x->by === $gone->by && $x->date === $gone->date && str_($x->reason) === $why) { $one = true; return false; } return true; });
+      if (count($refs) !== $r0) { rewrite_('Referrals', $refs); $nr = 1; }
+    }
+    global $_cache; unset($_cache['_stats_' . today_()]);
+    return ['ok' => true, 'msg' => 'حُذفت المخالفة' . ($nr ? ' والإحالة المرتبطة بها' : '')];
+  });
+}
 function openDepRefs_() { global $KIND_NAMES; $m = []; foreach (read_('Referrals') as $r) if ($r->target === 'deputy' && $r->status === 'open') $m[$r->studentId] = ($KIND_NAMES[$r->kind] ?? '') ?: 'محال'; return $m; }
 function pmiss_($u) {
   if (!(isMgr_($u) || $u->role === 'staff')) return [];
@@ -127,7 +169,7 @@ function student_($u, $p) {
   $acts = array_map(function ($a) use ($names, $autoAt) {
     $t = str_($a->action ?: ''); $k = $autoAt[$a->at . '|' . $a->by] ?? 0;
     $auto = $k === 1 || ($k === 2 && preg_match('/^\[سلّم التأخر\]/u', $t));
-    return ['date' => $a->date, 'action' => $a->action, 'by' => $auto ? 'إحالة من النظام' : (($names[$a->by] ?? '') ?: $a->by), 'auto' => $auto ? 1 : 0, 'kind' => $a->kind ?: actKind_(explode(' – ', $a->action)[0])];
+    return ['date' => $a->date, 'at' => $a->at, 'action' => $a->action, 'by' => $auto ? 'إحالة من النظام' : (($names[$a->by] ?? '') ?: $a->by), 'auto' => $auto ? 1 : 0, 'kind' => $a->kind ?: actKind_(explode(' – ', $a->action)[0])];
   }, $acts0);
   $acts = array_reverse($acts);
   $myRefs = af_(read_('Referrals'), function ($r) use ($s) { return $r->studentId === $s->id; });

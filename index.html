@@ -442,14 +442,14 @@ function drawPeriod(){
   html+='</div>'+classChips(s.classKey,'perClass');}
   if(!my&&BOOT.mySubs&&BOOT.mySubs.length) html+='<div class="note org"><b>حصص الانتظار اليوم:</b> '+BOOT.mySubs.map(function(x){return '<button class="chip" style="margin:3px" onclick="STATE.p.classKey=\''+x.classKey+'\';STATE.p.period='+x.period+';renderPeriod()">الحصة '+x.period+' – '+x.label+' (بدلاً عن '+h(x.forName)+')</button>';}).join('')+'</div>';
   var nA=d.students.filter(function(x){return x.daily==='A';}).length;
-  if(nA) html+='<div class="note red" style="font-size:17px;font-weight:800">يوجد '+nA+' طالب رُصد غيابه اليوم (في الرصد اليومي أو الحصة الأولى). الرجاء التأكد من حضوره قبل تغيير حالته.</div>';
-  html+='<div class="note red" style="font-size:18px;font-weight:800;border:2.5px solid #C62828;color:#B71C1C">⚠️ الطالب الذي رصد الإداري غيابه صباحاً إذا سجّلته حاضراً يتحول إلى <u>متأخر</u> ولا يُحتسب غياباً.</div>';
+  if(nA&&BOOT.user.role!=='teacher') html+='<div class="note red" style="font-size:17px;font-weight:800">يوجد '+nA+' طالب رُصد غيابه اليوم (في الرصد اليومي أو الحصة الأولى). الرجاء التأكد من حضوره قبل تغيير حالته.</div>';
+  if(BOOT.user.role==='teacher')html+='<div class="note red" style="font-size:17px;font-weight:800;border:2.5px solid #C62828;color:#B71C1C">🔒 الطالب المرصود غيابه اليوم (من الإداري أو من الحصة الأولى) يبقى غائباً ولا يمكن تغيير حالته من صفحة الحصة. إذا حضر فأبلغ الوكيل أو الإداري.</div>';else html+='<div class="note red" style="font-size:18px;font-weight:800;border:2.5px solid #C62828;color:#B71C1C">⚠️ الطالب الذي رصد الإداري غيابه صباحاً إذا سجّلته حاضراً يتحول إلى <u>متأخر</u> ولا يُحتسب غياباً.</div>';
   if(d.saved) html+='<div class="note ok">رُصدت هذه الحصة: '+h(d.saved.by)+' – '+h(d.saved.at.slice(11))+'</div>';
   html+='<div class="list rl">'+d.students.map(function(x,i){
     var st=x.status, cls=st, lab={A:'غائب',L:'متأخر',E:'مستأذن'}[st]||'حاضر', note='';
     var big='';
     if(x.daily==='A'&&st==='P'){cls='L';lab='متأخر';note='سيُسجَّل متأخراً ولا يُحتسب غائباً';}
-    else if(x.daily==='A') big='غائب – رُصد من قبل '+dRoleLbl(x.dailyRole)+(x.dailyBy?' ('+h(x.dailyBy)+')':'')+'. الرجاء التأكد من حضوره قبل تغيير الحالة';
+    else if(x.daily==='A') big=(perLock(x)?'🔒 ':'')+'غائب – رُصد من قبل '+dRoleLbl(x.dailyRole)+(x.dailyBy?' ('+h(x.dailyBy)+')':'')+(perLock(x)?'. لا يمكن تغيير حالته من الحصة':'. الرجاء التأكد من حضوره قبل تغيير الحالة');
     else if(x.daily==='L') note='متأخر';
     else if(x.daily==='E') note='مستأذن';
     var tr=BOOT.actions.indexOf('تحويل للوكيل')>=0?'<button class="act" onclick="event.stopPropagation();perRefer('+i+',this)">إحالة للوكيل</button>':'';
@@ -3763,6 +3763,7 @@ function paLine(i,isDone){
     else a='<select class="inp" onclick="event.stopPropagation()" onchange="paEx('+i+',this)"><option value="">عذر الطالب…</option>'+PA_EX.map(function(e){return '<option>'+e+'</option>';}).join('')+'</select>';
   }
   var info='الحصة <b>'+x.period+'</b> (بدأت '+h(x.start||'—')+') · '+(x.back?'حضر <b>'+h(x.back)+'</b>':'<b style="color:var(--redink)">لم يحضر</b>')+' · المعلم '+h(x.teacher||'—');
+  if(window.paDelBtn)a+=paDelBtn(i);
   return line(x,info,old?T(dt(x.date))+(isDone?'':T('سابق ولم يُتخذ إجراء')):T('اليوم','now'),a,x.back?'تأخر عن الحصة '+x.period:'غياب عن الحصة '+x.period,x.back?'#C77A00':'var(--red)');
 }
 function box(c,t,subs,note){
@@ -3811,11 +3812,12 @@ function stuCat(a){var t=String(a.action||'');
 var SL_CAT=[['غياب متكرر','var(--red)'],['تأخر متتالي','#D98A1B'],['غياب عن الحصة','#C0392B'],['مخالفات سلوكية','#B36200'],['ضعف دراسي','#2B7BBF'],['إجراءات أخرى','#5C6F78']];
 window.stuLog=function(AL){
   var days=[],m={};
-  AL.forEach(function(a){if(!m[a.date]){m[a.date]=[[],[],[],[],[],[]];days.push(a.date);}m[a.date][stuCat(a)].push(a);});
+  STATE.slog=AL;
+  AL.forEach(function(a,ix){a._i=ix;if(!m[a.date]){m[a.date]=[[],[],[],[],[],[]];days.push(a.date);}m[a.date][stuCat(a)].push(a);});
   return days.map(function(d){
     return '<div class="sl-day"><b>🗓️ '+hdi(d)+'</b>'+m[d].map(function(L,c){if(!L.length)return '';
       return '<div class="sl-g" style="--c:'+SL_CAT[c][1]+'"><u>'+SL_CAT[c][0]+'<em>'+L.length+'</em></u>'+L.map(function(a){
-        return '<div class="sl-l"><span>'+h(hjTxt(String(a.action||'').replace(/^\[سلّم التأخر\]\s*/,'سلّم التأخر – ').replace(/ – أُحيل تلقائياً من النظام$/,'')))+'</span><em>'+kindBadge(a.kind)+'<small class="'+(a.auto?'au':'')+'">'+(a.auto?'⚙️ ':'')+h(a.by)+'</small></em></div>';
+        return '<div class="sl-l"><span>'+h(hjTxt(String(a.action||'').replace(/^\[سلّم التأخر\]\s*/,'سلّم التأخر – ').replace(/ – أُحيل تلقائياً من النظام$/,'')))+'</span><em>'+kindBadge(a.kind)+'<small class="'+(a.auto?'au':'')+'">'+(a.auto?'⚙️ ':'')+h(a.by)+'</small>'+(window.actDelBtn?actDelBtn(a,c):'')+'</em></div>';
       }).join('')+'</div>';}).join('')+'</div>';
   }).join('');
 };
@@ -4025,6 +4027,32 @@ function siImportRead(file){
     }).catch(fail);
   }).catch(fail);
 }
+</script>
+<style>
+.delw{border:1px solid #E5B4B4;background:#FFF5F5;color:#B42318;border-radius:8px;padding:3px 8px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.delw:hover{background:#FDE2E2}
+body.dark .delw{background:#3A1F22;border-color:#7A3A3F;color:#FFB4B4}
+.sl-l .delw{margin-inline-start:6px}
+</style>
+<script>
+/* قفل الغائب يومياً في صفحة الحصة + حذف ما رُصد بالخطأ (طلب المستخدم 2026-12-18) */
+function perLock(x){return BOOT.user.role==='teacher'&&x.daily==='A'&&!(+STATE.p.period===1&&x.dailyRole==='teacher');}
+var _tgL=togglePer;
+togglePer=function(i){var x=STATE.p.data.students[i];if(!perLock(x))return _tgL(i);
+  var m=document.createElement('div');m.className='mdl';
+  m.innerHTML='<div class="box2"><h3>🔒 '+h(x.name)+'</h3><div style="font-size:16px;line-height:1.9">هذا الطالب <b style="color:var(--redink)">غائب اليوم</b> – رصده '+dRoleLbl(x.dailyRole)+(x.dailyBy?' ('+h(x.dailyBy)+')':'')+'.<br>لا يمكن تغيير حالته من صفحة الحصة.<br><span class="muted">إذا حضر فعلاً فأبلغ الوكيل أو الإداري ليرصد تأخره.</span></div><div class="row" style="margin-top:12px"><button class="btn" id="mok">حسناً</button></div></div>';
+  document.body.appendChild(m);var close=function(){m.remove();};
+  m.querySelector('#mok').onclick=close;m.onclick=function(e){if(e.target===m)close();};
+};
+function canDelW(){var r=BOOT.user.role;return r==='admin'||r==='principal';}
+function paDelBtn(i){return canDelW()?'<button class="delw" title="حذف الرصد لأنه سُجّل بالخطأ" onclick="event.stopPropagation();paDelDo('+i+',this)">🗑 حذف (رُصد بالخطأ)</button>':'';}
+function paDelDo(i,b){var x=STATE.pa3[i];if(!x)return;
+  if(!confirm('حذف رصد '+(x.back?'التأخر':'الغياب')+' عن الحصة '+x.period+' للطالب '+x.name+'؟\nيُعدّ الطالب حاضراً في هذه الحصة ويختفي من التنبيهات.'))return;
+  b.disabled=true;call('paDel',{id:x.id,date:x.date,classKey:x.classKey,period:x.period}).then(function(r){toast(r.msg||'تم الحذف');CC={};pageAlerts();if(typeof refreshBadges==='function')refreshBadges();}).catch(function(e){fail(e);b.disabled=false;});}
+function actDelBtn(a,c){return canDelW()&&a.at&&(c===2||c===3||/^\[سلوك\]/.test(a.action||''))?'<button class="delw" onclick="event.stopPropagation();actDelDo('+a._i+',this)">🗑 حذف</button>':'';}
+function actDelDo(i,b){var a=(STATE.slog||[])[i];if(!a)return;
+  if(!confirm('حذف هذه المخالفة لأنها سُجّلت بالخطأ؟\n\n'+hjTxt(a.action)+'\n\nتُحذف من سجل الطالب وتُعاد درجاتها، وتُحذف الإحالة المرتبطة بها إن وُجدت.'))return;
+  b.disabled=true;call('actDel',{id:STATE.sid,at:a.at,action:a.action}).then(function(r){toast(r.msg||'تم الحذف');CC={};pageStudent(STATE.sid);}).catch(function(e){fail(e);b.disabled=false;});}
 </script>
 </body>
 </html>

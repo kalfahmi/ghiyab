@@ -419,8 +419,10 @@ function behRefSweep_() {
 }
 function behRefOf_($sid) {
   global $BEH_STEPS, $BEH_PTS;
-  $r = first_(read_('Referrals'), function ($x) use ($sid) { return $x->studentId === $sid && $x->target === 'deputy' && $x->status === 'open'; });
-  if (!$r || preg_match('/متغيب عن الحصة/u', $r->reason ?: '')) return null;
+  $all = array_values(array_filter(read_('Referrals'), function ($x) use ($sid) { return $x->studentId === $sid && $x->target === 'deputy' && $x->status === 'open' && !preg_match('/متغيب عن الحصة/u', $x->reason ?: ''); }));
+  if (!$all) return null;
+  $r = first_($all, function ($x) { return !attRef_($x); }) ?: $all[0];
+  if (attRef_($r)) return attRefOf_($r);
   $v = behRefVio_($r);
   if (!$v) return ['rid' => $r->id, 'gen' => 1, 'reason' => $r->reason];
   $cnt = cnt_(behRecs_()[$sid] ?? [], function ($x) use ($v) { return $x['vid'] === $v['id']; }); $steps = $BEH_STEPS[$v['deg']];
@@ -428,6 +430,19 @@ function behRefOf_($sid) {
     return ['rid' => $r->id, 'id' => $v['id'], 'deg' => $v['deg'], 't' => $v['t'], 'n' => max($cnt, 1), 'k' => $k, 'pts' => (int)$m[2], 'step' => $steps[$k - 1], 'reason' => $r->reason, 'logged' => 1, 'toC' => $toC, 'by' => (first_(read_('Users'), function ($x) use ($r) { return $x->username === $r->by; }) ?: (object)['name' => $r->by])->name, 'date' => $r->date]; }
   $k = min($cnt + 1, count($steps));
   return ['rid' => $r->id, 'id' => $v['id'], 'deg' => $v['deg'], 't' => $v['t'], 'n' => $cnt + 1, 'k' => $k, 'pts' => $BEH_PTS[$v['deg']][$k - 1], 'step' => $steps[$k - 1], 'reason' => $r->reason];
+}
+/* إحالة مواظبة (غياب متكرر / تأخر صباحي / تأخر انصراف): ليست مخالفة سلوكية، يُعرض الإجراء الواجب من لائحة المواظبة */
+function attRef_($r) { return ($r->kind ?? '') === 'A' || (bool)preg_match('/متغيب \d+ أيام|نسبة الغياب|متأخر \d+ أيام|تأخر في الانصراف|تأخر صباحي/u', $r->reason ?: ''); }
+function attRefOf_($r) {
+  global $ATT_STEPS;
+  $why = $r->reason ?: ''; $late = (bool)preg_match('/متأخر|تأخر/u', $why) && !preg_match('/متغيب|الغياب/u', $why);
+  $n = 0;
+  if (preg_match('/غياب (\d+) أيام/u', $why, $m) || preg_match('/(?:متغيب|متأخر|الانصراف) (\d+)/u', $why, $m)) $n = (int)$m[1];
+  if (!$n) { $x = stats_(today_())[$r->studentId] ?? []; $n = (int)(($late ? ($x['lateRunN'] ?? 0) : ($x['absent'] ?? 0)) ?: 0); }
+  if ($late) { $st = lateStep_(max($n, 1)); $step = $st ? $st['t'] : ''; $k = $st ? $st['n'] : 1; $what = preg_match('/الانصراف/u', $why) ? 'تأخر في الانصراف' : 'تأخر صباحي متتالٍ'; }
+  else { $st = null; foreach ($ATT_STEPS as $x) if ($n >= $x['n']) { $st = $x; break; } if (!$st) $st = $ATT_STEPS[count($ATT_STEPS) - 1]; $step = $st['t']; $k = $st['n']; $what = 'غياب متكرر'; }
+  $by = preg_match('/تلقائياً/u', $why) || $r->by === 'النظام' ? 'إحالة من النظام' : (first_(read_('Users'), function ($x) use ($r) { return $x->username === $r->by; }) ?: (object)['name' => $r->by])->name;
+  return ['rid' => $r->id, 'att' => 1, 'logged' => 1, 'late' => $late ? 1 : 0, 'what' => $what, 'n' => $n, 'k' => $k, 'step' => $step, 'reason' => preg_replace('/\s*–\s*أُحيل تلقائياً من النظام$/u', '', $why), 'by' => $by, 'date' => $r->date];
 }
 function behApply_($u, $p) {
   mgr_($u);

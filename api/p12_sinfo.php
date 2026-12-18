@@ -163,6 +163,8 @@ function pfSubmit_($p) {
 }
 
 /* ---------- داخل التطبيق ---------- */
+/* المرشدون وفصولهم (لتوقيع التقارير المطبوعة) */
+function siCous_() { $o = []; foreach (read_('Users') as $x) if ($x->role === 'counselor' && $x->active !== '0') $o[] = ['u' => $x->username, 'name' => $x->name, 'k' => scope_($x)]; return $o; }
 function siCan_($u) { return in_array($u->role, ['admin', 'principal', 'deputy', 'counselor'], true); }
 function siGuard_($u) { if (!siCan_($u)) err_('بيانات الطلاب للمسؤول والمدير والوكلاء والمرشدين فقط'); }
 function siFlags_($a) {
@@ -193,7 +195,7 @@ function sinfo_($u, $p) {
   $s = siStudent_($id);
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
   $r = siRec_($id);
-  return ['rec' => $r ? siOut_($r) : null, 'sections' => siSectionsShort_(), 'canReopen' => in_array($u->role, ['admin', 'principal'], true)];
+  return ['rec' => $r ? siOut_($r) : null, 'k' => $s->classKey, 'cous' => siCous_(), 'sections' => siSectionsShort_(), 'canReopen' => in_array($u->role, ['admin', 'principal'], true)];
 }
 function sinfoList_($u, $p) {
   siGuard_($u);
@@ -207,7 +209,7 @@ function sinfoList_($u, $p) {
     if ($r) { $o = siOut_($r); $x['at'] = $o['at']; $x['by'] = $o['by']; $x['flags'] = $o['flags']; $x['src'] = $o['src']; if (!empty($p['full'])) $x['a'] = $o['a']; }
     $rows[] = $x;
   }
-  return ['rows' => $rows, 'open' => siOpen_(), 'sections' => !empty($p['full']) ? siSectionsShort_() : null, 'canAdmin' => in_array($u->role, ['admin', 'principal'], true)];
+  return ['rows' => $rows, 'cous' => siCous_(), 'open' => siOpen_(), 'sections' => !empty($p['full']) ? siSectionsShort_() : null, 'canAdmin' => in_array($u->role, ['admin', 'principal'], true)];
 }
 function sinfoReopen_($u, $p) {
   if (!in_array($u->role, ['admin', 'principal'], true)) err_('للمسؤول والمدير فقط');

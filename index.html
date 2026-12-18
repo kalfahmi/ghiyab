@@ -4023,7 +4023,9 @@ function drawSInfo(){
   $('view').innerHTML=html;siSelBar();
 }
 /* ---------- الطباعة ---------- */
-function siSheetEnd(S){return '<div style="flex:1"></div><div class="sig">'+sigCell('المرشد الطلابي','','')+sigCell(S.principalTitle||'مدير المدرسة',S.principalName||'','principal',1)+'</div></div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';}
+/* المرشد الموقّع: المستخدم نفسه إن كان مرشداً، وإلا مرشد فصول الطلاب في التقرير */
+function siCou(keys,cous){var me=BOOT.user;if(me.role==='counselor')return {u:me.username,name:me.name};var best=null,bn=0;(cous||[]).forEach(function(c){var n=keys.filter(function(k){return c.k.indexOf(k)>=0;}).length;if(n>bn){bn=n;best=c;}});return best||(cous&&cous[0])||{u:'',name:''};}
+function siSheetEnd(S,cou){cou=cou||{u:'',name:''};return '<div style="flex:1"></div><div class="sig">'+sigCell('المرشد الطلابي',cou.name,cou.u)+sigCell(S.principalTitle||'مدير المدرسة',S.principalName||'','principal',1)+'</div></div><img class="ft" src="'+IMG_FOOTER+'" alt=""></div></div>';}
 function siPrBar(){return '<div class="row noprint" style="gap:8px;margin-bottom:8px"><button class="btn sec sm" onclick="siPrBack()">→ رجوع</button><button class="btn" onclick="window.print()">طباعة / حفظ PDF</button></div>';}
 function siPrBack(){if(STATE.siPrFrom==='student'){pageStudent(STATE.sid);}else drawSInfo();}
 function siScope(){var k=STATE.sik;return siSelIds().length?'طلاب محدّدون':k?'الفصل '+k.replace('-','/'):'جميع فصول المدرسة';}
@@ -4035,9 +4037,10 @@ function siPrintList(){
   var tbl=function(rows,det){return '<table><tr><th>م</th><th style="text-align:right">اسم الطالب</th><th>الفصل</th><th style="text-align:right">'+(det?'التفاصيل':'الحالات')+'</th><th>جوال ولي الأمر</th></tr>'+rows.map(function(r,i){var a=r.a||{};return '<tr style="'+(i%2?'background:#F6F9FA':'')+'"><td>'+(i+1)+'</td><td style="text-align:right"><b>'+h(r.name)+'</b></td><td>'+siCK(r)+'</td><td style="text-align:right">'+h(det?det(a):(r.flags||[]).map(function(x){return x[1];}).join('، ')||(r.done?'—':'لم يعبّئ'))+'</td><td style="direction:ltr">'+h(a.gPhone||r.phone||'—')+'</td></tr>';}).join('')+'</table>';};
   if(T){T.forEach(function(t){var R=L.filter(function(r){return siHas(r,t);});if(!R.length)return;html+='<div class="box" style="padding:0;border:0"><b style="display:block;background:#E3F4F8;color:#0E7490;padding:5px 10px;border-radius:6px;margin:6px 0 4px;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+h(t[1])+' ('+R.length+')</b>'+tbl(R,function(a){return t[3](a)||'—';})+'</div>';});}
   else html+=tbl(L,null);
-  html+=siSheetEnd(S);STATE.siPrFrom='list';$('view').innerHTML=html;window.scrollTo(0,0);
+  var cou=siCou(L.map(function(r){return r.k;}),STATE.si.cous);
+  getSigs().then(function(){html+=siSheetEnd(S,cou);STATE.siPrFrom='list';$('view').innerHTML=html;window.scrollTo(0,0);});
 }
-function siFullSheet(r,secs,S,first){
+function siFullSheet(r,secs,S,first,cous){
   var a=r.a||{},html=(first?'':'<div style="break-before:page;page-break-before:always"></div>')+sheetHead(S);
   html+='<div class="si-full"><b style="font-size:18px;color:var(--navy)">بيانات الطالب</b>';
   html+='<table><tr><th>اسم الطالب</th><th>الفصل</th><th>رقم الهوية</th><th>عبّأها</th><th>التاريخ</th></tr><tr><td><b>'+h(r.name)+'</b></td><td>'+h(r.cls||siCK(r))+'</td><td>'+h(r.id)+'</td><td>'+h(r.by||'لم يعبّئ')+'</td><td>'+(r.at?hijri(r.at.slice(0,10)):'—')+'</td></tr></table>';
@@ -4047,21 +4050,21 @@ function siFullSheet(r,secs,S,first){
     var rows='';for(var i=0;i<cells.length;i+=2)rows+='<tr>'+cells[i]+(cells[i+1]||'<td></td><td></td>')+'</tr>';
     html+='<table><tr><th colspan="4" style="text-align:right">'+h(Sx.t)+'</th></tr>'+rows+'</table>';});
   if(a.msg)html+='<div class="box"><b>رسالة ولي الأمر: </b>'+h(a.msg)+'</div>';
-  return html+'</div>'+siSheetEnd(S);
+  return html+'</div>'+siSheetEnd(S,siCou([r.k],cous));
 }
 function siPrintFull(list){
   var go2=function(L,secs){
     if(!L.length){toast('لا يوجد طلاب');return;}
     if(L.length>80){toast('الحد 80 طالباً في المرة، اختر فصلاً أو نوعاً أو حدّد طلاباً');return;}
-    var S=BOOT.settings,html=siPrBar();L.forEach(function(r,i){html+=siFullSheet(r,secs,S,i===0);});
-    $('view').innerHTML=html;window.scrollTo(0,0);
+    getSigs().then(function(){var S=BOOT.settings,html=siPrBar();L.forEach(function(r,i){html+=siFullSheet(r,secs,S,i===0,STATE.si.cous);});
+    $('view').innerHTML=html;window.scrollTo(0,0);});
   };
   if(list){STATE.siPrFrom='student';call('sinfo',{id:list[0].id}).then(function(d){go2(list,d.sections);}).catch(fail);return;}
   STATE.siPrFrom='list';var L=siTarget().filter(function(r){return r.a;});go2(L,STATE.si.sections);
 }
 function siPrintOne(id){
   var t=$('siTabs');call('sinfo',{id:id}).then(function(d){var r=d.rec;if(!r){toast('لا توجد بيانات');return;}
-    STATE.siPrFrom='student';var S=BOOT.settings;$('view').innerHTML=siPrBar()+siFullSheet({id:id,name:t.dataset.name,cls:t.dataset.cls,by:r.by,at:r.at,a:r.a,flags:r.flags},d.sections,S,true);window.scrollTo(0,0);}).catch(fail);
+    STATE.siPrFrom='student';getSigs().then(function(){var S=BOOT.settings;$('view').innerHTML=siPrBar()+siFullSheet({id:id,k:d.k,name:t.dataset.name,cls:t.dataset.cls,by:r.by,at:r.at,a:r.a,flags:r.flags},d.sections,S,true,d.cous);window.scrollTo(0,0);});}).catch(fail);
 }
 function siSetOpen(o){call('sinfoOpen',{open:o}).then(function(r){STATE.si.open=r.open;toast(r.open?'فُتحت التعبئة':'أُغلقت التعبئة');drawSInfo();}).catch(fail);}
 function siExport(){

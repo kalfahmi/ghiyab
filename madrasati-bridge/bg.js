@@ -29,6 +29,7 @@ chrome.runtime.onMessage.addListener((m, _s, send) => {
         await chrome.storage.local.remove(['key', 'name']);
         return send({ ok: true });
       }
+      if (m.type === 'names') { if (m.base) await chrome.storage.local.set({ base: m.base }); const r = await call('loginNames', {}, ''); return send(Array.isArray(r) ? { list: r } : { error: r.error || 'تعذر جلب الأسماء' }); }
       if (m.type === 'status') { const c = await cfg(); return send({ linked: !!c.key, name: c.name, base: c.base }); }
       if (m.type === 'api') {
         const c = await cfg();

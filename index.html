@@ -3728,6 +3728,13 @@ body.dk .al3{background:#16232A} body.dk .al3-l{border-color:#24353D} body.dk .a
 /* المخططات: الغياب بالأحمر (طلب المستخدم 2026-12-16) */
 .zh-bk em{background:#C0392B}
 .bar i{background:linear-gradient(180deg,#E05A4A,#B02A2A)}
+.bhB{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;background:var(--c);color:#fff;font-weight:800;font-size:15.5px}
+.bhB em{font-style:normal;margin-inline-start:auto;background:rgba(255,255,255,.25);border-radius:11px;padding:1px 10px;font-size:14px}
+.bhR{border:1px solid #E1E8EC;border-inline-start:5px solid var(--vc);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:5px}
+.bhR1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bhR1 b{font-size:15px}.bhR1 small{margin-inline-start:auto;color:var(--muted);font-size:12.5px}
+.bhR .vl{font-size:12.5px;font-weight:800;color:var(--vc);background:color-mix(in srgb,var(--vc) 12%,transparent);border:1px solid color-mix(in srgb,var(--vc) 35%,transparent);border-radius:8px;padding:1px 8px}
+.bhR2{font-size:13.5px;color:var(--ink);line-height:1.7}.bhR .tg{font-size:12.5px;font-weight:800;padding:1px 8px;border-radius:9px;background:#EEF3F6;color:var(--navy)}.bhR .tg.pt{background:var(--redbg);color:var(--redink)}
+body.dk .bhR{border-color:#2B3C44}body.dk .bhR .tg{background:#1D2D35;color:#CFE3EA}
 </style>
 <script>
 (function(){
@@ -3895,6 +3902,17 @@ var _go=go;go=function(p,a){STATE.refAct=null;return _go(p,a);};
 document.addEventListener('click',function(e){if(!STATE.refAct||/تعهد/.test(STATE.refAct.how))return;var b=e.target.closest&&e.target.closest('button,a');if(!b)return;
   var oc=String(b.getAttribute('onclick')||''),hr=String(b.getAttribute('href')||'');
   if(/print\(/.test(oc)||/wa\.me/.test(hr))refDoneNow();},true);
+
+/* نافذة «فتح» في المخالفات السلوكية: المخالفات المسجلة بنوعها ودرجتها والإجراء المتخذ، وتحتها تسجيل مخالفة جديدة (طلب المستخدم 2026-12-18) */
+var DGC=['','#C77A00','#D35400','#C0392B','#8E1B1B'],DGN=['','الأولى','الثانية','الثالثة','الرابعة'];
+behHist=function(id){var d=STATE.bh||{},e=(d.list||[]).filter(function(x){return x.id===id;})[0]||{recs:[]},R=(e.recs||[]).slice().sort(function(a,b){return a.date<b.date?1:-1;});
+  var hd='<div class="bhB" style="--c:#7A1F4A">📋 المخالفات المسجلة<em>'+R.length+'</em></div>';
+  if(!R.length)return hd+'<div class="muted" style="padding:6px 2px">لا مخالفات مسجلة على الطالب.</div>';
+  return hd+R.map(function(r){var st=((d.steps||{})[r.deg]||[])[r.k-1]||'';
+    return '<div class="bhR" style="--vc:'+(DGC[r.deg]||'#C0392B')+'"><div class="bhR1"><span class="vl">الدرجة '+(DGN[r.deg]||r.deg)+'</span><b>'+h(r.t||('م'+r.vid))+'</b><small>'+hdi(r.date)+'</small></div>'+
+      '<div class="bhR2"><span class="tg">الإجراء '+r.k+'</span> '+h(st)+(r.pts?' <span class="tg pt">حُسم '+r.pts+' درجة</span>':'')+'</div></div>';}).join('');};
+var _bo2=behOpen;behOpen=function(id){_bo2(id);var ov=$('attOv');if(!ov)return;
+  [].forEach.call(ov.querySelectorAll('b'),function(b){if(b.textContent==='تسجيل مخالفة جديدة'){b.className='bhB';b.style.setProperty('--c','#1F6E8C');b.textContent='➕ تسجيل مخالفة جديدة';}});};
 })();
 </script>
 <style>

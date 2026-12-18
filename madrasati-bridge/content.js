@@ -114,7 +114,7 @@
       const b = e.target.closest('button, input[type=submit], a');
       if (b && /حفظ/.test(b.innerText || b.value || '')) onSave();
     }, true);
-    api('madPing', {}).then(r => { if (r.error) say(bar, r.error, 'err'); });
+    api('madPing', {}).then(r => { if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); } });
   }
 
   const scan = () => { const f = document.querySelector(FORM); if (f) { attach(f); lateBtns(f); } };

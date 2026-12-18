@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jisr Alghiyab - Madrasati bridge
 // @namespace    https://kalfahmi.com/ghiyab
-// @version      0.2.1
+// @version      0.2.2
 // @description  Copies period attendance saved in Madrasati to the school ghiyab app. No passwords stored.
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @grant        GM.xmlHttpRequest
@@ -163,10 +163,11 @@
       const b = e.target.closest('button, input[type=submit], a');
       if (b && /\u062d\u0641\u0638/.test(b.innerText || b.value || '')) onSave();
     }, true);
+    if (form.tagName !== 'FORM') say(bar, '\u0627\u0644\u0623\u062f\u0627\u0629 \u062a\u0639\u0645\u0644 \u2713 \u2013 \u0627\u0644\u062d\u0641\u0638 \u063a\u064a\u0631 \u0645\u062a\u0627\u062d \u0644\u0647\u0630\u0647 \u0627\u0644\u062d\u0635\u0629 \u0627\u0644\u0622\u0646\u060c \u0648\u0633\u064a\u064f\u0646\u0633\u062e \u0627\u0644\u0631\u0635\u062f \u062d\u064a\u0646 \u064a\u0638\u0647\u0631 \u0632\u0631 \u00ab\u062d\u0641\u0638\u00bb.', 'ok');
     api('madPing', {}).then(r => { if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); } });
   }
 
-  const findForm = () => document.querySelector(FORM) || (document.querySelector('tr.attend-row') || {closest(){return null}}).closest('form');
+  const findForm = () => { const f = document.querySelector(FORM); if (f) return f; const tr = document.querySelector('tr.attend-row'); return tr ? (tr.closest('form') || tr.closest('table')) : null; };
   const scan = () => { const f = findForm(); if (f) { attach(f); lateBtns(f); } };
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
   scan();

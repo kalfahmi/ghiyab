@@ -114,10 +114,11 @@
       const b = e.target.closest('button, input[type=submit], a');
       if (b && /حفظ/.test(b.innerText || b.value || '')) onSave();
     }, true);
+    if (form.tagName !== 'FORM') say(bar, 'الأداة تعمل ✓ – الحفظ غير متاح لهذه الحصة الآن، وسيُنسخ الرصد حين يظهر زر «حفظ».', 'ok');
     api('madPing', {}).then(r => { if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); } });
   }
 
-  const findForm = () => document.querySelector(FORM) || (document.querySelector('tr.attend-row') || {closest(){return null}}).closest('form');
+  const findForm = () => { const f = document.querySelector(FORM); if (f) return f; const tr = document.querySelector('tr.attend-row'); return tr ? (tr.closest('form') || tr.closest('table')) : null; };
   const scan = () => { const f = findForm(); if (f) { attach(f); lateBtns(f); } };
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
   scan();

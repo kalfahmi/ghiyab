@@ -3717,6 +3717,7 @@ body.dk .sl-day{border-color:#24353D} body.dk .sl-day>b{background:#1D2D35;color
 .al3-t a{color:var(--blue);font-weight:700;text-decoration:none}
 .al3-s{display:flex;gap:6px;flex-wrap:wrap}
 .al3 .tg{font-style:normal;font-size:12.5px;font-weight:800;padding:1px 9px;border-radius:10px;background:var(--redbg);color:var(--redink)}
+.rtabs{margin-top:4px}.rtabs .chip.on{background:var(--c,var(--navy));border-color:var(--c,var(--navy))}.rtabs .chip{border-inline-start:4px solid var(--c,#CBD6DC)}
 .al3>b .tg{margin-inline-start:4px}
 .al3-s .btn.sm{height:32px;font-size:13px;border-radius:9px}
 .al3 .tg.now{background:var(--orgbg);color:var(--orgink)} .al3 .tg.ok{background:var(--okbg);color:var(--okink)}
@@ -3855,10 +3856,16 @@ function refBox(c,t,rows,lineFn,note){
   return '<div class="sl-day al3 c-'+c+'"><b><span>'+t+'</span><em>'+rows.length+'</em>'+(o?'<i class="tg">بانتظار '+o+'</i>':'')+(note?'<small>'+note+'</small>':'')+'</b>'+g.map(function(L,k){if(!L.length)return '';
     return '<div class="sl-g" style="--c:'+RC[k][1]+'"><u>'+RC[k][0]+'<em>'+L.length+'</em></u>'+L.map(lineFn).join('')+'</div>';}).join('')+'</div>';
 }
+function refTabs(rows){
+  var c=STATE.rcat==null?-1:STATE.rcat,n=[0,0,0,0,0,0];rows.forEach(function(x){n[refCat(x)]++;});
+  var t=[[-1,'الكل',rows.length]].concat(RC.map(function(q,i){return [i,q[0],n[i]];}).filter(function(q){return q[2]||q[0]<5;}));
+  return '<div class="chips al2bar rtabs">'+t.map(function(q){return '<button class="chip'+(c===q[0]?' on':'')+(q[2]?'':' z')+'" style="'+(q[0]>=0?'--c:'+RC[q[0]][1]:'')+'" onclick="STATE.rcat='+q[0]+';drawRefs()">'+q[1]+'<em>'+q[2]+'</em></button>';}).join('')+'</div>';
+}
+function refPick(rows){var c=STATE.rcat==null?-1:STATE.rcat;return c<0?rows:rows.filter(function(x){return refCat(x)===c;});}
 drawRefsP=function(){
   STATE.qr=[];var L=STATE.refs||[],f=STATE.rfp||'all',o=L.filter(function(x){return x.status==='open';}).length;
   var html='<div class="chips al2bar">'+[['all','الكل',L.length],['open','بانتظار المعالجة',o],['done','تمت المعالجة',L.length-o]].map(function(t){return '<button class="chip'+(f===t[0]?' on':'')+(t[2]?'':' z')+'" onclick="STATE.rfp=\''+t[0]+'\';drawRefs()">'+t[1]+'<em>'+t[2]+'</em></button>';}).join('')+'</div>';
-  var R=L.filter(function(x){return f==='all'||x.status===f;}),out='';
+  var R=L.filter(function(x){return f==='all'||x.status===f;}),out='';html+=refTabs(R);R=refPick(R);
   out+=refBox('dep','👤 المحالون إلى الوكلاء',R.filter(function(x){return x.target==='deputy';}),function(x){return refLine(x,0,false);});
   out+=refBox('perm','🧭 المحالون إلى الموجهين الطلابيين',R.filter(function(x){return x.target==='counselor';}),function(x){return refLine(x,0,false);});
   $('view').innerHTML=html+(out||'<div class="note ok al2none">لا توجد إحالات في هذا القسم.</div>');
@@ -3867,7 +3874,7 @@ drawRefs=function(){
   var r=BOOT.user.role;if(r==='principal'||r==='admin'){drawRefsP();return;}
   var L=STATE.refs||[],f=STATE.rf||'open',o=L.filter(function(x){return x.status==='open';}).length,mine=r==='deputy'||r==='counselor';
   var html='<div class="chips al2bar">'+[['open','بانتظار المعالجة',o],['done','تمت المعالجة',L.length-o]].map(function(t){return '<button class="chip'+(f===t[0]?' on':'')+(t[2]?'':' z')+'" onclick="STATE.rf=\''+t[0]+'\';drawRefs()">'+t[1]+'<em>'+t[2]+'</em></button>';}).join('')+'</div>';
-  var rows=L.filter(function(x){return x.status===f;});STATE.refsView=rows;
+  var rows=L.filter(function(x){return x.status===f;});html+=refTabs(rows);rows=refPick(rows);STATE.refsView=rows;
   var out=refBox(f==='open'?'red':'done',f==='open'?'⏳ بانتظار المعالجة':'✓ تمت المعالجة',rows,function(x){return refLine(x,rows.indexOf(x),mine);});
   $('view').innerHTML=html+(out||'<div class="note ok al2none">'+(f==='open'?'لا توجد إحالات بانتظار المعالجة.':'لا توجد إحالات معالجة.')+'</div>');
 };

@@ -4308,5 +4308,28 @@ document.addEventListener('click',function(e){show(e);});
 var st=document.createElement('style');st.textContent='svg.zh2-tr{cursor:crosshair;touch-action:manipulation}svg.zh2-tr circle title{display:none}';document.head.appendChild(st);
 })();
 </script>
+<script>
+(function(){
+/* الرئيسية: الضغط على رقم في «الغياب/التأخر بين الحصص» يعرض أسماء الطلاب (طلب المستخدم 2026-12-19) */
+var DN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس'];
+document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.zh-hm i');if(!c||!(+c.textContent))return;
+  var g=c.parentNode,I=[].slice.call(g.querySelectorAll('i')),k=I.indexOf(c);if(k<0)return;
+  var hp=g.closest('.zh-hp'),s=0;if(hp){var P=[].slice.call(hp.parentNode.querySelectorAll('.zh-hp'));s=P.indexOf(hp);}
+  var w=Math.floor(k/7),p=k%7,lt=s===1,q={w:w,p:p,s:lt?'L':'A'};if(STATE.hdt)q.date=STATE.hdt;
+  var m=document.createElement('div');m.className='mdl';
+  m.innerHTML='<div class="box2 zh-hl"><h3>'+(lt?'المتأخرون':'الغائبون')+' عن الحصة '+(p+1)+' – يوم '+DN[w]+'</h3><div class="muted" style="margin-bottom:8px">بين الحصص، خلال آخر 4 أسابيع</div><div class="zh-hlb">جارٍ التحميل…</div><div class="row"><button class="btn sec">إغلاق</button></div></div>';
+  document.body.appendChild(m);var close=function(){m.remove();};
+  m.querySelector('.btn').onclick=close;m.onclick=function(ev){if(ev.target===m)close();};
+  call('heatList',q).then(function(r){var L=(r&&r.list)||[],b=m.querySelector('.zh-hlb');if(!b)return;
+    if(!L.length){b.innerHTML='<div class="muted">لا يوجد.</div>';return;}
+    var by={},od=[];L.forEach(function(x){if(!by[x.date]){by[x.date]=[];od.push(x.date);}by[x.date].push(x);});
+    STATE.zhHl=L;
+    b.innerHTML=od.map(function(d){return '<div class="zh-hld">'+h(hdi(d))+' <em>('+by[d].length+')</em></div>'+by[d].map(function(x){return '<div class="zh-hli" data-i="'+L.indexOf(x)+'"><span>'+h(x.name)+'</span><b>'+h(x.cls)+'</b></div>';}).join('');}).join('');
+    b.onclick=function(ev){var it=ev.target.closest('.zh-hli');if(!it)return;var x=L[+it.getAttribute('data-i')];if(x){close();go('student',x.id);}};
+  }).catch(function(er){var b=m.querySelector('.zh-hlb');if(b)b.innerHTML='<div class="muted">'+h(String(er))+'</div>';});
+});
+var st=document.createElement('style');st.textContent='.zh-hm i{cursor:pointer}.zh-hl{max-height:85vh;display:flex;flex-direction:column}.zh-hlb{overflow:auto;flex:1;min-height:60px}.zh-hld{font-weight:800;margin:10px 0 4px;color:var(--sec,#0E7C72)}.zh-hld em{font-style:normal;color:#6B7F86;font-weight:600}.zh-hli{display:flex;justify-content:space-between;gap:10px;padding:7px 8px;border-bottom:1px solid #EEF2F4;cursor:pointer;border-radius:6px}.zh-hli:hover{background:rgba(14,124,114,.07)}.zh-hli span{font-weight:700}.zh-hli b{color:#6B7F86;font-weight:600;white-space:nowrap}body.dk .zh-hli{border-color:#2a3a40}';document.head.appendChild(st);
+})();
+</script>
 </body>
 </html>

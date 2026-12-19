@@ -771,3 +771,24 @@ function lateList_($u, $p) {
   ssort_($list, function ($a, $b) { return strcmp($a['name'], $b['name']) < 0 ? -1 : 1; });
   return ['studyDay' => canRecU_($u, $date), 'list' => $list];
 }
+
+/* أسماء الطلاب خلف رقم في خريطة «الغياب/التأخر بين الحصص» بالرئيسية (طلب المستخدم 2026-12-19)
+   نفس شروط dash_: آخر 28 يوماً، الغائب يوماً كاملاً لا يُحسب، ضمن نطاق المستخدم */
+function heatList_($u, $p) {
+  $date = pdate_($p); $w = (int)($p['w'] ?? -1); $pi = (int)($p['p'] ?? -1); $st = ($p['s'] ?? 'A') === 'L' ? 'L' : 'A';
+  if ($w < 0 || $w > 4 || $pi < 0 || $pi > 6) err_('خانة غير صحيحة');
+  $sc = []; foreach (scope_($u) as $k) $sc[$k] = 1;
+  $stu = []; foreach (students_() as $s) if (isset($sc[$s->classKey])) $stu[$s->id] = $s;
+  $hs = addDays_($date, -28);
+  $dayAbs = []; foreach (read_('Daily') as $r) if ($r->status === 'A' && strcmp($r->date, $hs) >= 0) $dayAbs[$r->date . '|' . $r->studentId] = 1;
+  foreach (fdOn_($date) as $id => $fk) $dayAbs[$date . '|' . $id] = 1;
+  $out = [];
+  foreach (read_('Periods') as $r) {
+    if ($r->status !== $st || strcmp($r->date, $hs) < 0 || !isset($stu[$r->studentId]) || isset($dayAbs[$r->date . '|' . $r->studentId])) continue;
+    if (wday_($r->date) !== $w || (int)num_($r->period) - 1 !== $pi) continue;
+    $s = $stu[$r->studentId];
+    $out[] = ['id' => $s->id, 'name' => $s->name, 'cls' => classInfo_($s->classKey)['label'], 'date' => $r->date];
+  }
+  ssort_($out, function ($a, $b) { $c = strcmp($b['date'], $a['date']); return $c ?: strcmp($a['name'], $b['name']); });
+  return ['list' => $out];
+}

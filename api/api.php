@@ -46,7 +46,7 @@ function api($token, $action, $p) {
     if ($action === 'pfLookup') return pfLookup_($p);
     if ($action === 'pfSubmit') return pfSubmit_($p);
     $isKey = is_string($token) && strpos($token, 'gk_') === 0;
-    if ($isKey && !in_array($action, MAD_ACTIONS, true)) return ['error' => 'AUTH'];
+    if ($isKey && !in_array($action, MAD_ACTIONS, true)) return ['error' => 'هذه الميزة غير متاحة في تطبيق الغياب بعد (يحتاج تحديثاً)'];
     if (!$isKey && in_array($action, MAD_ACTIONS, true) && $action !== 'madPing') return ['error' => 'هذا الإجراء لإضافة مدرستي فقط'];
     $user = $isKey ? madAuth_($token) : auth_($token);
     if (!$user) return ['error' => 'AUTH'];

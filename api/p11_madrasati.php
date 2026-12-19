@@ -151,6 +151,9 @@ function madPush_($u, $p) {
     elseif ($st === 'L' || ($cur[$sid] ?? '') === 'L') $late[] = $sid;   // التأخر يُحفظ في التطبيق فقط
     elseif (($cur[$sid] ?? '') === 'E') $exc[] = $sid;
   }
+  /* الغائب يومياً الذي لم يُطابَق اسمه مع مدرستي يبقى غائباً أيضاً (لا يتحول إلى «متأخر») */
+  $inA = array_flip($absent); $inE = array_flip($exc);
+  foreach ($dA as $sid => $_) if (!isset($inA[$sid]) && !isset($inE[$sid])) { if (($cur[$sid] ?? '') === 'E') $exc[] = $sid; else $absent[] = $sid; }
   $next = []; foreach ($absent as $id) $next[$id] = 'A'; foreach ($late as $id) $next[$id] = 'L'; foreach ($exc as $id) $next[$id] = 'E';
   $same = $had && count($next) === count($cur) && !array_diff_assoc($next, $cur);
   $label = classInfo_($k)['label'];

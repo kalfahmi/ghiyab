@@ -41,6 +41,18 @@ textarea.in{min-height:90px;resize:vertical}
 .pl input{width:22px;height:22px;flex:0 0 auto;margin:2px 0 0}
 .hide{display:none}
 .bad{border-color:var(--red)!important}
+.btn.red{background:#C62828}
+.fl{border:1.5px dashed #9FB3BD;border-radius:12px;padding:14px;text-align:center;background:#F8FBFC}
+.fl input{width:100%;font:inherit;font-size:15px}
+.fl .st{margin-top:6px;font-weight:700;color:var(--green)}
+.decl{border:1.5px solid var(--line);border-radius:12px;padding:14px;line-height:1.9;font-weight:700;background:#F8FBFC}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.kp div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.kp b{display:block;font-size:26px;font-weight:800}
+.kp span{font-size:14px;color:var(--muted);font-weight:700}
+.vl{margin-top:8px;border-top:1px solid var(--line)}
+.vl div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #EEF2F4;font-size:15px}
+.conf{background:#FDECEC;border-radius:12px;padding:14px;margin-top:14px;color:#7A1C1C;font-weight:700;line-height:1.7}
 </style>
 </head>
 <body>
@@ -50,7 +62,7 @@ textarea.in{min-height:90px;resize:vertical}
   <div id="v"></div>
 </div>
 <script>
-var API='../api/api.php',D=null,ID='',W={},A={},STEP=-1;
+var API='../api/api.php',D=null,ID='',W={},A={},FILES={},STEP=-1;
 function $(i){return document.getElementById(i);}
 function h(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function dg(s){return String(s||'').replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).replace(/[۰-۹]/g,function(d){return d.charCodeAt(0)-1776;});}
@@ -58,7 +70,10 @@ function call(action,p){return fetch(API,{method:'POST',headers:{'Content-Type':
 function hj(d){try{return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(new Date(d+'T12:00:00'));}catch(e){return d;}}
 function err(m){var e=$('er');if(!e)return;e.textContent=m;e.style.display=m?'block':'none';if(m)e.scrollIntoView({block:'center',behavior:'smooth'});}
 function save(){try{localStorage.setItem('pf_'+ID,JSON.stringify({w:W,a:A}));}catch(e){}}
-function bar(){var b=$('stepbar');if(STEP<0){b.className='steps hide';return;}b.className='steps';b.innerHTML=D.sections.map(function(s,i){return '<i class="'+(i<=STEP?'d':'')+'"></i>';}).join('');}
+function NS(){return D.sections.length+2;}
+function bar(){var b=$('stepbar');if(STEP<0){b.className='steps hide';return;}b.className='steps';var o='';for(var i=0;i<NS();i++)o+='<i class="'+(i<=STEP?'d':'')+'"></i>';b.innerHTML=o;}
+function isPage(f){return f[2]==='pledge'||f[2]==='ack';}
+function reqd(f){return !!(f[5]||(f[7]&&A[f[7][0]]===f[7][1]));}
 
 function home(){
   STEP=-1;bar();$('ttl').textContent='تحديث بيانات الطالب';
@@ -75,7 +90,7 @@ function look(){
     if(r.school)$('sch').textContent=r.school;
     if(r.closed){$('v').innerHTML='<div class="c"><div class="warn">تعبئة البيانات مغلقة حالياً.<br>للاستفسار تواصل مع المدرسة.</div></div>';return;}
     if(r.error){err(r.error);return;}
-    D=r;ID=v;
+    D=r;ID=v;FILES={};
     if(r.done){showDone(r.done);return;}
     try{var s=JSON.parse(localStorage.getItem('pf_'+ID)||'null');if(s){W=s.w||{};A=s.a||{};}}catch(e){}
     who();
@@ -109,41 +124,102 @@ function who(){
 }
 function shown(f){if(!f[4])return true;var v=A[f[4][0]]||'';return Array.isArray(f[4][1])?f[4][1].indexOf(v)>=0:v===f[4][1];}
 function field(f){
-  var k=f[0],v=A[k]||'',rq=f[5]?' <span class="rq">*</span>':'',x='';
-  if(f[2]==='choice')x='<div class="opts'+(f[3].length===2?' two':'')+'" data-k="'+k+'">'+f[3].map(function(o){return '<button type="button" data-v="'+h(o)+'" class="'+(v===o?'on':'')+'">'+h(o)+'</button>';}).join('')+'</div>';
+  var k=f[0],v=A[k]||'',rq=' <span class="rq" id="rq_'+k+'"'+(reqd(f)?'':' style="display:none"')+'>*</span>',x='';
+  if(isPage(f))return '';
+  if(f[2]==='file')x='<div class="fl"><input type="file" data-f="'+k+'" accept="image/*,application/pdf"><div class="st" id="fs_'+k+'">'+(FILES[k]?'✓ تم إرفاق: '+h(FILES[k].name):'')+'</div><div class="muted">صورة أو ملف PDF، بحد أقصى 6 ميجابايت</div></div>';
+  else if(f[2]==='choice'&&f[3].length>8)x='<select class="in" data-k="'+k+'"><option value="">اختر…</option>'+f[3].map(function(o){return '<option'+(v===o?' selected':'')+'>'+h(o)+'</option>';}).join('')+'</select>';
+  else if(f[2]==='choice')x='<div class="opts'+(f[3].length===2?' two':'')+'" data-k="'+k+'">'+f[3].map(function(o){return '<button type="button" data-v="'+h(o)+'" class="'+(v===o?'on':'')+'">'+h(o)+'</button>';}).join('')+'</div>';
   else if(f[2]==='textarea')x='<textarea class="in" data-k="'+k+'" maxlength="1000">'+h(v)+'</textarea>';
   else if(f[2]==='pledge')return '<label class="pl" id="w_'+k+'"><input type="checkbox" data-k="'+k+'"'+(v?' checked':'')+'><span>'+h(f[1])+rq+'</span></label>';
-  else x='<input class="in" data-k="'+k+'" value="'+h(v)+'"'+(f[2]==='phone'?' inputmode="tel" maxlength="10" placeholder="05xxxxxxxx" style="direction:ltr;text-align:right"':f[2]==='number'?' inputmode="numeric" maxlength="2"':' maxlength="200"')+'>';
+  else x='<input class="in" data-k="'+k+'" value="'+h(v)+'"'+(f[2]==='phone'?' inputmode="tel" maxlength="10" placeholder="05xxxxxxxx" style="direction:ltr;text-align:right"':f[2]==='number'?' inputmode="numeric" pattern="[0-9]*" maxlength="2" data-num="1"':' maxlength="200"')+'>';
   return '<div id="w_'+k+'" class="'+(shown(f)?'':'hide')+'"><label class="q">'+h(f[1])+rq+'</label>'+x+'</div>';
 }
 function step(i){
   STEP=i;bar();var S=D.sections[i],last=i===D.sections.length-1;
-  $('ttl').textContent=(i+1)+' من '+D.sections.length+' · '+S.t;
+  $('ttl').textContent=(i+1)+' من '+NS()+' · '+S.t;
   $('v').innerHTML='<div class="c"><h2>'+h(S.t)+'</h2><div class="muted">'+h(D.name)+'</div>'+S.f.map(field).join('')+
-    '<div class="row"><button class="btn sec" id="pv">السابق</button><button class="btn" id="nx">'+(last?'إرسال البيانات':'التالي')+'</button></div><div id="er" class="err"></div></div>';
+    '<div class="row"><button class="btn sec" id="pv">السابق</button><button class="btn" id="nx">التالي</button></div><div id="er" class="err"></div></div>';
   window.scrollTo(0,0);
   var box=$('v');
   Array.prototype.forEach.call(box.querySelectorAll('.opts'),function(g){Array.prototype.forEach.call(g.children,function(b){b.addEventListener('click',function(){A[g.dataset.k]=b.dataset.v;Array.prototype.forEach.call(g.children,function(x){x.classList.toggle('on',x===b);});g.classList.remove('bad');refresh(S);save();});});});
-  Array.prototype.forEach.call(box.querySelectorAll('input.in,textarea.in'),function(e){e.addEventListener('input',function(){A[e.dataset.k]=e.value;e.classList.remove('bad');save();});});
+  Array.prototype.forEach.call(box.querySelectorAll('input.in,textarea.in'),function(e){e.addEventListener('input',function(){if(e.dataset.num){var c=dg(e.value).replace(/\D/g,'');if(c!==e.value)e.value=c;}A[e.dataset.k]=e.value;e.classList.remove('bad');refresh(S);save();});});
+  Array.prototype.forEach.call(box.querySelectorAll('select.in'),function(e){e.addEventListener('change',function(){A[e.dataset.k]=e.value;e.classList.remove('bad');refresh(S);save();});});
+  Array.prototype.forEach.call(box.querySelectorAll('input[type=file]'),function(e){e.addEventListener('change',function(){var k=e.dataset.f,st=$('fs_'+k),fl=e.files[0];if(!fl){delete FILES[k];st.textContent='';return;}st.style.color='';st.textContent='جارٍ تجهيز الملف…';readFile(fl).then(function(o){FILES[k]=o;st.style.color='';st.textContent='✓ تم إرفاق: '+o.name;e.closest('.fl').classList.remove('bad');}).catch(function(m){delete FILES[k];e.value='';st.style.color='#C62828';st.textContent=m;});});});
   Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'),function(e){e.addEventListener('change',function(){A[e.dataset.k]=e.checked?'1':'';save();});});
   $('pv').addEventListener('click',function(){if(i===0)who();else step(i-1);});
-  $('nx').addEventListener('click',function(){if(!check(S))return;if(last)send();else step(i+1);});
+  $('nx').addEventListener('click',function(){if(!check(S))return;if(last)declare();else step(i+1);});
 }
-function refresh(S){S.f.forEach(function(f){var w=$('w_'+f[0]);if(w&&f[2]!=='pledge')w.className=shown(f)?'':'hide';});}
+function refresh(S){S.f.forEach(function(f){var w=$('w_'+f[0]);if(w&&!isPage(f))w.className=shown(f)?'':'hide';var r=$('rq_'+f[0]);if(r)r.style.display=reqd(f)?'':'none';});}
 function check(S){
-  for(var j=0;j<S.f.length;j++){var f=S.f[j],k=f[0];if(!shown(f))continue;var v=String(A[k]||'').trim(),el=document.querySelector('[data-k="'+k+'"]');
+  for(var j=0;j<S.f.length;j++){var f=S.f[j],k=f[0];if(!shown(f)||isPage(f))continue;var v=String(A[k]||'').trim(),el=document.querySelector('[data-k="'+k+'"]');
+    if(f[2]==='file'){if(reqd(f)&&!FILES[k]){var fe=document.querySelector('[data-f="'+k+'"]');mark(fe&&fe.closest('.fl'));return err('أرفق: '+f[1]);}continue;}
     if(f[2]==='phone'&&v){v=dg(v).replace(/\D/g,'');A[k]=v;if(!/^05\d{8}$/.test(v)){mark(el);return err('رقم الجوال غير صحيح: '+f[1]);}}
     if(f[2]==='number'&&v){v=dg(v).replace(/\D/g,'');A[k]=v;if(!v){mark(el);return err('اكتب رقماً: '+f[1]);}}
-    if(f[5]&&!v){mark(el);return err(f[2]==='pledge'?'يجب الإقرار بصحة البيانات':'أكمل: '+f[1]);}}
+    if(reqd(f)&&!v){mark(el);return err('أكمل: '+f[1]);}
+    if(k==='kPhone'&&v&&dg(A.gPhone||'').replace(/\D/g,'')===v){mark(el);return err('رقم جوال القريب يجب أن يختلف عن رقم جوال ولي الأمر، اكتب رقماً آخر');}}
   err('');return true;
 }
 function mark(el){if(el)el.classList.add('bad');}
+function readFile(fl){return new Promise(function(res,rej){
+  if(!/^image\/|^application\/pdf$/.test(fl.type))return rej('الملف يجب أن يكون صورة أو PDF');
+  var fr=new FileReader();fr.onerror=function(){rej('تعذّرت قراءة الملف، اختره مرة أخرى');};
+  if(fl.type==='application/pdf'){if(fl.size>6e6)return rej('حجم الملف أكبر من 6 ميجابايت');fr.onload=function(){res({name:fl.name,mime:fl.type,data:String(fr.result).split(',')[1]});};fr.readAsDataURL(fl);return;}
+  fr.onload=function(){var im=new Image();im.onload=function(){var m=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*m);c.height=Math.round(im.height*m);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res({name:fl.name.replace(/\.[^.]+$/,'')+'.jpg',mime:'image/jpeg',data:c.toDataURL('image/jpeg',0.82).split(',')[1]});};im.onerror=function(){rej('تعذّرت قراءة الصورة');};im.src=fr.result;};
+  fr.readAsDataURL(fl);});}
+function pf(k){var r=null;D.sections.forEach(function(S){S.f.forEach(function(f){if(f[0]===k)r=f;});});return r;}
+/* صفحة الإقرار بصحة البيانات: يقر فيكمل، أو لا يقر فتُلغى البيانات بعد التأكيد (طلب المستخدم 2026-12-19) */
+function declare(){
+  STEP=D.sections.length;bar();var pl=pf('pledge');
+  $('ttl').textContent=(STEP+1)+' من '+NS()+' · الإقرار';
+  $('v').innerHTML='<div class="c"><h2>الإقرار بصحة البيانات</h2><div class="muted">'+h(D.name)+'</div>'+
+    '<div class="decl" style="margin-top:12px">أنا '+h(W.fillerName||'')+' ('+h(W.filler==='أخرى'?W.fillerOther:W.filler)+')، '+h(pl?pl[1]:'أقر بصحة البيانات')+'.</div>'+
+    '<button class="btn" id="yes">✓ أقر بصحة البيانات</button><button class="btn red" id="no">✕ لا أقر</button><button class="btn sec" id="pv">السابق</button><div id="cf"></div></div>';
+  window.scrollTo(0,0);
+  $('pv').addEventListener('click',function(){step(D.sections.length-1);});
+  $('yes').addEventListener('click',function(){A.pledge='1';save();summary();});
+  $('no').addEventListener('click',function(){
+    $('cf').innerHTML='<div class="conf">هل أنت متأكد؟ عند عدم الإقرار تُلغى جميع البيانات التي أدخلتها ولا تُرسل إلى المدرسة.<div class="row"><button class="btn red" id="cy">نعم، ألغِ البيانات</button><button class="btn sec" id="cn">رجوع</button></div></div>';
+    $('cf').scrollIntoView({block:'center',behavior:'smooth'});
+    $('cn').addEventListener('click',function(){$('cf').innerHTML='';});
+    $('cy').addEventListener('click',cancelAll);
+  });
+}
+function cancelAll(){
+  try{localStorage.removeItem('pf_'+ID);}catch(e){}
+  A={};W={};FILES={};STEP=-1;bar();$('ttl').textContent='تحديث بيانات الطالب';
+  $('v').innerHTML=stuCard()+'<div class="c"><div class="warn">أُلغيت التعبئة<br><span style="font-weight:500;font-size:15.5px">لم تُحفظ أي بيانات ولم يُرسل شيء إلى المدرسة.</span></div><button class="btn" id="re">البدء من جديد</button></div>';
+  window.scrollTo(0,0);$('re').addEventListener('click',home);
+}
+/* الصفحة الأخيرة: ملخص المواظبة والسلوك ويقر ولي الأمر بالاطلاع عليه */
+function summary(){
+  STEP=D.sections.length+1;bar();
+  $('ttl').textContent=(STEP+1)+' من '+NS()+' · المواظبة والسلوك';
+  $('v').innerHTML='<div class="c"><h2>ملخص المواظبة والسلوك</h2><div class="muted">جارٍ التحميل…</div></div>';
+  window.scrollTo(0,0);
+  call('pfSummary',{id:ID}).then(function(r){
+    if(r.done){showDone(r.done);return;}
+    if(r.closed){$('v').innerHTML='<div class="c"><div class="warn">تعبئة البيانات مغلقة حالياً.</div></div>';return;}
+    if(r.error||!r.sum){$('v').innerHTML='<div class="c"><h2>ملخص المواظبة والسلوك</h2><div class="err" style="display:block">'+h(r.error||'تعذّر التحميل')+'</div><button class="btn" id="rt">إعادة المحاولة</button><button class="btn sec" id="pv">السابق</button></div>';$('rt').addEventListener('click',summary);$('pv').addEventListener('click',declare);return;}
+    var m=r.sum,ak=pf('ackSum');
+    var kp='<div class="kp"><div><b style="color:#C62828">'+m.a+'</b><span>غياب بدون عذر (يوم)</span></div><div><b style="color:#2B7BBF">'+m.e+'</b><span>غياب بعذر (يوم)</span></div><div><b style="color:#D98A1B">'+m.l+'</b><span>تأخر صباحي (يوم)</span></div><div><b style="color:#6A4BA8">'+m.vn+'</b><span>مخالفات سلوكية</span></div>'+
+      (m.att!==null&&m.att!==undefined?'<div><b style="color:#2E9C6A">'+m.att+'<small style="font-size:14px"> من 100</small></b><span>درجة المواظبة</span></div>':'')+'<div><b style="color:#2E9C6A">'+m.beh+'<small style="font-size:14px"> من 100</small></b><span>درجة السلوك</span></div></div>';
+    var vl=m.v.length?'<div class="vl">'+m.v.map(function(x){return '<div><span>'+h(x.t)+' <span class="muted">(الدرجة '+x.deg+')</span></span><span class="muted" style="white-space:nowrap">'+h(hj(x.d))+'</span></div>';}).join('')+'</div>':'<div class="muted" style="margin-top:8px">لا توجد مخالفات سلوكية مسجلة ✓</div>';
+    $('v').innerHTML='<div class="c"><h2>ملخص المواظبة والسلوك</h2><div class="muted">'+h(D.name)+' · من '+h(hj(m.from))+' إلى '+h(hj(m.to))+'</div>'+kp+
+      '<label class="q" style="margin-top:18px">المخالفات السلوكية</label>'+vl+
+      '<label class="pl" id="w_ackSum"><input type="checkbox" id="ack"'+(A.ackSum?' checked':'')+'><span>'+h(ak?ak[1]:'اطلعت على ملخص المواظبة والسلوك')+' <span class="rq">*</span></span></label>'+
+      '<div class="muted" style="margin-top:8px">للاستفسار عن أي بند تواصل مع المدرسة.</div>'+
+      '<div class="row"><button class="btn sec" id="pv">السابق</button><button class="btn" id="nx">إرسال البيانات</button></div><div id="er" class="err"></div></div>';
+    $('ack').addEventListener('change',function(){A.ackSum=this.checked?'1':'';save();$('w_ackSum').classList.remove('bad');});
+    $('pv').addEventListener('click',declare);
+    $('nx').addEventListener('click',function(){if(!A.ackSum){mark($('w_ackSum'));return err('يجب الإقرار بالاطلاع على ملخص المواظبة والسلوك');}send();});
+  });
+}
 function send(){
   var b=$('nx');b.disabled=true;b.textContent='جارٍ الإرسال…';
-  var a={};D.sections.forEach(function(S){S.f.forEach(function(f){if(shown(f)&&A[f[0]])a[f[0]]=A[f[0]];});});
-  call('pfSubmit',{id:ID,filler:W.filler,fillerOther:W.fillerOther,fillerName:W.fillerName,fillerPhone:W.fillerPhone,a:a}).then(function(r){
+  var a={},fs={};D.sections.forEach(function(S){S.f.forEach(function(f){if(!shown(f))return;if(f[2]==='file'){if(FILES[f[0]])fs[f[0]]=FILES[f[0]];return;}if(A[f[0]])a[f[0]]=A[f[0]];});});
+  call('pfSubmit',{id:ID,filler:W.filler,fillerOther:W.fillerOther,fillerName:W.fillerName,fillerPhone:W.fillerPhone,a:a,files:fs}).then(function(r){
     if(r.error){b.disabled=false;b.textContent='إرسال البيانات';err(r.error);return;}
-    try{localStorage.removeItem('pf_'+ID);}catch(e){}
+    try{localStorage.removeItem('pf_'+ID);}catch(e){}FILES={};
     if(r.done){showDone(r.done);return;}
     STEP=-1;bar();$('ttl').textContent='تحديث بيانات الطالب';
     $('v').innerHTML=stuCard()+'<div class="c"><div class="ok">✓ وصلت البيانات إلى المدرسة<br>شكراً لتعاونكم</div></div>';

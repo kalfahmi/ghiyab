@@ -9,13 +9,15 @@ const SI_YN = ['نعم', 'لا'];
 const SI_EDU = ['غير متعلم', 'ابتدائي', 'متوسط', 'ثانوي', 'دبلوم', 'بكالوريوس', 'ماجستير', 'دكتوراه'];
 const SI_REL = ['الأب', 'الأم', 'أخ/أخت', 'جد/جدة', 'أخرى'];
 const SI_FILLERS = ['الأب', 'الأم', 'الوصي', 'أخرى'];
+const SI_NATS = ['سعودي', 'يمني', 'ميانمار (برماوي)', 'باكستاني', 'فلسطيني', 'سوداني', 'مصري', 'سوري', 'أردني', 'بنغلاديشي', 'أفغاني', 'هندي', 'إندونيسي', 'إريتري', 'إثيوبي', 'تشادي', 'نيجيري', 'صومالي', 'أخرى'];
 const SI_HOODS = ['الأمير عبدالمجيد', 'الاجاويد', 'الشفا', 'السنابل', 'العدل', 'أخرى'];
 
 /* الأسئلة: [المفتاح، النص، النوع، الخيارات، شرط الظهور [مفتاح، قيمة أو قائمة قيم]، مطلوب] */
 function siSections_() {
   return [
     ['t' => 'التواصل', 'f' => [
-      ['nat', 'جنسية الطالب', 'text', null, null, 1],
+      ['nat', 'جنسية الطالب', 'choice', SI_NATS, null, 1],
+      ['natOther', 'اذكر الجنسية', 'text', null, ['nat', 'أخرى'], 1],
       ['gName', 'اسم ولي الأمر', 'text', null, null, 1],
       ['gPhone', 'رقم جوال ولي الأمر', 'phone', null, null, 1],
       ['gRel', 'صلة القرابة بالطالب', 'choice', SI_REL, null, 1],
@@ -29,7 +31,7 @@ function siSections_() {
       ['weak', 'هل مستوى الطالب ضعيف؟', 'choice', SI_YN, null, 1],
       ['weakSubj', 'ما أبرز مواد الضعف؟', 'text', null, ['weak', 'نعم'], 1],
       ['mawhiba', 'هل الطالب مسجل في موهبة؟', 'choice', SI_YN, null, 1],
-      ['talent', 'بماذا يبدع الطالب أو يتميز؟', 'text', null, null, 0],
+      ['talent', 'بماذا يبدع الطالب أو يتميز؟', 'text', null, null, 0, null, ['mawhiba', 'نعم']], // إلزامي إذا كان مسجلاً في موهبة
     ]],
     ['t' => 'الوضع المادي', 'f' => [
       ['income', 'مستوى دخل الأسرة الاقتصادي', 'choice', ['عالي', 'متوسط', 'ضعيف'], null, 1],
@@ -56,9 +58,12 @@ function siSections_() {
       ['livesWith', 'مع من يعيش الطالب؟', 'choice', ['الأبوين معاً', 'الأم', 'الأب', 'أحد الأقارب'], null, 1],
       ['famSize', 'كم عدد أفراد الأسرة؟', 'number', null, null, 1],
       ['parents', 'الحالة الاجتماعية للوالدين', 'choice', ['مستقران', 'منفصلان', 'توفي أحدهما'], null, 1],
-      ['custody', 'لمن الحضانة؟ (سيُطلب إثبات الحضانة)', 'choice', ['الأم', 'الأب', 'أخرى'], ['parents', 'منفصلان'], 1],
-      ['tchOrphan', 'هل الطالب من أبناء المعلمين أو المعلمات المتوفين؟ (سيُطلب إثبات شهادة الوفاة)', 'choice', SI_YN, null, 1],
-      ['martyr', 'هل الطالب من أبناء شهداء الواجب؟ (سيُطلب إثبات شهادة الوفاة)', 'choice', SI_YN, null, 1],
+      ['custody', 'لمن الحضانة؟', 'choice', ['الأم', 'الأب', 'أخرى'], ['parents', 'منفصلان'], 1],
+      ['custodyDoc', 'إرفاق إثبات الحضانة (صورة أو PDF)', 'file', null, ['parents', 'منفصلان'], 1],
+      ['tchOrphan', 'هل الطالب من أبناء المعلمين أو المعلمات المتوفين؟', 'choice', SI_YN, null, 1],
+      ['deathDoc', 'إرفاق شهادة الوفاة (صورة أو PDF)', 'file', null, ['tchOrphan', 'نعم'], 1],
+      ['martyr', 'هل الطالب من أبناء شهداء الواجب؟', 'choice', SI_YN, null, 1],
+      ['martyrDoc', 'إرفاق شهادة الوفاة (صورة أو PDF)', 'file', null, ['martyr', 'نعم'], 1],
     ]],
     ['t' => 'الوالدان والموافقات', 'f' => [
       ['fWork', 'هل الأب يعمل؟', 'choice', SI_YN, null, 1],
@@ -70,17 +75,23 @@ function siSections_() {
       ['photo', 'هل توافق على نشر صورة ابنكم في موقع المدرسة الرسمي أو حسابات التواصل الخاصة بالمدرسة خلال المناسبات والاحتفالات؟', 'choice', SI_YN, null, 1],
       ['msg', 'رسالة ولي الأمر للمدرسة', 'textarea', null, null, 0],
       ['pledge', 'أقر بصحة البيانات وأتعهد بتعديلها وفق ما يستجد على الطالب', 'pledge', null, null, 1],
+      ['ackSum', 'اطلعت على ملخص المواظبة والسلوك لابني', 'ack', null, null, 1],
     ]],
   ];
 }
 /* عناوين قصيرة لعرض البيانات داخل التطبيق والتصدير */
-const SI_SHORT = ['nat' => 'الجنسية', 'gName' => 'ولي الأمر', 'gPhone' => 'جوال ولي الأمر', 'gRel' => 'صلته بالطالب', 'kName' => 'قريب للطوارئ', 'kRel' => 'صلة القريب', 'kPhone' => 'جوال القريب',
+const SI_SHORT = ['nat' => 'الجنسية', 'natOther' => 'الجنسية (أخرى)', 'custodyDoc' => 'إثبات الحضانة', 'deathDoc' => 'شهادة الوفاة', 'martyrDoc' => 'شهادة وفاة الشهيد', 'gName' => 'ولي الأمر', 'gPhone' => 'جوال ولي الأمر', 'gRel' => 'صلته بالطالب', 'kName' => 'قريب للطوارئ', 'kRel' => 'صلة القريب', 'kPhone' => 'جوال القريب',
   'ld' => 'صعوبات تعليمية', 'rep' => 'دور ثانٍ سابقاً', 'weak' => 'مستوى ضعيف', 'weakSubj' => 'مواد الضعف', 'mawhiba' => 'مسجل في موهبة', 'talent' => 'يتميز في',
   'income' => 'دخل الأسرة', 'incSrc' => 'مصدر الدخل', 'dependents' => 'عدد من يعولهم العائل', 'needy' => 'محتاج مادياً', 'takaful' => 'مكافأة تكافل', 'moeAid' => 'مكافأة وزارة التعليم',
   'health' => 'الحالة الصحية', 'disease' => 'المرض أو الإعاقة', 'surg' => 'عمليات جراحية (3 سنوات)', 'surgWhat' => 'العمليات', 'psych' => 'مشكلة نفسية', 'psychWhat' => 'المشكلة النفسية', 'care' => 'يحتاج رعاية أو إرشاداً', 'careWhat' => 'المشكلة',
   'hood' => 'الحي', 'hoodOther' => 'الحي (آخر)', 'house' => 'ملكية السكن', 'livesWith' => 'يعيش مع', 'famSize' => 'عدد أفراد الأسرة', 'parents' => 'حالة الوالدين', 'custody' => 'الحضانة', 'tchOrphan' => 'من أبناء المعلمين المتوفين', 'martyr' => 'من أبناء شهداء الواجب',
-  'fWork' => 'الأب يعمل', 'fWhere' => 'عمل الأب', 'fEdu' => 'تعليم الأب', 'mWork' => 'الأم تعمل', 'mWhere' => 'عمل الأم', 'mEdu' => 'تعليم الأم', 'photo' => 'موافقة نشر الصور', 'msg' => 'رسالة ولي الأمر', 'pledge' => 'الإقرار'];
+  'fWork' => 'الأب يعمل', 'fWhere' => 'عمل الأب', 'fEdu' => 'تعليم الأب', 'mWork' => 'الأم تعمل', 'mWhere' => 'عمل الأم', 'mEdu' => 'تعليم الأم', 'photo' => 'موافقة نشر الصور', 'msg' => 'رسالة ولي الأمر', 'pledge' => 'الإقرار', 'ackSum' => 'الاطلاع على المواظبة والسلوك'];
 function siSectionsShort_() { $o = siSections_(); foreach ($o as &$s) foreach ($s['f'] as &$f) $f[6] = SI_SHORT[$f[0]] ?? $f[1]; return $o; }
+/* قواعد مشتركة: إلزامي بشرط، وجوال القريب غير جوال ولي الأمر */
+function siRules_($a, $F) {
+  foreach ($F as $k => $f) if (!empty($f[7]) && ($a[$f[7][0]] ?? '') === $f[7][1] && ($a[$k] ?? '') === '') err_('أكمل: ' . $f[1]);
+  if (!empty($a['kPhone']) && !empty($a['gPhone']) && $a['kPhone'] === $a['gPhone']) err_('رقم جوال القريب يجب أن يختلف عن رقم جوال ولي الأمر');
+}
 function siFields_() { $o = []; foreach (siSections_() as $s) foreach ($s['f'] as $f) $o[$f[0]] = $f; return $o; }
 function siShown_($f, $a) {
   if (!$f[4]) return true;
@@ -125,6 +136,33 @@ function pfLookup_($p) {
   $out['sections'] = siSections_(); $out['fillers'] = SI_FILLERS;
   return $out;
 }
+/* ملخص المواظبة والسلوك لولي الأمر (طلب المستخدم 2026-12-19): أعداد فقط ومخالفات السلوك، من بداية العام الدراسي */
+function siSummary_($s) {
+  $S = settings_(); $ts = terms_($S); $t = today_();
+  $sd = []; foreach (studyDays_(dataStart_($S, $ts), $t) as $d) $sd[$d] = 1;
+  $A = []; $E = []; $L = [];
+  foreach (read_('Daily') as $r) {
+    if ($r->studentId !== $s->id || !isset($sd[$r->date])) continue;
+    if ($r->status === 'A') $A[$r->date] = 1; elseif ($r->status === 'E') $E[$r->date] = 1; elseif ($r->status === 'L') $L[$r->date] = 1;
+  }
+  $v = []; foreach (behRecs_()[$s->id] ?? [] as $x) $v[] = ['d' => $x['date'], 't' => $x['t'], 'deg' => $x['deg']];
+  usort($v, function ($a, $b) { return strcmp($b['d'], $a['d']); });
+  $sc = behScores_()[$s->id] ?? null;
+  return ['a' => count($A), 'e' => count($E), 'l' => count($L), 'att' => (int)$s->grade >= 3 ? max(0, 100 - count($A)) : null,
+    'beh' => $sc ? $sc['t'] : SC_BASE + SC_POS, 'v' => array_slice($v, 0, 15), 'vn' => count($v), 'from' => dataStart_($S, $ts), 'to' => $t];
+}
+function siSumTxt_($m) { return 'غياب بدون عذر ' . $m['a'] . '، بعذر ' . $m['e'] . '، تأخر ' . $m['l'] . '، مخالفات ' . $m['vn'] . ($m['att'] !== null ? '، المواظبة ' . $m['att'] : '') . '، السلوك ' . $m['beh'] . ' – ' . fmtNow_('Y-m-d H:i'); }
+function pfSummary_($p) {
+  if (!siOpen_()) return ['closed' => 1];
+  siRate_('F', 8, 900, false);
+  siRate_('L', 40, 900);
+  $id = siId_($p['id'] ?? '');
+  $s = siStudent_($id);
+  if (!$s) err_('رقم الهوية غير صحيح');
+  $r = siRec_($id);
+  if ($r && $r->reopen !== '1') return ['done' => ['by' => siFillerTxt_($r), 'at' => sl_($r->at, 0, 10)]];
+  return ['sum' => siSummary_($s)];
+}
 function pfSubmit_($p) {
   if (!siOpen_()) err_('التعبئة مغلقة حالياً');
   siRate_('S', 10, 900);
@@ -142,20 +180,23 @@ function pfSubmit_($p) {
   if ($fName === '') err_('اكتب اسمك');
   if (!preg_match('/^05\d{8}$/', $fPhone)) err_('رقم الجوال يبدأ بـ 05 ويتكون من 10 أرقام');
   $in = is_array($p['a'] ?? null) ? $p['a'] : [];
-  $a = [];
+  $a = []; $ups = [];
   foreach (siFields_() as $k => $f) {
-    $v = $f[2] === 'pledge' ? (!empty($in[$k]) ? 'أقر بصحتها' : '') : siClean_(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : '', $f[2] === 'textarea' ? 1000 : 200);
+    $v = $f[2] === 'pledge' ? (!empty($in[$k]) ? 'أقر بصحتها' : '') : ($f[2] === 'ack' ? (!empty($in[$k]) ? 'اطلع عليه (' . siSumTxt_(siSummary_($s)) . ')' : '') : siClean_(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : '', $f[2] === 'textarea' ? 1000 : 200));
     if (!siShown_($f, $a)) continue;
+    if ($f[2] === 'file') { $up = siFileIn_($p['files'][$k] ?? null); if (!$up && $f[5]) err_('أرفق: ' . $f[1]); if ($up) { $ups[$k] = $up; $a[$k] = 'new'; } continue; }
     if ($f[2] === 'choice' && $v !== '' && !in_array($v, $f[3], true)) err_('اختيار غير صالح: ' . $f[1]);
     if ($f[2] === 'phone' && $v !== '') { $v = siId_($v); if (!preg_match('/^05\d{8}$/', $v)) err_('رقم الجوال غير صحيح: ' . $f[1]); }
     if ($f[2] === 'number' && $v !== '') { $v = siId_($v); if ($v === '' || (int)$v > 40) err_('اكتب رقماً صحيحاً: ' . $f[1]); }
-    if ($f[5] && $v === '') err_($f[2] === 'pledge' ? 'يجب الإقرار بصحة البيانات' : 'أكمل: ' . $f[1]);
+    if ($f[5] && $v === '') err_($f[2] === 'pledge' ? 'يجب الإقرار بصحة البيانات' : ($f[2] === 'ack' ? 'يجب الإقرار بالاطلاع على ملخص المواظبة والسلوك' : 'أكمل: ' . $f[1]));
     if ($v !== '') $a[$k] = $v;
   }
-  return withLock_(function () use ($id, $filler, $fOther, $fName, $fPhone, $a) {
+  siRules_($a, siFields_());
+  return withLock_(function () use ($id, $filler, $fOther, $fName, $fPhone, $a, $ups) {
     $all = read_('StudentInfo'); $old = null;
     foreach ($all as $i => $r) if ($r->id === $id) { $old = $r; unset($all[$i]); }
     if ($old && $old->reopen !== '1') return ['done' => ['by' => siFillerTxt_($old), 'at' => sl_($old->at, 0, 10)]];
+    foreach ($ups as $k => $up) $a[$k] = siFileSave_($id, $k, $up, $fName);
     $all[] = (object)['id' => $id, 'at' => fmtNow_('Y-m-d H:i'), 'filler' => $filler, 'fillerOther' => $fOther, 'fillerName' => $fName, 'fillerPhone' => $fPhone, 'data' => json_encode($a, JSON_UNESCAPED_UNICODE), 'src' => 'form', 'reopen' => '', 'by' => '', 'edBy' => '', 'edAt' => ''];
     rewrite_('StudentInfo', array_values($all));
     return ['ok' => 1];
@@ -249,7 +290,8 @@ function sinfoImport_($u, $p) {
       $a = [];
       $in = is_array($x['a'] ?? null) ? $x['a'] : [];
       // بالترتيب، وتُهمل إجابات التفاصيل إذا كان السؤال الأصلي «لا» (مثل «لا يوجد»)
-      foreach ($F as $k => $f) { $v = $in[$k] ?? ''; if (is_scalar($v) && siClean_($v) !== '' && siShown_($f, $a)) $a[$k] = siClean_($v, $f[2] === 'textarea' ? 1000 : 200); }
+      if (!empty($in['nat'])) { $nn = siNat_($in['nat']); if (!in_array($nn, SI_NATS, true)) { $in['natOther'] = $nn; $nn = 'أخرى'; } $in['nat'] = $nn; }
+      foreach ($F as $k => $f) { if ($f[2] === 'file') continue; $v = $in[$k] ?? ''; if (is_scalar($v) && siClean_($v) !== '' && siShown_($f, $a)) $a[$k] = siClean_($v, $f[2] === 'textarea' ? 1000 : 200); }
       $filler = in_array($x['filler'] ?? '', SI_FILLERS, true) ? $x['filler'] : 'أخرى';
       $by[$id] = (object)['id' => $id, 'at' => siClean_($x['at'] ?? fmtNow_('Y-m-d H:i'), 16), 'filler' => $filler, 'fillerOther' => siClean_($x['fillerOther'] ?? '', 60), 'fillerName' => siClean_($x['fillerName'] ?? '', 80), 'fillerPhone' => siId_($x['fillerPhone'] ?? ''), 'data' => json_encode($a, JSON_UNESCAPED_UNICODE), 'src' => 'import', 'reopen' => '', 'by' => '', 'edBy' => '', 'edAt' => ''];
       if (!isset($seen[$id])) { $seen[$id] = 1; if (isset($orig[$id])) $upd++; else $add++; }
@@ -268,9 +310,10 @@ function sinfoSave_($u, $p) {
   $s = siStudent_($id);
   if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود أو خارج صلاحيتك');
   $in = is_array($p['a'] ?? null) ? $p['a'] : [];
-  $a = [];
+  $a = []; $ups = [];
   foreach (siFields_() as $k => $f) {
-    if ($f[2] === 'pledge') continue;
+    if ($f[2] === 'pledge' || $f[2] === 'ack') continue;
+    if ($f[2] === 'file') { if (!siShown_($f, $a)) continue; $up = siFileIn_($p['files'][$k] ?? null); if ($up) { $ups[$k] = $up; $a[$k] = 'new'; } elseif (is_string($in[$k] ?? null) && preg_match('/^[a-f0-9-]{36}$/', $in[$k])) $a[$k] = $in[$k]; continue; }
     $v = siClean_(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : '', $f[2] === 'textarea' ? 1000 : 200);
     if ($v === '' || !siShown_($f, $a)) continue;
     if ($f[2] === 'choice' && !in_array($v, $f[3], true)) err_('اختيار غير صالح: ' . (SI_SHORT[$k] ?? $f[1]));
@@ -278,11 +321,13 @@ function sinfoSave_($u, $p) {
     if ($f[2] === 'number') { $v = siId_($v); if ($v === '' || (int)$v > 40) err_('اكتب رقماً صحيحاً: ' . (SI_SHORT[$k] ?? $f[1])); }
     $a[$k] = $v;
   }
-  return withLock_(function () use ($id, $a, $u) {
+  siRules_($a, siFields_());
+  return withLock_(function () use ($id, $a, $u, $ups) {
+    foreach ($ups as $k => $up) $a[$k] = siFileSave_($id, $k, $up, $u->name);
     $all = read_('StudentInfo'); $hit = false; $now = fmtNow_('Y-m-d H:i');
     foreach ($all as &$r) if ($r->id === $id) {
       $old = json_decode($r->data, true) ?: [];
-      if (!empty($old['pledge'])) $a['pledge'] = $old['pledge'];
+      foreach (['pledge', 'ackSum'] as $q) if (!empty($old[$q])) $a[$q] = $old[$q];
       $r->data = json_encode($a, JSON_UNESCAPED_UNICODE); $r->edBy = $u->name; $r->edAt = $now; $hit = true;
     }
     unset($r);
@@ -319,4 +364,48 @@ function snoteDel_($u, $p) {
     rewrite_('StudentNotes', $keep);
     return ['notes' => siNotes_($sid, $u)];
   });
+}
+
+/* ملفات الإثبات (الحضانة، شهادة الوفاة): تُحفظ خارج متناول الزوار، وتُعرض من التطبيق فقط */
+function siFilesDir_() {
+  $d = cfg_()['filesDir'] ?? (dirname(cacheDir_()) . '/ghiyab-files');
+  if (!is_dir($d)) @mkdir($d, 0700, true);
+  if (!is_file($d . '/.htaccess')) @file_put_contents($d . '/.htaccess', "Require all denied\n");
+  return $d;
+}
+function siFileIn_($f) {
+  if (!is_array($f) || !is_string($f['data'] ?? null)) return null;
+  $raw = base64_decode(preg_replace('/^data:[^,]*,/', '', $f['data']), true);
+  if ($raw === false || $raw === '') err_('تعذّرت قراءة الملف المرفق');
+  if (strlen($raw) > 6 * 1024 * 1024) err_('حجم الملف كبير، الحد 6 ميجابايت');
+  $sig = substr($raw, 0, 8); $mime = null;
+  if (strncmp($sig, "%PDF", 4) === 0) $mime = 'application/pdf';
+  elseif (strncmp($sig, "\xFF\xD8\xFF", 3) === 0) $mime = 'image/jpeg';
+  elseif (strncmp($sig, "\x89PNG", 4) === 0) $mime = 'image/png';
+  elseif (substr($raw, 0, 4) === 'RIFF' && substr($raw, 8, 4) === 'WEBP') $mime = 'image/webp';
+  if (!$mime) err_('الملف المرفق يجب أن يكون صورة أو PDF');
+  return ['raw' => $raw, 'mime' => $mime, 'name' => siClean_($f['name'] ?? 'ملف', 120)];
+}
+function siFileSave_($sid, $kind, $up, $by) {
+  $fid = uuid_();
+  if (@file_put_contents(siFilesDir_() . '/' . $fid . '.bin', $up['raw']) === false) err_('تعذّر حفظ الملف، حاول مرة أخرى');
+  append_('StudentFiles', [toRow_('StudentFiles', (object)['id' => $fid, 'sid' => $sid, 'kind' => $kind, 'name' => $up['name'], 'mime' => $up['mime'], 'size' => strlen($up['raw']), 'at' => fmtNow_('Y-m-d H:i'), 'by' => $by])]);
+  return $fid;
+}
+function sinfoFile_($u, $p) {
+  siGuard_($u);
+  $fid = str_($p['fid'] ?? '');
+  $m = first_(read_('StudentFiles'), function ($x) use ($fid) { return $x->id === $fid; });
+  if (!$m || !preg_match('/^[a-f0-9-]{36}$/', $fid)) err_('الملف غير موجود');
+  $s = siStudent_($m->sid);
+  if (!$s || !canSee_($u, $s->classKey)) err_('خارج صلاحيتك');
+  $raw = @file_get_contents(siFilesDir_() . '/' . $fid . '.bin');
+  if ($raw === false) err_('الملف غير موجود على الخادم');
+  return ['name' => $m->name, 'mime' => $m->mime, 'data' => base64_encode($raw)];
+}
+/* توحيد الجنسية عند الاستيراد */
+function siNat_($v) {
+  $t = preg_replace('/\s+/u', '', $v);
+  foreach (['سعودي' => '/سعود|صعود|سعرد|شعود|المملك/u', 'يمني' => '/يمن/u', 'ميانمار (برماوي)' => '/ميانمار|برما|بورم/u', 'باكستاني' => '/باكستان/u', 'بنغلاديشي' => '/بنغلاد|بنجلاد/u', 'مصري' => '/مصر/u', 'أفغاني' => '/[اأ]فغان/u', 'أردني' => '/[اأ]ردن/u', 'سوداني' => '/سودان/u', 'سوري' => '/سوري/u', 'فلسطيني' => '/فلسطين/u'] as $n => $re) if (preg_match($re, $t)) return $n;
+  return $v;
 }

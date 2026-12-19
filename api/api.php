@@ -29,7 +29,7 @@ $ACTIONS = [
   'calendar' => 'getCalendar_', 'saveCalendar' => 'saveCalendar_', 'schedule' => 'getSchedule_',
   'setPastOpen' => 'setPastOpen_', 'attBoard' => 'attBoard_', 'attExcuse' => 'attExcuse_', 'attMark' => 'attMark_', 'actDedupe' => 'actDedupe_', 'msgTargets' => 'msgTargets_', 'msgSend' => 'msgSend_', 'msgInbox' => 'msgInbox_', 'msgUnread' => 'msgUnread_', 'msgRead' => 'msgRead_', 'msgSent' => 'msgSent_', 'msgDel' => 'msgDel_', 'pushKey' => 'pushKey_', 'pushSub' => 'pushSub_', 'pushUnsub' => 'pushUnsub_', 'pushTest' => 'pushTest_', 'pushPull' => 'pushPull_', 'setUiFont' => 'setUiFont_',
   'lateBoard' => 'lateBoard_', 'attLog' => 'attLog_', 'behComp' => 'behComp_', 'behBoard' => 'behBoard_', 'behLog' => 'behLog_', 'behApply' => 'behApply_',
-  'myWait' => 'myWait_', 'waitPrint' => 'waitPrint_', 'waitImport' => 'waitImport_', 'myClsRep' => 'myClsRep_', 'waitAck' => 'waitAck_', 'pledgeSave' => 'pledgeSave_', 'sinfo' => 'sinfo_', 'sinfoList' => 'sinfoList_', 'sinfoReopen' => 'sinfoReopen_', 'sinfoSave' => 'sinfoSave_', 'snoteAdd' => 'snoteAdd_', 'snoteDel' => 'snoteDel_', 'sinfoOpen' => 'sinfoOpen_', 'sinfoImport' => 'sinfoImport_', 'pledgeDel' => 'pledgeDel_', 'wipeData' => 'wipeData_', 'periodUnex' => 'periodUnex_', 'todayList' => 'todayList_',
+  'myWait' => 'myWait_', 'waitPrint' => 'waitPrint_', 'waitImport' => 'waitImport_', 'myClsRep' => 'myClsRep_', 'waitAck' => 'waitAck_', 'pledgeSave' => 'pledgeSave_', 'sinfo' => 'sinfo_', 'sinfoList' => 'sinfoList_', 'sinfoReopen' => 'sinfoReopen_', 'sinfoSave' => 'sinfoSave_', 'sinfoFile' => 'sinfoFile_', 'snoteAdd' => 'snoteAdd_', 'snoteDel' => 'snoteDel_', 'sinfoOpen' => 'sinfoOpen_', 'sinfoImport' => 'sinfoImport_', 'pledgeDel' => 'pledgeDel_', 'wipeData' => 'wipeData_', 'periodUnex' => 'periodUnex_', 'todayList' => 'todayList_',
   'madPing' => 'madPing_', 'madPush' => 'madPush_', 'madPull' => 'madPull_', 'madUnlink' => 'madUnlink_',
 ];
 
@@ -44,7 +44,7 @@ function api($token, $action, $p) {
     if ($action === 'madLogin') return madLogin_($p);
     // صفحة ولي الأمر العامة (بيانات الطالب) بلا دخول
     if ($action === 'pfLookup') return pfLookup_($p);
-    if ($action === 'pfSubmit') return pfSubmit_($p);
+    if ($action === 'pfSubmit') return pfSubmit_($p); if ($action === 'pfSummary') return pfSummary_($p);
     $isKey = is_string($token) && strpos($token, 'gk_') === 0;
     if ($isKey && !in_array($action, MAD_ACTIONS, true)) return ['error' => 'AUTH'];
     if (!$isKey && in_array($action, MAD_ACTIONS, true) && $action !== 'madPing') return ['error' => 'هذا الإجراء لإضافة مدرستي فقط'];

@@ -245,6 +245,13 @@ function madStuPlan_($list) {
     $todo[] = ['name' => $n, 'g' => $g[0], 'c' => $g[1], 'mid' => preg_replace('/\D/', '', str_($m['mid'] ?? '')), 'nn' => implode(' ', madToks_($n))];
   }
   // 1) تطابق تام للاسم، 2) أقرب اسم (0.75+) مع تفضيل نفس الفصل
+  /* 0) الربط المحفوظ أولاً (من «مطابقة أسماء الطلاب» أو سحب سابق): اسم مدرستي أو رقمها الداخلي => طالب التطبيق */
+  $ids = []; foreach ($app as $a) $ids[$a->id] = 1;
+  $ms = []; foreach (read_('MadStu') as $x) $ms[$x->mid] = $x->studentId;
+  foreach ($todo as $i => $m) {
+    $sid = $ms['n:' . $m['name']] ?? ($m['mid'] !== '' ? ($ms[$m['mid']] ?? null) : null);
+    if ($sid !== null && isset($ids[$sid]) && !isset($used[$sid])) { $todo[$i]['sid'] = $sid; $todo[$i]['sc'] = 1; $used[$sid] = 1; }
+  }
   $byN = []; $byF = []; foreach ($app as $a) { $byN[$norm[$a->id]][] = $a; $byF[explode(' ', $norm[$a->id])[0]][] = $a; }
   foreach ([1, 2] as $pass) foreach ($todo as $i => $m) {
     if (isset($todo[$i]['sid'])) continue;

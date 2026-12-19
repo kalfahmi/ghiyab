@@ -132,6 +132,8 @@ function followup_($u, $p) {
   }
   $dcl = depCls_($u);
   if ($dcl) $entries = af_($entries, function ($e) use ($dcl) { return !empty($dcl[$e['classKey']]); });
+  // الإداري يتابع حصص فصوله المسندة إليه فقط (طلب المستخدم 2026-12-19)
+  if ($u->role === 'staff') { $sc = array_flip(scope_($u)); $entries = af_($entries, function ($e) use ($sc) { return isset($sc[$e['classKey']]); }); }
   $tmap = [];
   foreach ($entries as $e) {
     if (!isset($tmap[$e['teacher']])) $tmap[$e['teacher']] = ['teacher' => $e['teacher'], 'name' => $e['teacherName'], 'cells' => [], 'done' => 0, 'total' => 0];

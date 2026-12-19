@@ -8,7 +8,7 @@
  * - «متأخر» غير موجود في مدرستي: من رصده المعلم متأخراً في التطبيق وظهر في مدرستي حاضراً يبقى متأخراً.
  */
 
-const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink', 'madLog'];
+const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink', 'madLog', 'madRoster', 'madLink'];
 
 /* ---------- مفتاح الربط ---------- */
 function madKeyHash_($key) { return hash('sha256', 'mad|' . $key); }
@@ -187,6 +187,41 @@ function madPush_($u, $p) {
     append_('MadLog', [toRow_('MadLog', (object)['at' => now_(), 'date' => $date, 'period' => $per, 'classKey' => $k, 'teacher' => $tn0, 'by' => $who->username, 'via' => $u->username, 'src' => $past ? 'past' : 'sync', 'nA' => count($absent), 'nL' => count($late), 'diff' => json_encode($diff, JSON_UNESCAPED_UNICODE)])]);
   });
   return ['ok' => true, 'changed' => true, 'diff' => $diff, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'late' => count($late), 'unmatched' => $unmatched, 'by' => $who->name, 'res' => $res];
+}
+
+/* مطابقة أسماء الطلاب (طلب المستخدم 2026-12-19): أسماء فصل من مدرستي => من لم يُطابَق ومرشحوه،
+ * وطلاب التطبيق في الفصل الذين لا يقابلهم اسم في مدرستي. تُحفظ المطابقات الناجحة. */
+function madRoster_($u, $p) {
+  mgr_($u);
+  $rows = []; foreach ((is_array($p['names'] ?? null) ? $p['names'] : []) as $n) { $n = trim(str_($n)); if ($n !== '') $rows[] = ['mid' => 'n:' . $n, 'name' => $n]; }
+  if (!$rows) err_('لا توجد أسماء');
+  list($k, $bm, $newClass) = madClass_($u, $p, $rows, today_(), '1');
+  withLock_(function () use ($p, $k, $bm, $newClass) { madRemember_(str_($p['classroomId'] ?? ''), $k, $bm, $newClass); });
+  $studs = af_(students_(), function ($s) use ($k) { return $s->classKey === $k; });
+  $used = array_flip(array_values($bm));
+  $free = af_($studs, function ($s) use ($used) { return !isset($used[$s->id]); });
+  $un = [];
+  foreach ($rows as $r) if (!isset($bm[$r['mid']])) {
+    $c = array_map(function ($s) use ($r) { return ['id' => $s->id, 'name' => $s->name, 'sc' => round(madScore_($r['name'], $s->name) + 0.01 * similar_text(madNorm_($r['name']), madNorm_($s->name)) / 10, 3)]; }, $free);
+    usort($c, function ($a, $b) { return $b['sc'] <=> $a['sc']; });
+    $un[] = ['name' => $r['name'], 'cands' => array_slice($c, 0, 6)];
+  }
+  return ['ok' => true, 'classKey' => $k, 'label' => classInfo_($k)['label'], 'total' => count($rows), 'matched' => count($bm), 'unmatched' => $un,
+    'extra' => array_values(array_map(function ($s) { return ['id' => $s->id, 'name' => $s->name]; }, $free))];
+}
+function madLink_($u, $p) {
+  mgr_($u);
+  $n = trim(str_($p['name'] ?? '')); $sid = str_($p['studentId'] ?? '');
+  if ($n === '' || $sid === '') err_('بيانات ناقصة');
+  $s = first_(students_(), function ($x) use ($sid) { return $x->id === $sid; });
+  if (!$s || !canSee_($u, $s->classKey)) err_('الطالب غير موجود');
+  withLock_(function () use ($n, $sid) {
+    $mid = 'n:' . $n;
+    $rows = af_(read_('MadStu'), function ($x) use ($mid, $sid) { return $x->mid !== $mid && !($x->studentId === $sid && strpos($x->mid, 'n:') === 0); });
+    $rows[] = (object)['mid' => $mid, 'studentId' => $sid, 'at' => now_()];
+    rewrite_('MadStu', $rows);
+  });
+  return ['ok' => true, 'name' => $s->name];
 }
 
 /* إصلاح (طلب المستخدم 2026-12-19): يعيد الغياب اليومي الذي حوّله «نقل يوم سابق» إلى تأخر،

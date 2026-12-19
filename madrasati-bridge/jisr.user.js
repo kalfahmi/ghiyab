@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jisr Alghiyab - Madrasati bridge
 // @namespace    https://kalfahmi.com/ghiyab
-// @version      0.4.0
+// @version      0.4.1
 // @description  Copies period attendance saved in Madrasati to the school ghiyab app. No passwords stored.
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @match        https://schools.madrasati.sa/SchoolManagmentReports/AttendFollowUp*
@@ -211,7 +211,8 @@
     bar.innerHTML = '<b>\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628</b><button type="button" class="gh-run"></button><span class="gh-msg"></span>'
       + '<span class="gh-past" style="display:none;margin-inline-start:auto;gap:6px;align-items:center">\u064a\u0648\u0645 \u0633\u0627\u0628\u0642: <input type="date" class="gh-d" style="padding:4px;border:1px solid #9bb;border-radius:6px"> <button type="button" class="gh-pgo" style="background:#1d5fa8">\u0646\u0642\u0644 \u064a\u0648\u0645 \u0633\u0627\u0628\u0642</button></span>'
       + '<div class="gh-alert" style="display:none;width:100%;padding:10px;border-radius:8px;background:#b3261e;color:#fff;font-weight:700"></div>'
-      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">\u0645\u062a\u0627\u0628\u0639\u0629 \u0627\u0644\u0631\u0635\u062f</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0633\u062c\u0644 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">\u0645\u062a\u0627\u0628\u0639\u0629 \u0627\u0644\u0631\u0635\u062f</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0633\u062c\u0644 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a</button><button type="button" class="gh-t3" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0645\u0637\u0627\u0628\u0642\u0629 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0637\u0644\u0627\u0628</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div class="gh-ros" style="display:none;width:100%;overflow:auto;max-height:420px;font-size:13px"></div>'
       + '<div class="gh-grid" style="width:100%;overflow:auto;max-height:360px"></div>'
       + '<div class="gh-chg" style="display:none;width:100%;overflow:auto;max-height:360px;font-size:13px"></div>'
       + '<div class="gh-det" style="display:none;width:100%;padding:8px;border:1px dashed #0E8C8C;border-radius:8px;background:#fff;font-size:13px"></div>';
@@ -224,14 +225,64 @@
     const G = {};   // \u062d\u0627\u0644\u0629 \u0643\u0644 \u064a\u0648\u0645: { periods, classes:{name:{per:cell}} }
 
     function showTab(n) {
-      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; det.style.display = 'none';
-      $('.gh-t1').style.cssText = n === 1 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
-      $('.gh-t2').style.cssText = n === 2 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
+      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; ros.style.display = n === 3 ? '' : 'none'; det.style.display = 'none';
+      [1, 2, 3].forEach(i => { $('.gh-t' + i).style.cssText = n === i ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C'; });
       $('.gh-vd').textContent = '\u0627\u0644\u064a\u0648\u0645 \u0627\u0644\u0645\u0639\u0631\u0648\u0636: ' + view + (view === today() ? ' (\u0627\u0644\u064a\u0648\u0645)' : '');
       if (n === 2) loadLog();
     }
     $('.gh-t1').onclick = () => showTab(1);
     $('.gh-t2').onclick = () => showTab(2);
+    const ros = $('.gh-ros');
+    $('.gh-t3').onclick = () => { showTab(3); if (!ros.dataset.done) roster(); };
+
+    /* ---- \u0645\u0637\u0627\u0628\u0642\u0629 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0637\u0644\u0627\u0628: \u0627\u0633\u0645 \u0643\u0644 \u0637\u0627\u0644\u0628 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u062a\u0637\u0628\u064a\u0642\u060c \u0648\u0631\u0628\u0637 \u0645\u0627 \u0644\u0645 \u064a\u062a\u0637\u0627\u0628\u0642 ---- */
+    async function roster() {
+      if (busy) { ros.innerHTML = '<div style="padding:8px;color:#9a6700">\u0627\u0646\u062a\u0638\u0631 \u062d\u062a\u0649 \u062a\u0646\u062a\u0647\u064a \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u062c\u0627\u0631\u064a\u0629 \u062b\u0645 \u0627\u0636\u063a\u0637 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.</div>'; return; }
+      busy = true; ros.dataset.done = '1';
+      ros.innerHTML = '<div style="padding:8px;color:#667">\u062c\u0627\u0631\u064d \u062c\u0645\u0639 \u0641\u0635\u0648\u0644 \u0645\u062f\u0631\u0633\u062a\u064a\u2026</div>';
+      try {
+        const links = {}; let classes = [];
+        for (let back = 0; back < 21; back++) {
+          const d = new Date(); d.setDate(d.getDate() - back); if (d.getDay() > 4) continue;
+          const { D, cells } = await readReport(ymd(d));
+          if (!classes.length) classes = Object.keys(D.classes);
+          Object.keys(D.classes).forEach(c => { if (!classes.includes(c)) classes.push(c); });
+          cells.forEach(c => { if (!links[c.cn]) links[c.cn] = c.href; });
+          if (classes.length && classes.every(c => links[c])) break;
+        }
+        let html = '', ok = 0, bad = 0;
+        for (const cn of classes) {
+          if (!links[cn]) { html += `<div style="padding:6px;border-bottom:1px solid #dde"><b>${esc(cn)}</b>: <span style="color:#9a6700">\u0644\u0627 \u062a\u0648\u062c\u062f \u062d\u0635\u0629 \u0645\u0631\u0635\u0648\u062f\u0629 \u0641\u064a \u0622\u062e\u0631 3 \u0623\u0633\u0627\u0628\u064a\u0639 \u0644\u0642\u0631\u0627\u0621\u0629 \u0623\u0633\u0645\u0627\u0626\u0647</span></div>`; continue; }
+          ros.innerHTML = `<div style="padding:8px;color:#667">\u062c\u0627\u0631\u064d \u0645\u0637\u0627\u0628\u0642\u0629 ${esc(cn)}\u2026</div>` + html;
+          const { v } = await readView(links[cn]);
+          const names = (await readList(v)).map(r => r.name);
+          const r = await api('madRoster', { classroomId: v('ClassRoomId'), className: cn, names });
+          if (r.error) { bad++; html += `<div style="padding:6px;border-bottom:1px solid #dde"><b>${esc(cn)}</b>: <span style="color:#b3261e">${esc(r.error)}</span></div>`; continue; }
+          const good = !r.unmatched.length && !r.extra.length; good ? ok++ : bad++;
+          html += `<div style="padding:6px;border-bottom:1px solid #dde"><b>${esc(cn)}</b> (${esc(r.label)}): ${r.matched} \u0645\u0646 ${r.total} ${good ? '<span style="color:#11753a;font-weight:700">\u2713 \u0643\u0644 \u0627\u0644\u0623\u0633\u0645\u0627\u0621 \u0645\u062a\u0637\u0627\u0628\u0642\u0629</span>' : ''}`;
+          r.unmatched.forEach(u => {
+            const opts = r.extra.map(x => { const c = u.cands.find(y => y.id === x.id); return { id: x.id, name: x.name, sc: c ? c.sc : 0 }; }).sort((a, b) => b.sc - a.sc);
+            html += `<div style="margin:4px 12px;color:#b3261e">\u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a: <b>${esc(u.name)}</b> \u2190 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642: <select class="gh-ls" data-n="${esc(u.name)}" style="max-width:260px"><option value="">\u2014 \u0627\u062e\u062a\u0631 \u0627\u0644\u0637\u0627\u0644\u0628 \u2014</option>${opts.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select> <button type="button" class="gh-lk" style="padding:2px 10px">\u0631\u0628\u0637</button></div>`;
+          });
+          const left = r.extra.length - r.unmatched.length;
+          if (r.extra.length && !r.unmatched.length) html += `<div style="margin:4px 12px;color:#9a6700">\u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0648\u0644\u0627 \u064a\u0638\u0647\u0631 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a: ${esc(r.extra.map(x => x.name).join('\u060c '))}</div>`;
+          else if (left > 0) html += `<div style="margin:4px 12px;color:#9a6700">\u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 ${left} \u0637\u0627\u0644\u0628 \u0644\u0627 \u064a\u0642\u0627\u0628\u0644\u0647\u0645 \u0627\u0633\u0645 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a (\u064a\u0638\u0647\u0631\u0648\u0646 \u0641\u064a \u0627\u0644\u0642\u0648\u0627\u0626\u0645 \u0623\u0639\u0644\u0627\u0647)</div>`;
+          html += '</div>';
+          await sleep(300);
+        }
+        ros.innerHTML = `<div style="padding:6px;font-weight:700">${ok} \u0641\u0635\u0644 \u0645\u062a\u0637\u0627\u0628\u0642\u060c ${bad} \u0641\u0635\u0644 \u0641\u064a\u0647 \u0641\u0631\u0648\u0642. \u0627\u062e\u062a\u0631 \u0627\u0644\u0637\u0627\u0644\u0628 \u0627\u0644\u0645\u0642\u0627\u0628\u0644 \u0644\u0643\u0644 \u0627\u0633\u0645 \u062b\u0645 \u0627\u0636\u063a\u0637 \u00ab\u0631\u0628\u0637\u00bb\u061b \u064a\u064f\u062d\u0641\u0638 \u0627\u0644\u0631\u0628\u0637 \u0641\u062a\u0639\u0631\u0641\u0647 \u0627\u0644\u0623\u062f\u0627\u0629 \u062f\u0627\u0626\u0645\u0627\u064b.</div>` + html;
+      } catch (e) { ros.dataset.done = ''; if (e instanceof Expired) expired(); else ros.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(e.message) + '</div>'; }
+      busy = false;
+    }
+    ros.addEventListener('click', async e => {
+      const b = e.target.closest('.gh-lk'); if (!b) return;
+      const sel = b.previousElementSibling; if (!sel.value) return;
+      b.disabled = true;
+      const r = await api('madLink', { name: sel.dataset.n, studentId: sel.value });
+      b.disabled = false;
+      if (r.error) { b.textContent = '\u2717 ' + r.error; return; }
+      b.parentElement.innerHTML = `<span style="color:#11753a">\u2713 \u0631\u064f\u0628\u0637 \u00ab${esc(sel.dataset.n)}\u00bb \u0628\u0627\u0644\u0637\u0627\u0644\u0628 ${esc(r.name)}</span>`;
+    });
 
     function drawGrid() {
       const D = G[view];

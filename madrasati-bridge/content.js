@@ -161,7 +161,8 @@
     bar.innerHTML = '<b>تطبيق الغياب</b><button type="button" class="gh-run"></button><span class="gh-msg"></span>'
       + '<span class="gh-past" style="display:none;margin-inline-start:auto;gap:6px;align-items:center">يوم سابق: <input type="date" class="gh-d" style="padding:4px;border:1px solid #9bb;border-radius:6px"> <button type="button" class="gh-pgo" style="background:#1d5fa8">نقل يوم سابق</button></span>'
       + '<div class="gh-alert" style="display:none;width:100%;padding:10px;border-radius:8px;background:#b3261e;color:#fff;font-weight:700"></div>'
-      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">متابعة الرصد</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">سجل التغييرات</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">متابعة الرصد</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">سجل التغييرات</button><button type="button" class="gh-t3" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">مطابقة أسماء الطلاب</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div class="gh-ros" style="display:none;width:100%;overflow:auto;max-height:420px;font-size:13px"></div>'
       + '<div class="gh-grid" style="width:100%;overflow:auto;max-height:360px"></div>'
       + '<div class="gh-chg" style="display:none;width:100%;overflow:auto;max-height:360px;font-size:13px"></div>'
       + '<div class="gh-det" style="display:none;width:100%;padding:8px;border:1px dashed #0E8C8C;border-radius:8px;background:#fff;font-size:13px"></div>';
@@ -174,14 +175,64 @@
     const G = {};   // حالة كل يوم: { periods, classes:{name:{per:cell}} }
 
     function showTab(n) {
-      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; det.style.display = 'none';
-      $('.gh-t1').style.cssText = n === 1 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
-      $('.gh-t2').style.cssText = n === 2 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
+      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; ros.style.display = n === 3 ? '' : 'none'; det.style.display = 'none';
+      [1, 2, 3].forEach(i => { $('.gh-t' + i).style.cssText = n === i ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C'; });
       $('.gh-vd').textContent = 'اليوم المعروض: ' + view + (view === today() ? ' (اليوم)' : '');
       if (n === 2) loadLog();
     }
     $('.gh-t1').onclick = () => showTab(1);
     $('.gh-t2').onclick = () => showTab(2);
+    const ros = $('.gh-ros');
+    $('.gh-t3').onclick = () => { showTab(3); if (!ros.dataset.done) roster(); };
+
+    /* ---- مطابقة أسماء الطلاب: اسم كل طالب في مدرستي مقابل التطبيق، وربط ما لم يتطابق ---- */
+    async function roster() {
+      if (busy) { ros.innerHTML = '<div style="padding:8px;color:#9a6700">انتظر حتى تنتهي المزامنة الجارية ثم اضغط مرة أخرى.</div>'; return; }
+      busy = true; ros.dataset.done = '1';
+      ros.innerHTML = '<div style="padding:8px;color:#667">جارٍ جمع فصول مدرستي…</div>';
+      try {
+        const links = {}; let classes = [];
+        for (let back = 0; back < 21; back++) {
+          const d = new Date(); d.setDate(d.getDate() - back); if (d.getDay() > 4) continue;
+          const { D, cells } = await readReport(ymd(d));
+          if (!classes.length) classes = Object.keys(D.classes);
+          Object.keys(D.classes).forEach(c => { if (!classes.includes(c)) classes.push(c); });
+          cells.forEach(c => { if (!links[c.cn]) links[c.cn] = c.href; });
+          if (classes.length && classes.every(c => links[c])) break;
+        }
+        let html = '', ok = 0, bad = 0;
+        for (const cn of classes) {
+          if (!links[cn]) { html += `<div style="padding:6px;border-bottom:1px solid #dde"><b>${esc(cn)}</b>: <span style="color:#9a6700">لا توجد حصة مرصودة في آخر 3 أسابيع لقراءة أسمائه</span></div>`; continue; }
+          ros.innerHTML = `<div style="padding:8px;color:#667">جارٍ مطابقة ${esc(cn)}…</div>` + html;
+          const { v } = await readView(links[cn]);
+          const names = (await readList(v)).map(r => r.name);
+          const r = await api('madRoster', { classroomId: v('ClassRoomId'), className: cn, names });
+          if (r.error) { bad++; html += `<div style="padding:6px;border-bottom:1px solid #dde"><b>${esc(cn)}</b>: <span style="color:#b3261e">${esc(r.error)}</span></div>`; continue; }
+          const good = !r.unmatched.length && !r.extra.length; good ? ok++ : bad++;
+          html += `<div style="padding:6px;border-bottom:1px solid #dde"><b>${esc(cn)}</b> (${esc(r.label)}): ${r.matched} من ${r.total} ${good ? '<span style="color:#11753a;font-weight:700">✓ كل الأسماء متطابقة</span>' : ''}`;
+          r.unmatched.forEach(u => {
+            const opts = r.extra.map(x => { const c = u.cands.find(y => y.id === x.id); return { id: x.id, name: x.name, sc: c ? c.sc : 0 }; }).sort((a, b) => b.sc - a.sc);
+            html += `<div style="margin:4px 12px;color:#b3261e">في مدرستي: <b>${esc(u.name)}</b> ← في التطبيق: <select class="gh-ls" data-n="${esc(u.name)}" style="max-width:260px"><option value="">— اختر الطالب —</option>${opts.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('')}</select> <button type="button" class="gh-lk" style="padding:2px 10px">ربط</button></div>`;
+          });
+          const left = r.extra.length - r.unmatched.length;
+          if (r.extra.length && !r.unmatched.length) html += `<div style="margin:4px 12px;color:#9a6700">في التطبيق ولا يظهر في مدرستي: ${esc(r.extra.map(x => x.name).join('، '))}</div>`;
+          else if (left > 0) html += `<div style="margin:4px 12px;color:#9a6700">في التطبيق ${left} طالب لا يقابلهم اسم في مدرستي (يظهرون في القوائم أعلاه)</div>`;
+          html += '</div>';
+          await sleep(300);
+        }
+        ros.innerHTML = `<div style="padding:6px;font-weight:700">${ok} فصل متطابق، ${bad} فصل فيه فروق. اختر الطالب المقابل لكل اسم ثم اضغط «ربط»؛ يُحفظ الربط فتعرفه الأداة دائماً.</div>` + html;
+      } catch (e) { ros.dataset.done = ''; if (e instanceof Expired) expired(); else ros.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(e.message) + '</div>'; }
+      busy = false;
+    }
+    ros.addEventListener('click', async e => {
+      const b = e.target.closest('.gh-lk'); if (!b) return;
+      const sel = b.previousElementSibling; if (!sel.value) return;
+      b.disabled = true;
+      const r = await api('madLink', { name: sel.dataset.n, studentId: sel.value });
+      b.disabled = false;
+      if (r.error) { b.textContent = '✗ ' + r.error; return; }
+      b.parentElement.innerHTML = `<span style="color:#11753a">✓ رُبط «${esc(sel.dataset.n)}» بالطالب ${esc(r.name)}</span>`;
+    });
 
     function drawGrid() {
       const D = G[view];

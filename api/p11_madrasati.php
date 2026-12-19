@@ -8,7 +8,7 @@
  * - «متأخر» غير موجود في مدرستي: من رصده المعلم متأخراً في التطبيق وظهر في مدرستي حاضراً يبقى متأخراً.
  */
 
-const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink', 'madLog', 'madRoster', 'madLink', 'madStudents'];
+const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink', 'madLog', 'madRoster', 'madLink', 'madStudents', 'madWait'];
 
 /* ---------- مفتاح الربط ---------- */
 function madKeyHash_($key) { return hash('sha256', 'mad|' . $key); }
@@ -373,4 +373,32 @@ function madPull_($u, $p) {
     $out[] = ['mid' => $mid, 'st' => $st[$sid] ?? 'P'];
   }
   return ['ok' => true, 'recorded' => $recorded, 'source' => $recorded ? 'period' : 'daily', 'classKey' => $k, 'label' => classInfo_($k)['label'], 'rows' => $out, 'unmatched' => $unmatched];
+}
+
+/* ---------- حصص الانتظار: ما سُجّل في التطبيق لمعلم غائب، لتعبئته في معالج «اختيار المعلم البديل» بمدرستي ----------
+ * p: date (اليوم افتراضياً)، teacher (اسم المعلم الغائب كما في مدرستي، اختياري). قراءة فقط. */
+function madWait_($u, $p) {
+  mgr_($u);
+  $date = normDate_($p['date'] ?? '') ?: today_();
+  $w = wday_($date);
+  $names = userNames_();
+  $cids = []; foreach (read_('MadClass') as $r) $cids[$r->classKey][] = $r->classroomId;
+  $by = [];
+  foreach (read_('Substitutes') as $r) if ($r->date === $date && truthy_($r->teacher)) $by[$r->teacher][str_($r->period) . '|' . $r->classKey] = $r->sub;
+  foreach (read_('TeacherAbsence') as $r) if ($r->date === $date && ($r->status ?? '') === 'A' && truthy_($r->teacher) && !isset($by[$r->teacher])) $by[$r->teacher] = [];
+  $out = [];
+  foreach ($by as $t => $subs) {
+    $rows = [];
+    if ($w <= 4) foreach (read_('Schedule') as $s) if ($s->teacher === $t && num_($s->day) === $w + 1) $rows[str_($s->period) . '|' . $s->classKey] = 1;
+    foreach ($subs as $k => $_) $rows[$k] = 1;
+    $list = [];
+    foreach (array_keys($rows) as $k) {
+      [$per, $ck] = explode('|', $k, 2); $sb = $subs[$k] ?? '';
+      $list[] = ['period' => num_($per), 'classKey' => $ck, 'label' => classInfo_($ck)['label'], 'sub' => $sb, 'subName' => $sb !== '' ? ($names[$sb] ?? $sb) : '', 'cids' => $cids[$ck] ?? []];
+    }
+    usort($list, function ($a, $b) { return $a['period'] - $b['period']; });
+    $out[] = ['teacher' => $t, 'name' => $names[$t] ?? $t, 'rows' => $list, 'score' => truthy_($p['teacher'] ?? '') ? madScore_($p['teacher'], $names[$t] ?? $t) : 0];
+  }
+  usort($out, function ($a, $b) { return ($b['score'] <=> $a['score']) ?: localeCmp_($a['name'], $b['name']); });
+  return ['date' => $date, 'list' => $out];
 }

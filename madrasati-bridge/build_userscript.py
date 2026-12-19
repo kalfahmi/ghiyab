@@ -16,6 +16,7 @@ head = f"""// ==UserScript==
 // @description  Copies period attendance saved in Madrasati to the school ghiyab app. No passwords stored.
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @match        https://schools.madrasati.sa/SchoolManagmentReports/AttendFollowUp*
+// @match        https://schools.madrasati.sa/SchoolManagment/Lessons/TeacherStatusWizard*
 // @grant        GM.xmlHttpRequest
 // @grant        GM.getValue
 // @grant        GM.setValue

@@ -461,4 +461,135 @@
       if (st().on) start(); else say(bar, 'اضغط «تشغيل المزامنة» واترك هذه الصفحة مفتوحة ليصل رصد كل المعلمين لتطبيق الغياب.', '');
     });
   }
+  /* ---------- حصص الانتظار: معالج «اختيار المعلم البديل» (منسوبو المدرسة > إدارة بيانات المعلمين > الجدول > تسجيل عدم توافر المعلم) ----------
+   * يقرأ من تطبيق الغياب من غطّى حصص المعلم الغائب، ويختار «انتظار» في الخطوة 2 والمعلم البديل لكل حصة في الخطوة 3.
+   * لا يضغط «إسناد نشر» أبداً: المدير يراجع ثم ينشر بنفسه. */
+  if (/\/TeacherStatusWizard/i.test(location.pathname)) wizard();
+
+  function wizard() {
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const norm = s => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة(?=\s|$)/g, 'ه')
+      .replace(/(^|\s)(بن|ابن|بنت)(?=\s)/g, ' ').replace(/(^|\s)عبد\s+/g, '$1عبد').replace(/(^|\s)(ابو)\s+/g, '$1ابو').replace(/\s*-\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    const score = (a, b) => {
+      const x = norm(a).split(' ').filter(Boolean), y = norm(b).split(' ').filter(Boolean);
+      if (!x.length || !y.length) return 0;
+      if (x.join(' ') === y.join(' ')) return 1;
+      if (x[0] !== y[0]) return 0;
+      const yy = y.slice(); let c = 0; x.forEach(w => { const i = yy.indexOf(w); if (i >= 0) { c++; yy.splice(i, 1); } });
+      return Math.min(c / Math.max(x.length, y.length) + (x[x.length - 1] === y[y.length - 1] ? 0.15 : 0), 0.99);
+    };
+    const pageText = () => (document.querySelector('main') || document.body).innerText || '';
+    const absentName = () => { const m = pageText().match(/اسم المعلم\s*:\s*([^\n]+)/); return m ? m[1].trim() : ''; };
+    const gDates = () => (pageText().match(/الموافق بالميلادي\s*(\d{4})\/(\d{1,2})\/(\d{1,2})/g) || []).map(s => { const m = s.match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/); return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0'); });
+    const modalOpen = () => !!document.querySelector('.swal2-container, .modal.show');
+
+    const bar = document.createElement('div');
+    bar.className = 'gh-bar';
+    bar.innerHTML = '<b>حصص الانتظار من تطبيق الغياب</b><button type="button" class="gh-get">جلب الانتظار</button>'
+      + '<select class="gh-who" style="display:none;padding:4px;border:1px solid #9bb;border-radius:6px;max-width:260px"></select>'
+      + '<button type="button" class="gh-f2" style="display:none">تعبئة «انتظار» للمعلمين (الخطوة 2)</button>'
+      + '<button type="button" class="gh-f3" style="display:none">تعبئة المعلم البديل لكل حصة (الخطوة 3)</button>'
+      + '<span class="gh-msg"></span><div class="gh-tbl" style="width:100%;font-size:13px"></div>';
+    const host = document.querySelector('main') || document.body;
+    host.insertBefore(bar, host.firstChild);
+    const $ = c => bar.querySelector(c);
+    let D = null, cur = null;
+
+    function pick() {
+      cur = D && D.list[Number($('.gh-who').value)] || null;
+      if (!cur) { $('.gh-tbl').innerHTML = ''; return; }
+      const miss = cur.rows.filter(r => !r.sub).length;
+      $('.gh-tbl').innerHTML = '<table style="border-collapse:collapse;margin-top:6px;background:#fff"><tr style="background:#dff0f0"><th style="padding:4px 8px">الحصة</th><th style="padding:4px 8px">الفصل</th><th style="padding:4px 8px">المعلم البديل (انتظار) في التطبيق</th></tr>'
+        + cur.rows.map(r => `<tr><td style="padding:3px 8px;text-align:center">${r.period}</td><td style="padding:3px 8px">${esc(r.label)}</td><td style="padding:3px 8px;${r.sub ? '' : 'color:#b3261e'}">${r.sub ? esc(r.subName) : 'لم يُسند في التطبيق'}</td></tr>`).join('') + '</table>'
+        + (miss ? `<div style="color:#b3261e;margin-top:4px">${miss} حصة بلا انتظار في التطبيق. مدرستي تطلب إسناد كل الحصص قبل النشر، فأسندها في التطبيق أولاً أو اخترها هنا يدوياً.</div>` : '');
+      tick();
+    }
+    $('.gh-who').onchange = pick;
+
+    $('.gh-get').onclick = async () => {
+      const ds = gDates(), date = ds[0] || '';
+      if (ds.length > 1 && ds[1] !== ds[0]) say(bar, 'تنبيه: بداية التغيب ونهايته ليستا نفس اليوم. اجعلهما نفس يوم الغياب ثم اضغط «جلب الانتظار» مرة أخرى.', 'warn');
+      else say(bar, 'جارٍ الجلب…', '');
+      const r = await api('madWait', { date, teacher: absentName() });
+      if (r.error) return say(bar, r.error, 'err');
+      D = r;
+      if (!r.list.length) { $('.gh-who').style.display = 'none'; $('.gh-tbl').innerHTML = ''; return say(bar, `لا يوجد في التطبيق معلم غائب أو حصص انتظار يوم ${r.date}.`, 'warn'); }
+      const w = $('.gh-who');
+      w.innerHTML = r.list.map((t, i) => `<option value="${i}">${esc(t.name)} (${t.rows.length} حصة)</option>`).join('');
+      w.style.display = '';
+      w.value = r.list[0].score >= 0.5 ? '0' : '0';
+      pick();
+      if (!(ds.length > 1 && ds[1] !== ds[0])) say(bar, r.list[0].score >= 0.5 ? `انتظار يوم ${r.date} للمعلم ${r.list[0].name}. تأكد أنه نفس المعلم.` : `لم أجد في التطبيق اسماً مطابقاً لـ«${absentName()}». اختر المعلم الغائب من القائمة.`, r.list[0].score >= 0.5 ? 'ok' : 'warn');
+    };
+
+    /* الخطوة 2: «حالة الحصة = انتظار» لكل معلم بديل (القائمة مقسمة صفحات، والاختيار يبقى عند التنقل) */
+    async function fill2() {
+      if (!cur) return say(bar, 'اضغط «جلب الانتظار» أولاً', 'warn');
+      const want = [...new Set(cur.rows.filter(r => r.sub).map(r => r.subName))];
+      const done = new Set(), pages = new Set();
+      const setHere = () => document.querySelectorAll('select.selectaction').forEach(s => {
+        const nm = s.dataset.teachername || '';
+        const hit = want.find(w => !done.has(w) && score(w, nm) >= 0.6);
+        if (!hit) return;
+        if (s.value !== '2' && [...s.options].some(o => o.value === '2')) { s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); }
+        if (s.value === '2') done.add(hit);
+      });
+      say(bar, 'جارٍ البحث عن المعلمين في صفحات القائمة…', '');
+      setHere();
+      for (let guard = 0; guard < 20 && done.size < want.length; guard++) {
+        const links = [...document.querySelectorAll('#paginationId a, .pagination a')].filter(a => /^\d+$/.test(a.textContent.trim()) && !pages.has(a.textContent.trim()));
+        const cur1 = document.querySelector('#paginationId .active, .pagination .active'); if (cur1) pages.add(cur1.textContent.trim());
+        const next = links.find(a => !pages.has(a.textContent.trim()));
+        if (!next) break;
+        pages.add(next.textContent.trim());
+        const first = (document.querySelector('select.selectaction') || {}).dataset?.teacherid;
+        next.click();
+        for (let i = 0; i < 30; i++) { await sleep(200); const f = (document.querySelector('select.selectaction') || {}).dataset?.teacherid; if (f && f !== first) break; }
+        setHere();
+      }
+      const miss = want.filter(w => !done.has(w));
+      say(bar, `اختير «انتظار» لـ ${done.size} من ${want.length} معلم.` + (miss.length ? ' لم أجد: ' + miss.join('، ') + ' (اخترهم يدوياً).' : ' اضغط «التالي».'), miss.length ? 'warn' : 'ok');
+    }
+
+    /* الخطوة 3: لكل حصة للمعلم الغائب يختار المعلم البديل بحالة «انتظار» */
+    async function fill3() {
+      if (!cur) return say(bar, 'اضغط «جلب الانتظار» أولاً', 'warn');
+      const sels = [...document.querySelectorAll('select.alternative-teacher')];
+      const grp = {};
+      sels.forEach(s => { const k = (s.dataset.classroomId || '') + '|' + (s.dataset.dayNumber || s.dataset.day || ''); (grp[k] = grp[k] || []).push(s); });
+      let ok = 0, miss = [];
+      for (const k in grp) {
+        const cid = k.split('|')[0];
+        const list = grp[k].sort((a, b) => String(a.dataset.startTime || '').localeCompare(String(b.dataset.startTime || '')));
+        const rows = cur.rows.filter(r => r.cids.map(String).includes(cid));
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i], r = rows[i];
+          if (!r || !r.sub) { miss.push((r ? r.label + ' ح' + r.period : 'حصة غير معروفة') + ' (لا انتظار في التطبيق)'); continue; }
+          const o = [...s.options].filter(o => o.value !== '0' && o.getAttribute('action') === '2').map(o => [o, score(r.subName, o.text.replace(/\s*-\s*[^-]*$/, ''))]).sort((a, b) => b[1] - a[1])[0];
+          if (!o || o[1] < 0.6) { miss.push(r.label + ' ح' + r.period + ': ' + r.subName + ' غير موجود في القائمة'); continue; }
+          if (!o[0].selected) {
+            if (modalOpen()) { say(bar, 'أجب عن النافذة المفتوحة في مدرستي ثم اضغط زر التعبئة مرة أخرى.', 'warn'); return; }
+            o[0].selected = true; s.dispatchEvent(new Event('change', { bubbles: true }));
+            await sleep(400);
+          }
+          ok++;
+        }
+      }
+      say(bar, `اختير المعلم البديل في ${ok} من ${sels.length} حصة.` + (miss.length ? ' تحقق يدوياً: ' + miss.join('، ') + '.' : ' راجع الحصص ثم اضغط «إسناد نشر» بنفسك.'), miss.length ? 'warn' : 'ok');
+    }
+    $('.gh-f2').onclick = fill2;
+    $('.gh-f3').onclick = fill3;
+    function tick() {
+      const vis = s => [...document.querySelectorAll(s)].some(e => e.offsetParent || (e.nextElementSibling && e.nextElementSibling.offsetParent));
+      $('.gh-f2').style.display = cur && vis('select.selectaction') && !vis('select.alternative-teacher') ? '' : 'none';
+      $('.gh-f3').style.display = cur && vis('select.alternative-teacher') ? '' : 'none';
+    }
+    setInterval(tick, 1000);
+    api('madPing', {}).then(r => {
+      if (r.error) return say(bar, r.error, 'err');
+      if (!['admin', 'principal', 'deputy'].includes(r.role)) return say(bar, 'اربط الأداة بحساب المدير أو الوكيل في تطبيق الغياب.', 'warn');
+      say(bar, 'اجعل بداية التغيب ونهايته نفس اليوم، ثم اضغط «جلب الانتظار».', '');
+    });
+  }
 })();

@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         Jisr Alghiyab - Madrasati bridge
 // @namespace    https://kalfahmi.com/ghiyab
-// @version      0.4.2
+// @version      0.5.0
 // @description  Copies period attendance saved in Madrasati to the school ghiyab app. No passwords stored.
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @match        https://schools.madrasati.sa/SchoolManagmentReports/AttendFollowUp*
+// @match        https://schools.madrasati.sa/SchoolManagment/Lessons/TeacherStatusWizard*
 // @grant        GM.xmlHttpRequest
 // @grant        GM.getValue
 // @grant        GM.setValue
@@ -509,6 +510,137 @@
       isAdmin = r.role === 'admin';
       if (isAdmin) { $('.gh-t4').style.display = ''; const p = $('.gh-past'); p.style.display = 'flex'; const y = new Date(); y.setDate(y.getDate() - 1); $('.gh-d').max = ymd(y); const m = new Date(); m.setDate(m.getDate() - 30); $('.gh-d').min = ymd(m); }
       if (st().on) start(); else say(bar, '\u0627\u0636\u063a\u0637 \u00ab\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629\u00bb \u0648\u0627\u062a\u0631\u0643 \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0645\u0641\u062a\u0648\u062d\u0629 \u0644\u064a\u0635\u0644 \u0631\u0635\u062f \u0643\u0644 \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646 \u0644\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628.', '');
+    });
+  }
+  /* ---------- \u062d\u0635\u0635 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631: \u0645\u0639\u0627\u0644\u062c \u00ab\u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u0628\u062f\u064a\u0644\u00bb (\u0645\u0646\u0633\u0648\u0628\u0648 \u0627\u0644\u0645\u062f\u0631\u0633\u0629 > \u0625\u062f\u0627\u0631\u0629 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646 > \u0627\u0644\u062c\u062f\u0648\u0644 > \u062a\u0633\u062c\u064a\u0644 \u0639\u062f\u0645 \u062a\u0648\u0627\u0641\u0631 \u0627\u0644\u0645\u0639\u0644\u0645) ----------
+   * \u064a\u0642\u0631\u0623 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628 \u0645\u0646 \u063a\u0637\u0651\u0649 \u062d\u0635\u0635 \u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u063a\u0627\u0626\u0628\u060c \u0648\u064a\u062e\u062a\u0627\u0631 \u00ab\u0627\u0646\u062a\u0638\u0627\u0631\u00bb \u0641\u064a \u0627\u0644\u062e\u0637\u0648\u0629 2 \u0648\u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u0628\u062f\u064a\u0644 \u0644\u0643\u0644 \u062d\u0635\u0629 \u0641\u064a \u0627\u0644\u062e\u0637\u0648\u0629 3.
+   * \u0644\u0627 \u064a\u0636\u063a\u0637 \u00ab\u0625\u0633\u0646\u0627\u062f \u0646\u0634\u0631\u00bb \u0623\u0628\u062f\u0627\u064b: \u0627\u0644\u0645\u062f\u064a\u0631 \u064a\u0631\u0627\u062c\u0639 \u062b\u0645 \u064a\u0646\u0634\u0631 \u0628\u0646\u0641\u0633\u0647. */
+  if (/\/TeacherStatusWizard/i.test(location.pathname)) wizard();
+
+  function wizard() {
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const norm = s => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0649/g, '\u064a').replace(/\u0629(?=\s|$)/g, '\u0647')
+      .replace(/(^|\s)(\u0628\u0646|\u0627\u0628\u0646|\u0628\u0646\u062a)(?=\s)/g, ' ').replace(/(^|\s)\u0639\u0628\u062f\s+/g, '$1\u0639\u0628\u062f').replace(/(^|\s)(\u0627\u0628\u0648)\s+/g, '$1\u0627\u0628\u0648').replace(/\s*-\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    const score = (a, b) => {
+      const x = norm(a).split(' ').filter(Boolean), y = norm(b).split(' ').filter(Boolean);
+      if (!x.length || !y.length) return 0;
+      if (x.join(' ') === y.join(' ')) return 1;
+      if (x[0] !== y[0]) return 0;
+      const yy = y.slice(); let c = 0; x.forEach(w => { const i = yy.indexOf(w); if (i >= 0) { c++; yy.splice(i, 1); } });
+      return Math.min(c / Math.max(x.length, y.length) + (x[x.length - 1] === y[y.length - 1] ? 0.15 : 0), 0.99);
+    };
+    const pageText = () => (document.querySelector('main') || document.body).innerText || '';
+    const absentName = () => { const m = pageText().match(/\u0627\u0633\u0645 \u0627\u0644\u0645\u0639\u0644\u0645\s*:\s*([^\n]+)/); return m ? m[1].trim() : ''; };
+    const gDates = () => (pageText().match(/\u0627\u0644\u0645\u0648\u0627\u0641\u0642 \u0628\u0627\u0644\u0645\u064a\u0644\u0627\u062f\u064a\s*(\d{4})\/(\d{1,2})\/(\d{1,2})/g) || []).map(s => { const m = s.match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/); return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0'); });
+    const modalOpen = () => !!document.querySelector('.swal2-container, .modal.show');
+
+    const bar = document.createElement('div');
+    bar.className = 'gh-bar';
+    bar.innerHTML = '<b>\u062d\u0635\u0635 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631 \u0645\u0646 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628</b><button type="button" class="gh-get">\u062c\u0644\u0628 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631</button>'
+      + '<select class="gh-who" style="display:none;padding:4px;border:1px solid #9bb;border-radius:6px;max-width:260px"></select>'
+      + '<button type="button" class="gh-f2" style="display:none">\u062a\u0639\u0628\u0626\u0629 \u00ab\u0627\u0646\u062a\u0638\u0627\u0631\u00bb \u0644\u0644\u0645\u0639\u0644\u0645\u064a\u0646 (\u0627\u0644\u062e\u0637\u0648\u0629 2)</button>'
+      + '<button type="button" class="gh-f3" style="display:none">\u062a\u0639\u0628\u0626\u0629 \u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u0628\u062f\u064a\u0644 \u0644\u0643\u0644 \u062d\u0635\u0629 (\u0627\u0644\u062e\u0637\u0648\u0629 3)</button>'
+      + '<span class="gh-msg"></span><div class="gh-tbl" style="width:100%;font-size:13px"></div>';
+    const host = document.querySelector('main') || document.body;
+    host.insertBefore(bar, host.firstChild);
+    const $ = c => bar.querySelector(c);
+    let D = null, cur = null;
+
+    function pick() {
+      cur = D && D.list[Number($('.gh-who').value)] || null;
+      if (!cur) { $('.gh-tbl').innerHTML = ''; return; }
+      const miss = cur.rows.filter(r => !r.sub).length;
+      $('.gh-tbl').innerHTML = '<table style="border-collapse:collapse;margin-top:6px;background:#fff"><tr style="background:#dff0f0"><th style="padding:4px 8px">\u0627\u0644\u062d\u0635\u0629</th><th style="padding:4px 8px">\u0627\u0644\u0641\u0635\u0644</th><th style="padding:4px 8px">\u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u0628\u062f\u064a\u0644 (\u0627\u0646\u062a\u0638\u0627\u0631) \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642</th></tr>'
+        + cur.rows.map(r => `<tr><td style="padding:3px 8px;text-align:center">${r.period}</td><td style="padding:3px 8px">${esc(r.label)}</td><td style="padding:3px 8px;${r.sub ? '' : 'color:#b3261e'}">${r.sub ? esc(r.subName) : '\u0644\u0645 \u064a\u064f\u0633\u0646\u062f \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642'}</td></tr>`).join('') + '</table>'
+        + (miss ? `<div style="color:#b3261e;margin-top:4px">${miss} \u062d\u0635\u0629 \u0628\u0644\u0627 \u0627\u0646\u062a\u0638\u0627\u0631 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642. \u0645\u062f\u0631\u0633\u062a\u064a \u062a\u0637\u0644\u0628 \u0625\u0633\u0646\u0627\u062f \u0643\u0644 \u0627\u0644\u062d\u0635\u0635 \u0642\u0628\u0644 \u0627\u0644\u0646\u0634\u0631\u060c \u0641\u0623\u0633\u0646\u062f\u0647\u0627 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0623\u0648\u0644\u0627\u064b \u0623\u0648 \u0627\u062e\u062a\u0631\u0647\u0627 \u0647\u0646\u0627 \u064a\u062f\u0648\u064a\u0627\u064b.</div>` : '');
+      tick();
+    }
+    $('.gh-who').onchange = pick;
+
+    $('.gh-get').onclick = async () => {
+      const ds = gDates(), date = ds[0] || '';
+      if (ds.length > 1 && ds[1] !== ds[0]) say(bar, '\u062a\u0646\u0628\u064a\u0647: \u0628\u062f\u0627\u064a\u0629 \u0627\u0644\u062a\u063a\u064a\u0628 \u0648\u0646\u0647\u0627\u064a\u062a\u0647 \u0644\u064a\u0633\u062a\u0627 \u0646\u0641\u0633 \u0627\u0644\u064a\u0648\u0645. \u0627\u062c\u0639\u0644\u0647\u0645\u0627 \u0646\u0641\u0633 \u064a\u0648\u0645 \u0627\u0644\u063a\u064a\u0627\u0628 \u062b\u0645 \u0627\u0636\u063a\u0637 \u00ab\u062c\u0644\u0628 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631\u00bb \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.', 'warn');
+      else say(bar, '\u062c\u0627\u0631\u064d \u0627\u0644\u062c\u0644\u0628\u2026', '');
+      const r = await api('madWait', { date, teacher: absentName() });
+      if (r.error) return say(bar, r.error, 'err');
+      D = r;
+      if (!r.list.length) { $('.gh-who').style.display = 'none'; $('.gh-tbl').innerHTML = ''; return say(bar, `\u0644\u0627 \u064a\u0648\u062c\u062f \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0645\u0639\u0644\u0645 \u063a\u0627\u0626\u0628 \u0623\u0648 \u062d\u0635\u0635 \u0627\u0646\u062a\u0638\u0627\u0631 \u064a\u0648\u0645 ${r.date}.`, 'warn'); }
+      const w = $('.gh-who');
+      w.innerHTML = r.list.map((t, i) => `<option value="${i}">${esc(t.name)} (${t.rows.length} \u062d\u0635\u0629)</option>`).join('');
+      w.style.display = '';
+      w.value = r.list[0].score >= 0.5 ? '0' : '0';
+      pick();
+      if (!(ds.length > 1 && ds[1] !== ds[0])) say(bar, r.list[0].score >= 0.5 ? `\u0627\u0646\u062a\u0638\u0627\u0631 \u064a\u0648\u0645 ${r.date} \u0644\u0644\u0645\u0639\u0644\u0645 ${r.list[0].name}. \u062a\u0623\u0643\u062f \u0623\u0646\u0647 \u0646\u0641\u0633 \u0627\u0644\u0645\u0639\u0644\u0645.` : `\u0644\u0645 \u0623\u062c\u062f \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0627\u0633\u0645\u0627\u064b \u0645\u0637\u0627\u0628\u0642\u0627\u064b \u0644\u0640\u00ab${absentName()}\u00bb. \u0627\u062e\u062a\u0631 \u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u063a\u0627\u0626\u0628 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629.`, r.list[0].score >= 0.5 ? 'ok' : 'warn');
+    };
+
+    /* \u0627\u0644\u062e\u0637\u0648\u0629 2: \u00ab\u062d\u0627\u0644\u0629 \u0627\u0644\u062d\u0635\u0629 = \u0627\u0646\u062a\u0638\u0627\u0631\u00bb \u0644\u0643\u0644 \u0645\u0639\u0644\u0645 \u0628\u062f\u064a\u0644 (\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0645\u0642\u0633\u0645\u0629 \u0635\u0641\u062d\u0627\u062a\u060c \u0648\u0627\u0644\u0627\u062e\u062a\u064a\u0627\u0631 \u064a\u0628\u0642\u0649 \u0639\u0646\u062f \u0627\u0644\u062a\u0646\u0642\u0644) */
+    async function fill2() {
+      if (!cur) return say(bar, '\u0627\u0636\u063a\u0637 \u00ab\u062c\u0644\u0628 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631\u00bb \u0623\u0648\u0644\u0627\u064b', 'warn');
+      const want = [...new Set(cur.rows.filter(r => r.sub).map(r => r.subName))];
+      const done = new Set(), pages = new Set();
+      const setHere = () => document.querySelectorAll('select.selectaction').forEach(s => {
+        const nm = s.dataset.teachername || '';
+        const hit = want.find(w => !done.has(w) && score(w, nm) >= 0.6);
+        if (!hit) return;
+        if (s.value !== '2' && [...s.options].some(o => o.value === '2')) { s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); }
+        if (s.value === '2') done.add(hit);
+      });
+      say(bar, '\u062c\u0627\u0631\u064d \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646 \u0641\u064a \u0635\u0641\u062d\u0627\u062a \u0627\u0644\u0642\u0627\u0626\u0645\u0629\u2026', '');
+      setHere();
+      for (let guard = 0; guard < 20 && done.size < want.length; guard++) {
+        const links = [...document.querySelectorAll('#paginationId a, .pagination a')].filter(a => /^\d+$/.test(a.textContent.trim()) && !pages.has(a.textContent.trim()));
+        const cur1 = document.querySelector('#paginationId .active, .pagination .active'); if (cur1) pages.add(cur1.textContent.trim());
+        const next = links.find(a => !pages.has(a.textContent.trim()));
+        if (!next) break;
+        pages.add(next.textContent.trim());
+        const first = (document.querySelector('select.selectaction') || {}).dataset?.teacherid;
+        next.click();
+        for (let i = 0; i < 30; i++) { await sleep(200); const f = (document.querySelector('select.selectaction') || {}).dataset?.teacherid; if (f && f !== first) break; }
+        setHere();
+      }
+      const miss = want.filter(w => !done.has(w));
+      say(bar, `\u0627\u062e\u062a\u064a\u0631 \u00ab\u0627\u0646\u062a\u0638\u0627\u0631\u00bb \u0644\u0640 ${done.size} \u0645\u0646 ${want.length} \u0645\u0639\u0644\u0645.` + (miss.length ? ' \u0644\u0645 \u0623\u062c\u062f: ' + miss.join('\u060c ') + ' (\u0627\u062e\u062a\u0631\u0647\u0645 \u064a\u062f\u0648\u064a\u0627\u064b).' : ' \u0627\u0636\u063a\u0637 \u00ab\u0627\u0644\u062a\u0627\u0644\u064a\u00bb.'), miss.length ? 'warn' : 'ok');
+    }
+
+    /* \u0627\u0644\u062e\u0637\u0648\u0629 3: \u0644\u0643\u0644 \u062d\u0635\u0629 \u0644\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u063a\u0627\u0626\u0628 \u064a\u062e\u062a\u0627\u0631 \u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u0628\u062f\u064a\u0644 \u0628\u062d\u0627\u0644\u0629 \u00ab\u0627\u0646\u062a\u0638\u0627\u0631\u00bb */
+    async function fill3() {
+      if (!cur) return say(bar, '\u0627\u0636\u063a\u0637 \u00ab\u062c\u0644\u0628 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631\u00bb \u0623\u0648\u0644\u0627\u064b', 'warn');
+      const sels = [...document.querySelectorAll('select.alternative-teacher')];
+      const grp = {};
+      sels.forEach(s => { const k = (s.dataset.classroomId || '') + '|' + (s.dataset.dayNumber || s.dataset.day || ''); (grp[k] = grp[k] || []).push(s); });
+      let ok = 0, miss = [];
+      for (const k in grp) {
+        const cid = k.split('|')[0];
+        const list = grp[k].sort((a, b) => String(a.dataset.startTime || '').localeCompare(String(b.dataset.startTime || '')));
+        const rows = cur.rows.filter(r => r.cids.map(String).includes(cid));
+        for (let i = 0; i < list.length; i++) {
+          const s = list[i], r = rows[i];
+          if (!r || !r.sub) { miss.push((r ? r.label + ' \u062d' + r.period : '\u062d\u0635\u0629 \u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641\u0629') + ' (\u0644\u0627 \u0627\u0646\u062a\u0638\u0627\u0631 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642)'); continue; }
+          const o = [...s.options].filter(o => o.value !== '0' && o.getAttribute('action') === '2').map(o => [o, score(r.subName, o.text.replace(/\s*-\s*[^-]*$/, ''))]).sort((a, b) => b[1] - a[1])[0];
+          if (!o || o[1] < 0.6) { miss.push(r.label + ' \u062d' + r.period + ': ' + r.subName + ' \u063a\u064a\u0631 \u0645\u0648\u062c\u0648\u062f \u0641\u064a \u0627\u0644\u0642\u0627\u0626\u0645\u0629'); continue; }
+          if (!o[0].selected) {
+            if (modalOpen()) { say(bar, '\u0623\u062c\u0628 \u0639\u0646 \u0627\u0644\u0646\u0627\u0641\u0630\u0629 \u0627\u0644\u0645\u0641\u062a\u0648\u062d\u0629 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a \u062b\u0645 \u0627\u0636\u063a\u0637 \u0632\u0631 \u0627\u0644\u062a\u0639\u0628\u0626\u0629 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.', 'warn'); return; }
+            o[0].selected = true; s.dispatchEvent(new Event('change', { bubbles: true }));
+            await sleep(400);
+          }
+          ok++;
+        }
+      }
+      say(bar, `\u0627\u062e\u062a\u064a\u0631 \u0627\u0644\u0645\u0639\u0644\u0645 \u0627\u0644\u0628\u062f\u064a\u0644 \u0641\u064a ${ok} \u0645\u0646 ${sels.length} \u062d\u0635\u0629.` + (miss.length ? ' \u062a\u062d\u0642\u0642 \u064a\u062f\u0648\u064a\u0627\u064b: ' + miss.join('\u060c ') + '.' : ' \u0631\u0627\u062c\u0639 \u0627\u0644\u062d\u0635\u0635 \u062b\u0645 \u0627\u0636\u063a\u0637 \u00ab\u0625\u0633\u0646\u0627\u062f \u0646\u0634\u0631\u00bb \u0628\u0646\u0641\u0633\u0643.'), miss.length ? 'warn' : 'ok');
+    }
+    $('.gh-f2').onclick = fill2;
+    $('.gh-f3').onclick = fill3;
+    function tick() {
+      const vis = s => [...document.querySelectorAll(s)].some(e => e.offsetParent || (e.nextElementSibling && e.nextElementSibling.offsetParent));
+      $('.gh-f2').style.display = cur && vis('select.selectaction') && !vis('select.alternative-teacher') ? '' : 'none';
+      $('.gh-f3').style.display = cur && vis('select.alternative-teacher') ? '' : 'none';
+    }
+    setInterval(tick, 1000);
+    api('madPing', {}).then(r => {
+      if (r.error) return say(bar, r.error, 'err');
+      if (!['admin', 'principal', 'deputy'].includes(r.role)) return say(bar, '\u0627\u0631\u0628\u0637 \u0627\u0644\u0623\u062f\u0627\u0629 \u0628\u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u062f\u064a\u0631 \u0623\u0648 \u0627\u0644\u0648\u0643\u064a\u0644 \u0641\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628.', 'warn');
+      say(bar, '\u0627\u062c\u0639\u0644 \u0628\u062f\u0627\u064a\u0629 \u0627\u0644\u062a\u063a\u064a\u0628 \u0648\u0646\u0647\u0627\u064a\u062a\u0647 \u0646\u0641\u0633 \u0627\u0644\u064a\u0648\u0645\u060c \u062b\u0645 \u0627\u0636\u063a\u0637 \u00ab\u062c\u0644\u0628 \u0627\u0644\u0627\u0646\u062a\u0638\u0627\u0631\u00bb.', '');
     });
   }
 })();

@@ -3717,6 +3717,7 @@ body.dk .sl-day{border-color:#24353D} body.dk .sl-day>b{background:#1D2D35;color
 .al3-t a{color:var(--blue);font-weight:700;text-decoration:none}
 .al3-s{display:flex;gap:6px;flex-wrap:wrap}
 .al3 .tg{font-style:normal;font-size:12.5px;font-weight:800;padding:1px 9px;border-radius:10px;background:var(--redbg);color:var(--redink)}
+.rtabs{margin-top:4px}.rtabs .chip.on{background:var(--c,var(--navy));border-color:var(--c,var(--navy))}.rtabs .chip{border-inline-start:4px solid var(--c,#CBD6DC)}
 .al3>b .tg{margin-inline-start:4px}
 .al3-s .btn.sm{height:32px;font-size:13px;border-radius:9px}
 .al3 .tg.now{background:var(--orgbg);color:var(--orgink)} .al3 .tg.ok{background:var(--okbg);color:var(--okink)}
@@ -3727,6 +3728,13 @@ body.dk .al3{background:#16232A} body.dk .al3-l{border-color:#24353D} body.dk .a
 /* المخططات: الغياب بالأحمر (طلب المستخدم 2026-12-16) */
 .zh-bk em{background:#C0392B}
 .bar i{background:linear-gradient(180deg,#E05A4A,#B02A2A)}
+.bhB{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:10px;background:var(--c);color:#fff;font-weight:800;font-size:15.5px}
+.bhB em{font-style:normal;margin-inline-start:auto;background:rgba(255,255,255,.25);border-radius:11px;padding:1px 10px;font-size:14px}
+.bhR{border:1px solid #E1E8EC;border-inline-start:5px solid var(--vc);border-radius:10px;padding:8px 12px;display:flex;flex-direction:column;gap:5px}
+.bhR1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bhR1 b{font-size:15px}.bhR1 small{margin-inline-start:auto;color:var(--muted);font-size:12.5px}
+.bhR .vl{font-size:12.5px;font-weight:800;color:var(--vc);background:color-mix(in srgb,var(--vc) 12%,transparent);border:1px solid color-mix(in srgb,var(--vc) 35%,transparent);border-radius:8px;padding:1px 8px}
+.bhR2{font-size:13.5px;color:var(--ink);line-height:1.7}.bhR .tg{font-size:12.5px;font-weight:800;padding:1px 8px;border-radius:9px;background:#EEF3F6;color:var(--navy)}.bhR .tg.pt{background:var(--redbg);color:var(--redink)}
+body.dk .bhR{border-color:#2B3C44}body.dk .bhR .tg{background:#1D2D35;color:#CFE3EA}
 </style>
 <script>
 (function(){
@@ -3840,7 +3848,7 @@ function refLine(x,i,mine){
   }else if(canFollow())a='<button class="btn sec sm" onclick="event.stopPropagation();followCase(\''+x.id+'\')">➕ متابعة الحالة</button>';
   if(dep&&x.target==='deputy'){
     if(!late)ex+='<button class="btn sec sm" onclick="event.stopPropagation();refNotice('+ri+')">📨 إشعار ولي الأمر</button>';
-    else (late[1]==='3'?[['notice','خطاب إشعار ولي الأمر'],['pledge','خطاب التعهد']]:[['summon','خطاب استدعاء ولي الأمر'],['pledge','خطاب التعهد']]).forEach(function(k){ex+='<button class="btn sec sm" onclick="event.stopPropagation();refLate(\''+h(x.studentId)+'\',\''+k[0]+'\')">'+k[1]+'</button>';});
+    else (late[1]==='3'?[['notice','خطاب إشعار ولي الأمر'],['pledge','خطاب التعهد']]:[['summon','خطاب استدعاء ولي الأمر'],['pledge','خطاب التعهد']]).forEach(function(k){ex+='<button class="btn sec sm" onclick="event.stopPropagation();STATE.refAct={id:\''+h(x.id)+'\',how:\''+k[1]+'\'};refLate(\''+h(x.studentId)+'\',\''+k[0]+'\')">'+k[1]+'</button>';});
     ex+='<button class="btn sec sm" onclick="event.stopPropagation();refPledge('+ri+')">✍ تعهد الطالب</button>';
   }
   var oc=mine?'refGo('+i+')':'go(\'student\',\''+h(x.studentId)+'\')';
@@ -3855,10 +3863,16 @@ function refBox(c,t,rows,lineFn,note){
   return '<div class="sl-day al3 c-'+c+'"><b><span>'+t+'</span><em>'+rows.length+'</em>'+(o?'<i class="tg">بانتظار '+o+'</i>':'')+(note?'<small>'+note+'</small>':'')+'</b>'+g.map(function(L,k){if(!L.length)return '';
     return '<div class="sl-g" style="--c:'+RC[k][1]+'"><u>'+RC[k][0]+'<em>'+L.length+'</em></u>'+L.map(lineFn).join('')+'</div>';}).join('')+'</div>';
 }
+function refTabs(rows){
+  var c=STATE.rcat==null?-1:STATE.rcat,n=[0,0,0,0,0,0];rows.forEach(function(x){n[refCat(x)]++;});
+  var t=[[-1,'الكل',rows.length]].concat(RC.map(function(q,i){return [i,q[0],n[i]];}).filter(function(q){return q[2]||q[0]<5;}));
+  return '<div class="chips al2bar rtabs">'+t.map(function(q){return '<button class="chip'+(c===q[0]?' on':'')+(q[2]?'':' z')+'" style="'+(q[0]>=0?'--c:'+RC[q[0]][1]:'')+'" onclick="STATE.rcat='+q[0]+';drawRefs()">'+q[1]+'<em>'+q[2]+'</em></button>';}).join('')+'</div>';
+}
+function refPick(rows){var c=STATE.rcat==null?-1:STATE.rcat;return c<0?rows:rows.filter(function(x){return refCat(x)===c;});}
 drawRefsP=function(){
   STATE.qr=[];var L=STATE.refs||[],f=STATE.rfp||'all',o=L.filter(function(x){return x.status==='open';}).length;
   var html='<div class="chips al2bar">'+[['all','الكل',L.length],['open','بانتظار المعالجة',o],['done','تمت المعالجة',L.length-o]].map(function(t){return '<button class="chip'+(f===t[0]?' on':'')+(t[2]?'':' z')+'" onclick="STATE.rfp=\''+t[0]+'\';drawRefs()">'+t[1]+'<em>'+t[2]+'</em></button>';}).join('')+'</div>';
-  var R=L.filter(function(x){return f==='all'||x.status===f;}),out='';
+  var R=L.filter(function(x){return f==='all'||x.status===f;}),out='';html+=refTabs(R);R=refPick(R);
   out+=refBox('dep','👤 المحالون إلى الوكلاء',R.filter(function(x){return x.target==='deputy';}),function(x){return refLine(x,0,false);});
   out+=refBox('perm','🧭 المحالون إلى الموجهين الطلابيين',R.filter(function(x){return x.target==='counselor';}),function(x){return refLine(x,0,false);});
   $('view').innerHTML=html+(out||'<div class="note ok al2none">لا توجد إحالات في هذا القسم.</div>');
@@ -3867,13 +3881,60 @@ drawRefs=function(){
   var r=BOOT.user.role;if(r==='principal'||r==='admin'){drawRefsP();return;}
   var L=STATE.refs||[],f=STATE.rf||'open',o=L.filter(function(x){return x.status==='open';}).length,mine=r==='deputy'||r==='counselor';
   var html='<div class="chips al2bar">'+[['open','بانتظار المعالجة',o],['done','تمت المعالجة',L.length-o]].map(function(t){return '<button class="chip'+(f===t[0]?' on':'')+(t[2]?'':' z')+'" onclick="STATE.rf=\''+t[0]+'\';drawRefs()">'+t[1]+'<em>'+t[2]+'</em></button>';}).join('')+'</div>';
-  var rows=L.filter(function(x){return x.status===f;});STATE.refsView=rows;
+  var rows=L.filter(function(x){return x.status===f;});html+=refTabs(rows);rows=refPick(rows);STATE.refsView=rows;
   var out=refBox(f==='open'?'red':'done',f==='open'?'⏳ بانتظار المعالجة':'✓ تمت المعالجة',rows,function(x){return refLine(x,rows.indexOf(x),mine);});
   $('view').innerHTML=html+(out||'<div class="note ok al2none">'+(f==='open'?'لا توجد إحالات بانتظار المعالجة.':'لا توجد إحالات معالجة.')+'</div>');
 };
 
 /* المخططات في الرئيسية: لون الغياب أحمر بدل الأخضر */
 var _hrR=homeReads;homeReads=function(x){return String(_hrR(x)).replace(/#0E7C72/g,'#C0392B').replace(/rgba\(14,124,114,/g,'rgba(192,57,43,');};
+
+/* اتخاذ إجراء من الإحالة يغلقها فوراً ويسجّله في سجل الطالب (طلب المستخدم 2026-12-18) */
+function refDoneNow(){var a=STATE.refAct;if(!a)return;STATE.refAct=null;
+  call('refDone',{id:a.id,how:a.how}).then(function(){
+    (STATE.refs||[]).forEach(function(x){if(x.id===a.id){x.status='done';x.note=a.how;x.doneBy=BOOT.user.name;}});
+    CC={};toast('✓ أُغلقت الإحالة وسُجّل الإجراء: '+a.how);if(PAGE==='referrals')drawRefs();if(typeof updBadges==='function')updBadges();
+  }).catch(fail);}
+var _rp=refPledge;refPledge=function(i){var x=STATE.refs[i];if(x&&x.status==='open'&&x.target==='deputy')STATE.refAct={id:x.id,how:'توقيع تعهد الطالب'};return _rp(i);};
+var _rn=refNotice;refNotice=function(i){var x=STATE.refs[i];if(x&&x.status==='open'&&x.target==='deputy')STATE.refAct={id:x.id,how:'إشعار ولي الأمر'};return _rn(i);};
+var _cl=call;call=function(a,p){var q=_cl(a,p);if(a==='pledgeSave'&&STATE.refAct&&/تعهد/.test(STATE.refAct.how))q.then(function(){setTimeout(refDoneNow,0);},function(){});return q;};
+var _go=go;go=function(p,a){STATE.refAct=null;return _go(p,a);};
+document.addEventListener('click',function(e){if(!STATE.refAct||/تعهد/.test(STATE.refAct.how))return;var b=e.target.closest&&e.target.closest('button,a');if(!b)return;
+  var oc=String(b.getAttribute('onclick')||''),hr=String(b.getAttribute('href')||'');
+  if(/print\(/.test(oc)||/wa\.me/.test(hr))refDoneNow();},true);
+
+/* نافذة «فتح» في المخالفات السلوكية: المخالفات المسجلة بنوعها ودرجتها والإجراء المتخذ، وتحتها تسجيل مخالفة جديدة (طلب المستخدم 2026-12-18) */
+var DGC=['','#C77A00','#D35400','#C0392B','#8E1B1B'],DGN=['','الأولى','الثانية','الثالثة','الرابعة'];
+behHist=function(id){var d=STATE.bh||{},e=(d.list||[]).filter(function(x){return x.id===id;})[0]||{recs:[]},R=(e.recs||[]).slice().sort(function(a,b){return a.date<b.date?1:-1;});
+  var hd='<div class="bhB" style="--c:#7A1F4A">📋 المخالفات المسجلة<em>'+R.length+'</em></div>';
+  if(!R.length)return hd+'<div class="muted" style="padding:6px 2px">لا مخالفات مسجلة على الطالب.</div>';
+  return hd+R.map(function(r){var st=((d.steps||{})[r.deg]||[])[r.k-1]||'';
+    return '<div class="bhR" style="--vc:'+(DGC[r.deg]||'#C0392B')+'"><div class="bhR1"><span class="vl">الدرجة '+(DGN[r.deg]||r.deg)+'</span><b>'+h(r.t||('م'+r.vid))+'</b><small>'+hdi(r.date)+'</small></div>'+
+      '<div class="bhR2"><span class="tg">الإجراء '+r.k+'</span> '+h(st)+(r.pts?' <span class="tg pt">حُسم '+r.pts+' درجة</span>':'')+'</div></div>';}).join('');};
+var _bo2=behOpen;behOpen=function(id){_bo2(id);var ov=$('attOv');if(!ov)return;
+  [].forEach.call(ov.querySelectorAll('b'),function(b){if(b.textContent==='تسجيل مخالفة جديدة'){b.className='bhB';b.style.setProperty('--c','#1F6E8C');b.textContent='➕ تسجيل مخالفة جديدة';}});};
+/* إحالات المواظبة (غياب متكرر/تأخر): ليست مخالفة سلوكية — يُعرض الإجراء الواجب اتخاذه من لائحة المواظبة */
+function attBox(sid,o,card){var c=o.late?'#D98A1B':'#C0392B',items=String(o.step||'').split('، ').filter(Boolean),
+  pk=o.late?'stuL':'stuA',close=card?'behCardApply(this)':'behRefClose(\''+sid+'\',this)';
+  return '<div class="'+(card?'card ':'')+'atB" style="--c:'+c+'"><div class="atH">'+(o.late?'⏰':'📅')+' إحالة مواظبة – '+h(o.what||'')+'</div>'+
+   '<div class="atR"><span class="vl">'+h(o.reason||'')+'</span><small>'+h(o.by||'')+(o.date?' · '+hdi(o.date):'')+'</small></div>'+
+   '<div class="atS"><b>الإجراء الواجب اتخاذه'+(o.k?' (عند '+o.k+(o.late?' مرات':' أيام')+')':'')+':</b><ul>'+items.map(function(t){return '<li>'+h(t)+'</li>';}).join('')+'</ul></div>'+
+   '<div class="note '+(o.late?'org':'blue')+'" style="margin:0">'+(o.late?'يُعالج التأخر وفق لائحة المواظبة، والحسم (إن وجد) من السلوك الإيجابي فقط حسب الإجراء أعلاه.':'يُحسم الغياب من درجة المواظبة (درجة عن كل يوم غياب بدون عذر)، ولا يُحسم من درجات السلوك.'+(o.mark!=null?'<div style="margin-top:6px;font-size:15px">درجة المواظبة الآن: <b style="font-size:20px;color:#C0392B">'+o.mark+'</b> / 100 <span class="muted">(حُسم '+(o.na||0)+')</span></div>':''))+'</div>'+
+   '<div class="grid"><button class="btn sec" onclick="'+(card?'':'attClose();')+'stuPledgeDlg(\''+sid+'\',\''+pk+'\','+JSON.stringify(o.reason||'').replace(/"/g,'&quot;')+')">✍ تعهد '+(o.late?'بعدم التأخر':'بالانتظام')+'</button><button class="btn sec" onclick="refNoticeBy(\''+o.rid+'\')">📨 إشعار ولي الأمر</button><button class="btn" onclick="'+close+'">✔ إغلاق الإحالة بعد اتخاذ الإجراء</button></div></div>';}
+var _bo3=behOpen;behOpen=function(id){var op=(STATE.bh||{}).open||{},o=op[id];if(!o||!o.att)return _bo3(id);
+  delete op[id];try{_bo3(id);}finally{op[id]=o;}
+  var hs=$('bhHist');if(hs&&BOOT.user.role!=='counselor')hs.insertAdjacentHTML('beforebegin',attBox(id,o,false));};
+var _bc3=behCard;behCard=function(s){var b=s.bref;if(b&&b.att)return attBox(s.id||STATE.sid,b,true);return _bc3(s);};
+var _db3=drawBeh;drawBeh=function(){_db3.apply(this,arguments);var op=(STATE.bh||{}).open||{},t=document.querySelector('#view table.tbl');if(!t)return;
+  [].slice.call(t.rows,1).forEach(function(r){var m=/behOpen\('([^']+)'\)/.exec(r.innerHTML),o=m&&op[m[1]];if(!o||!o.att)return;
+    var bd=r.querySelector('.badge.orange');if(bd){bd.textContent='⏳ إحالة مواظبة';bd.className='badge '+(o.late?'orange':'red');}r.style.background=o.late?'#FFF8EF':'#FDF0EE';});};
+(function(){var st=document.createElement('style');st.textContent='.atB{flex-shrink:0;border:2px solid var(--c);border-radius:14px;padding:0 0 12px;display:flex;flex-direction:column;gap:10px;overflow:hidden;background:#fff}.atB>*:not(.atH){margin:0 12px}.atH{background:var(--c);color:#fff;font-weight:800;font-size:16px;padding:9px 12px}.atR{display:flex;flex-direction:column;gap:4px}.atR .vl{align-self:flex-start;background:var(--c);color:#fff;border-radius:8px;padding:3px 10px;font-weight:700}.atR small{color:#6b7a80}.atS ul{margin:6px 0 0;padding-right:20px;line-height:1.9}body.dk .atB{background:transparent}';document.head.appendChild(st);})();
+/* إبقاء المؤشر في خانة البحث بعد إعادة رسم صفحات المواظبة */
+['drawAtt','drawAttLate'].forEach(function(fn){var f=window[fn];if(typeof f!=='function')return;window[fn]=function(){
+  var a=document.activeElement,keep=a&&a.tagName==='INPUT'&&/بحث باسم الطالب/.test(a.placeholder||'')?{ph:a.placeholder,p:a.selectionStart}:null;
+  var r=f.apply(this,arguments);
+  if(keep){var e=[].filter.call(document.querySelectorAll('#view input.inp'),function(x){return x.placeholder===keep.ph;})[0];if(e){e.focus();var n=keep.p==null?e.value.length:Math.min(keep.p,e.value.length);try{e.setSelectionRange(n,n);}catch(_){}}}
+  return r;};});
 })();
 </script>
 <style>

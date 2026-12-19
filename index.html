@@ -4274,5 +4274,39 @@ document.addEventListener('click',function(e){if(wk(e.target))show(e);else hide(
 var st=document.createElement('style');st.textContent='.zh-rd svg{cursor:crosshair;touch-action:manipulation}';document.head.appendChild(st);
 })();
 </script>
+<script>
+(function(){
+/* اتجاه الحضور: عند التأشير على يوم تظهر نسبته وعدد الغياب (طلب المستخدم 2026-12-19) */
+var _t=hd2Trend;hd2Trend=function(y,v){var r=_t(y,v);
+  var D=y.days,n=v.tr==="all"?9999:(v.tr==="14"?14:30),cut=new Date(Date.now()-n*86400000).toISOString().slice(0,10);
+  STATE.hd2Td=D.filter(function(q){return v.tr==="all"||q.date>=cut;});
+  return String(r).replace("<svg viewBox='0 0 700 ","<svg class='zh2-tr' viewBox='0 0 700 ");};
+var NS='http://www.w3.org/2000/svg';
+function el(t,a){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);return e;}
+function hide(){var g=document.querySelectorAll('.zh2-tp');for(var i=0;i<g.length;i++)g[i].parentNode.removeChild(g[i]);}
+function show(ev){var s=ev.target.closest&&ev.target.closest('svg.zh2-tr');if(!s){hide();return;}
+  var T=STATE.hd2Td||[],pl=s.querySelector('polyline'),pts;
+  if(pl)pts=pl.getAttribute('points').trim().split(/\s+/).map(function(p){return p.split(',').map(Number);});
+  else pts=[].map.call(s.querySelectorAll('circle'),function(c){return [+c.getAttribute('cx'),+c.getAttribute('cy')];});
+  if(!T.length||T.length!==pts.length)return;
+  var m=s.getScreenCTM();if(!m)return;var p=s.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;p=p.matrixTransform(m.inverse());
+  var i=0,bd=1e9;pts.forEach(function(q,k){var d=Math.abs(q[0]-p.x);if(d<bd){bd=d;i=k;}});
+  var g=s.querySelector('.zh2-tp');if(g&&g.getAttribute('data-i')==String(i))return;hide();
+  var c='#2E9C6A',x=pts[i][0],y=pts[i][1],q=T[i],vb=s.viewBox.baseVal,H=vb.height;
+  g=el('g',{'class':'zh2-tp','data-i':i,'pointer-events':'none'});
+  g.appendChild(el('line',{x1:x,x2:x,y1:12,y2:H-28,stroke:c,'stroke-width':1,'stroke-dasharray':'3 3'}));
+  g.appendChild(el('circle',{cx:x,cy:y,r:6,fill:c,stroke:'#fff','stroke-width':2.5}));
+  var k=Math.max(1,Math.min(2.4,vb.width/(s.getBoundingClientRect().width||vb.width)*0.9)),fs=13*k;
+  var tx=el('text',{y:0,'text-anchor':'middle','font-size':fs.toFixed(1),'font-weight':'800',fill:'#fff'});
+  var sp=function(t,l){var e=el('tspan',l?{direction:'ltr','unicode-bidi':'embed'}:{});e.textContent=t;tx.appendChild(e);};
+  sp(dayName(q.date)+' '+hs2(q.date)+': حضور ');sp(q.pct+'%',1);if(q.n!=null)sp(' – غائب '+q.n+(q.tot?' من '+q.tot:''));g.appendChild(tx);s.appendChild(g);
+  var bw=tx.getBBox().width+fs*1.3,bh=fs*1.9,bx=Math.max(2,Math.min(vb.width-2-bw,x-bw/2)),by=y-bh-12<2?y+12:y-bh-12;
+  tx.setAttribute('x',bx+bw/2);tx.setAttribute('y',by+bh*0.68);
+  g.insertBefore(el('rect',{x:bx,y:by,width:bw,height:bh,rx:6,fill:c}),tx);}
+document.addEventListener('mousemove',function(e){if((e.target.closest&&e.target.closest('svg.zh2-tr'))||document.querySelector('.zh2-tp'))show(e);});
+document.addEventListener('click',function(e){show(e);});
+var st=document.createElement('style');st.textContent='svg.zh2-tr{cursor:crosshair;touch-action:manipulation}svg.zh2-tr circle title{display:none}';document.head.appendChild(st);
+})();
+</script>
 </body>
 </html>

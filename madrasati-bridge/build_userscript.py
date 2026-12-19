@@ -17,6 +17,8 @@ head = f"""// ==UserScript==
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @match        https://schools.madrasati.sa/SchoolManagmentReports/AttendFollowUp*
 // @match        https://schools.madrasati.sa/SchoolManagment/Lessons/TeacherStatusWizard*
+// @match        https://schools.madrasati.sa/SchoolManagment/Lessons/TimeTable/*
+// @match        https://schools.madrasati.sa/SchoolManagment/Teachers*
 // @grant        GM.xmlHttpRequest
 // @grant        GM.getValue
 // @grant        GM.setValue

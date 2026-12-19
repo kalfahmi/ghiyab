@@ -590,6 +590,51 @@
       if (r.error) return say(bar, r.error, 'err');
       if (!['admin', 'principal', 'deputy'].includes(r.role)) return say(bar, 'اربط الأداة بحساب المدير أو الوكيل في تطبيق الغياب.', 'warn');
       say(bar, 'اجعل بداية التغيب ونهايته نفس اليوم، ثم اضغط «جلب الانتظار».', '');
+      if (location.hash === '#ghwait') $('.gh-get').click();
     });
+  }
+  /* ---------- صفحة «إدارة بيانات المعلمين»: المعلمون الغائبون اليوم في تطبيق الغياب، وزر يفتح معالج الانتظار لكل منهم ---------- */
+  if (/\/SchoolManagment\/Teachers\/?$/i.test(location.pathname)) teachersPage();
+  /* صفحة جدول المعلم: إذا جاءت من زر الأداة (#ghwait) تفتح «تسجيل عدم توافر المعلم» مباشرة */
+  if (/\/SchoolManagment\/Lessons\/TimeTable\//i.test(location.pathname) && location.hash === '#ghwait') {
+    const go = () => { const a = document.querySelector('a[href*="TeacherStatusWizard"]'); if (a) { location.href = a.href.split('#')[0] + '#ghwait'; return true; } return false; };
+    if (!go()) { let n = 0; const t = setInterval(() => { if (go() || ++n > 20) clearInterval(t); }, 300); }
+  }
+
+  function teachersPage() {
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const norm = s => String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة(?=\s|$)/g, 'ه')
+      .replace(/(^|\s)(بن|ابن|بنت)(?=\s)/g, ' ').replace(/(^|\s)عبد\s+/g, '$1عبد').replace(/\s+/g, ' ').trim();
+    const score = (a, b) => {
+      const x = norm(a).split(' ').filter(Boolean), y = norm(b).split(' ').filter(Boolean);
+      if (!x.length || !y.length || x[0] !== y[0]) return 0;
+      if (x.join(' ') === y.join(' ')) return 1;
+      const yy = y.slice(); let c = 0; x.forEach(w => { const i = yy.indexOf(w); if (i >= 0) { c++; yy.splice(i, 1); } });
+      return Math.min(c / Math.max(x.length, y.length) + (x[x.length - 1] === y[y.length - 1] ? 0.15 : 0), 0.99);
+    };
+    const bar = document.createElement('div');
+    bar.className = 'gh-bar';
+    bar.innerHTML = '<b>الغائبون اليوم في تطبيق الغياب</b><span class="gh-msg">جارٍ الجلب…</span><div class="gh-tl" style="width:100%;display:flex;flex-direction:column;gap:6px"></div>';
+    const host = document.querySelector('main') || document.body;
+    host.insertBefore(bar, host.firstChild);
+    const read = d => [...d.querySelectorAll('.card')].map(c => { const a = c.querySelector('a[href*="/Lessons/TimeTable/"]'), t = c.querySelector('.card-title'); return a && t ? { name: t.textContent.trim(), href: a.href } : null; }).filter(Boolean);
+    (async () => {
+      const r = await api('madWait', {});
+      if (r.error) return say(bar, r.error, 'err');
+      if (!r.list.length) return say(bar, `لا يوجد معلم غائب اليوم (${r.date}) في تطبيق الغياب.`, 'ok');
+      let cards = read(document);
+      const pages = [...new Set([...document.querySelectorAll('.pagination a')].map(a => a.href).filter(h => /[?&]Page=\d+/i.test(h)))];
+      for (const u of pages) { try { const h = await fetch(u, { credentials: 'same-origin' }).then(x => x.text()); cards = cards.concat(read(new DOMParser().parseFromString(h, 'text/html'))); } catch (e) {} }
+      const seen = new Set(); cards = cards.filter(c => !seen.has(c.href) && seen.add(c.href));
+      $tl.innerHTML = r.list.map(t => {
+        const best = cards.map(c => [c, score(t.name, c.name)]).sort((a, b) => b[1] - a[1])[0];
+        const ok = best && best[1] >= 0.5, subs = t.rows.filter(x => x.sub).length;
+        return `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #cde;border-radius:8px;padding:6px 10px"><b style="min-width:180px">${esc(t.name)}</b><span style="color:#556">${t.rows.length} حصة، المُسند انتظارها في التطبيق ${subs}</span>`
+          + (ok ? `<span style="color:#556">في مدرستي: ${esc(best[0].name)}</span><a href="${esc(best[0].href.split('#')[0])}#ghwait" style="margin-inline-start:auto;background:#0E8C8C;color:#fff;border-radius:8px;padding:5px 12px;text-decoration:none">تسجيل الغياب والانتظار</a>`
+            : '<span style="color:#b3261e;margin-inline-start:auto">لم أجده في مدرستي بالاسم، افتح جدوله يدوياً</span>') + '</div>';
+      }).join('');
+      say(bar, `${r.list.length} معلم غائب اليوم (${r.date}). الزر يفتح «تسجيل عدم توافر المعلم» له، ثم تكمل من الشريط هناك.`, 'ok');
+    })();
+    const $tl = bar.querySelector('.gh-tl');
   }
 })();

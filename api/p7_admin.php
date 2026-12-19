@@ -162,11 +162,43 @@ function saveStudent_($u, $p) {
   return withLock_(function () use ($p) {
     $id = jsTrim_(str_($p['id']));
     $all = read_('Students'); $x = first_($all, function ($s) use ($id) { return $s->id === $id; });
+    $oid = jsTrim_(str_($p['oldId'] ?? ''));
+    // تغيير رقم الهوية لطالب موجود: يُنقل سجله كله إلى الرقم الجديد بدل إنشاء طالب ثانٍ (طلب المستخدم 2026-12-19)
+    if ($oid !== '' && $oid !== $id) {
+      $o = first_($all, function ($s) use ($oid) { return $s->id === $oid; });
+      if ($o) {
+        if ($x && normName_($x->name) !== normName_($o->name)) err_('رقم الهوية ' . $id . ' مسجل لطالب آخر: ' . $x->name);
+        stuRenameId_($oid, $id);
+        if ($x) $all = array_values(array_filter($all, function ($s) use ($oid) { return $s->id !== $oid; }));
+        else { $o->id = $id; $x = $o; }
+      }
+    }
     if (!$x) { $x = (object)['id' => $id]; $all[] = $x; }
     $x->name = jsTrim_(str_($p['name'])); $x->grade = str_(num_($p['grade'])); $x->cls = str_(num_($p['cls'])); $x->phone = normPhone_($p['phone'] ?? ''); $x->active = ($p['active'] ?? null) === false ? '0' : '1';
     rewrite_('Students', $all);
     return ['ok' => true];
   });
+}
+// ينقل كل سجلات الطالب من رقم هوية إلى آخر؛ عند التعارض في نفس اليوم/الحصة يبقى سجل الرقم الجديد
+function stuRenameId_($old, $new) {
+  $pdo = db_();
+  $T = ['Daily' => 'studentId', 'DailyArc' => 'studentId', 'Periods' => 'studentId', 'PeriodsArc' => 'studentId', 'PeriodAbs' => 'studentId', 'Actions' => 'studentId', 'FollowUps' => 'studentId', 'Referrals' => 'studentId', 'Pledges' => 'studentId', 'Visits' => 'studentId', 'Dismissals' => 'studentId', 'MadStu' => 'studentId', 'StudentFiles' => 'sid', 'StudentNotes' => 'sid', 'StudentInfo' => 'id'];
+  $K = ['Daily' => ['date'], 'DailyArc' => ['date'], 'Periods' => ['date', 'period'], 'PeriodsArc' => ['date', 'period'], 'PeriodAbs' => ['date', 'period'], 'StudentInfo' => []];
+  foreach ($T as $t => $c) {
+    $tb = q_(tbl_($t)); $cq = q_($c);
+    if (isset($K[$t])) {
+      $cols = $K[$t];
+      if (!$cols) { $n = $pdo->prepare("SELECT COUNT(*) FROM $tb WHERE $cq=?"); $n->execute([$new]); if ((int)$n->fetchColumn()) $pdo->prepare("DELETE FROM $tb WHERE $cq=?")->execute([$old]); }
+      else {
+        $sel = $pdo->prepare('SELECT ' . implode(',', array_map('q_', $cols)) . " FROM $tb WHERE $cq=?"); $sel->execute([$new]);
+        $del = $pdo->prepare("DELETE FROM $tb WHERE $cq=? AND " . implode(' AND ', array_map(function ($k) { return q_($k) . '=?'; }, $cols)));
+        foreach ($sel->fetchAll(PDO::FETCH_NUM) as $r) $del->execute(array_merge([$old], $r));
+      }
+    }
+    $pdo->prepare("UPDATE $tb SET $cq=? WHERE $cq=?")->execute([$new, $old]);
+    touch_($t);
+  }
+  resetCache_();
 }
 function dropStuCache_() { global $_cache; unset($_cache['_students'], $_cache['_stuMap'], $_cache['_allcls']); foreach (array_keys($_cache) as $k) if (strpos($k, '_scope_') === 0 || strpos($k, '_stats_') === 0) unset($_cache[$k]); }
 function moveStudent_($id, $classKey) {

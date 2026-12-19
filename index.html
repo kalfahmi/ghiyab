@@ -4331,5 +4331,20 @@ document.addEventListener('click',function(e){var c=e.target.closest&&e.target.c
 var st=document.createElement('style');st.textContent='.zh-hm i{cursor:pointer}.zh-hl{max-height:85vh;display:flex;flex-direction:column}.zh-hlb{overflow:auto;flex:1;min-height:60px}.zh-hld{font-weight:800;margin:10px 0 4px;color:var(--sec,#0E7C72)}.zh-hld em{font-style:normal;color:#6B7F86;font-weight:600}.zh-hli{display:flex;justify-content:space-between;gap:10px;padding:7px 8px;border-bottom:1px solid #EEF2F4;cursor:pointer;border-radius:6px}.zh-hli:hover{background:rgba(14,124,114,.07)}.zh-hli span{font-weight:700}.zh-hli b{color:#6B7F86;font-weight:600;white-space:nowrap}body.dk .zh-hli{border-color:#2a3a40}';document.head.appendChild(st);
 })();
 </script>
+<script>
+/* تعديل رقم هوية طالب موجود: يُرسل الرقم القديم لينقل سجله بدل إنشاء طالب جديد (طلب المستخدم 2026-12-19) */
+(function(){
+var _e=editSt;editSt=function(i){_e(i);var s=STATE.sl[i];STATE.stOld=s?{id:s.id,name:s.name}:null;};
+saveSt=function(b){
+  var id=$('si').value.trim(),o=STATE.stOld,p={id:id,name:$('sn').value,grade:$('sg').value,cls:$('sc').value,phone:$('sp').value,active:$('sa').checked};
+  if(o&&o.id&&o.id!==id){
+    if(!confirm('سيتغيّر رقم هوية الطالب «'+o.name+'» من '+o.id+' إلى '+id+'، وينتقل معه كل سجله (الغياب والتأخر والإجراءات). متابعة؟'))return;
+    p.oldId=o.id;
+  }
+  b.disabled=true;
+  call('saveStudent',p).then(function(){STATE.stOld=null;b.disabled=false;toast('تم حفظ الطالب');refreshBoot();}).catch(function(e){fail(e);b.disabled=false;});
+};
+})();
+</script>
 </body>
 </html>

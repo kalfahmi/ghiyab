@@ -75,7 +75,11 @@ function siSections_() {
       ['photo', 'هل توافق على نشر صورة ابنكم في موقع المدرسة الرسمي أو حسابات التواصل الخاصة بالمدرسة خلال المناسبات والاحتفالات؟', 'choice', SI_YN, null, 1],
       ['msg', 'رسالة ولي الأمر للمدرسة', 'textarea', null, null, 0],
       ['pledge', 'أقر بصحة البيانات وأتعهد بتعديلها وفق ما يستجد على الطالب', 'pledge', null, null, 1],
-      ['ackSum', 'اطلعت على ملخص المواظبة والسلوك لابني', 'ack', null, null, 1],
+      ['ackSum', 'نعم أنا ولي أمر الطالب الموضح اسمه، قد اطلعت على محتوى قواعد السلوك والمواظبة، وبناءً عليه أتعهد بأن أتعاون مع إدارة المدرسة في سبيل مصلحة ابني، ليكون ملتزماً بالأنظمة والتعليمات الخاصة بقواعد السلوك والمواظبة، وأتحمل مسؤولية ذلك.', 'ack', null, null, 1],
+      ['cOther', 'رقم جوال آخر', 'text', null, null, 0, null, null, 'commit'],
+      ['cJob', 'العمل', 'text', null, null, 0, null, null, 'commit'],
+      ['cJobPhone', 'هاتف العمل', 'text', null, null, 0, null, null, 'commit'],
+      ['sig', 'توقيع ولي الأمر على نموذج الالتزام', 'sign', null, null, 1],
     ]],
   ];
 }
@@ -85,7 +89,7 @@ const SI_SHORT = ['nat' => 'الجنسية', 'natOther' => 'الجنسية (أخ
   'income' => 'دخل الأسرة', 'incSrc' => 'مصدر الدخل', 'dependents' => 'عدد من يعولهم العائل', 'needy' => 'محتاج مادياً', 'takaful' => 'مكافأة تكافل', 'moeAid' => 'مكافأة وزارة التعليم',
   'health' => 'الحالة الصحية', 'disease' => 'المرض أو الإعاقة', 'surg' => 'عمليات جراحية (3 سنوات)', 'surgWhat' => 'العمليات', 'psych' => 'مشكلة نفسية', 'psychWhat' => 'المشكلة النفسية', 'care' => 'يحتاج رعاية أو إرشاداً', 'careWhat' => 'المشكلة',
   'hood' => 'الحي', 'hoodOther' => 'الحي (آخر)', 'house' => 'ملكية السكن', 'livesWith' => 'يعيش مع', 'famSize' => 'عدد أفراد الأسرة', 'parents' => 'حالة الوالدين', 'custody' => 'الحضانة', 'tchOrphan' => 'من أبناء المعلمين المتوفين', 'martyr' => 'من أبناء شهداء الواجب',
-  'fWork' => 'الأب يعمل', 'fWhere' => 'عمل الأب', 'fEdu' => 'تعليم الأب', 'mWork' => 'الأم تعمل', 'mWhere' => 'عمل الأم', 'mEdu' => 'تعليم الأم', 'photo' => 'موافقة نشر الصور', 'msg' => 'رسالة ولي الأمر', 'pledge' => 'الإقرار', 'ackSum' => 'الاطلاع على المواظبة والسلوك'];
+  'fWork' => 'الأب يعمل', 'fWhere' => 'عمل الأب', 'fEdu' => 'تعليم الأب', 'mWork' => 'الأم تعمل', 'mWhere' => 'عمل الأم', 'mEdu' => 'تعليم الأم', 'photo' => 'موافقة نشر الصور', 'msg' => 'رسالة ولي الأمر', 'pledge' => 'الإقرار', 'ackSum' => 'نموذج الالتزام المدرسي', 'sig' => 'توقيع ولي الأمر', 'cOther' => 'رقم آخر لولي الأمر', 'cJob' => 'عمل ولي الأمر', 'cJobPhone' => 'هاتف العمل'];
 function siSectionsShort_() { $o = siSections_(); foreach ($o as &$s) foreach ($s['f'] as &$f) $f[6] = SI_SHORT[$f[0]] ?? $f[1]; return $o; }
 /* قواعد مشتركة: إلزامي بشرط، وجوال القريب غير جوال ولي الأمر */
 function siRules_($a, $F) {
@@ -136,33 +140,6 @@ function pfLookup_($p) {
   $out['sections'] = siSections_(); $out['fillers'] = SI_FILLERS;
   return $out;
 }
-/* ملخص المواظبة والسلوك لولي الأمر (طلب المستخدم 2026-12-19): أعداد فقط ومخالفات السلوك، من بداية العام الدراسي */
-function siSummary_($s) {
-  $S = settings_(); $ts = terms_($S); $t = today_();
-  $sd = []; foreach (studyDays_(dataStart_($S, $ts), $t) as $d) $sd[$d] = 1;
-  $A = []; $E = []; $L = [];
-  foreach (read_('Daily') as $r) {
-    if ($r->studentId !== $s->id || !isset($sd[$r->date])) continue;
-    if ($r->status === 'A') $A[$r->date] = 1; elseif ($r->status === 'E') $E[$r->date] = 1; elseif ($r->status === 'L') $L[$r->date] = 1;
-  }
-  $v = []; foreach (behRecs_()[$s->id] ?? [] as $x) $v[] = ['d' => $x['date'], 't' => $x['t'], 'deg' => $x['deg']];
-  usort($v, function ($a, $b) { return strcmp($b['d'], $a['d']); });
-  $sc = behScores_()[$s->id] ?? null;
-  return ['a' => count($A), 'e' => count($E), 'l' => count($L), 'att' => (int)$s->grade >= 3 ? max(0, 100 - count($A)) : null,
-    'beh' => $sc ? $sc['t'] : SC_BASE + SC_POS, 'v' => array_slice($v, 0, 15), 'vn' => count($v), 'from' => dataStart_($S, $ts), 'to' => $t];
-}
-function siSumTxt_($m) { return 'غياب بدون عذر ' . $m['a'] . '، بعذر ' . $m['e'] . '، تأخر ' . $m['l'] . '، مخالفات ' . $m['vn'] . ($m['att'] !== null ? '، المواظبة ' . $m['att'] : '') . '، السلوك ' . $m['beh'] . ' – ' . fmtNow_('Y-m-d H:i'); }
-function pfSummary_($p) {
-  if (!siOpen_()) return ['closed' => 1];
-  siRate_('F', 8, 900, false);
-  siRate_('L', 40, 900);
-  $id = siId_($p['id'] ?? '');
-  $s = siStudent_($id);
-  if (!$s) err_('رقم الهوية غير صحيح');
-  $r = siRec_($id);
-  if ($r && $r->reopen !== '1') return ['done' => ['by' => siFillerTxt_($r), 'at' => sl_($r->at, 0, 10)]];
-  return ['sum' => siSummary_($s)];
-}
 function pfSubmit_($p) {
   if (!siOpen_()) err_('التعبئة مغلقة حالياً');
   siRate_('S', 10, 900);
@@ -182,13 +159,13 @@ function pfSubmit_($p) {
   $in = is_array($p['a'] ?? null) ? $p['a'] : [];
   $a = []; $ups = [];
   foreach (siFields_() as $k => $f) {
-    $v = $f[2] === 'pledge' ? (!empty($in[$k]) ? 'أقر بصحتها' : '') : ($f[2] === 'ack' ? (!empty($in[$k]) ? 'اطلع عليه (' . siSumTxt_(siSummary_($s)) . ')' : '') : siClean_(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : '', $f[2] === 'textarea' ? 1000 : 200));
+    $v = $f[2] === 'pledge' ? (!empty($in[$k]) ? 'أقر بصحتها' : '') : ($f[2] === 'ack' ? (!empty($in[$k]) ? 'اطلع على قواعد السلوك والمواظبة وتعهد بالالتزام – ' . fmtNow_('Y-m-d H:i') : '') : siClean_(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : '', $f[2] === 'textarea' ? 1000 : 200));
     if (!siShown_($f, $a)) continue;
-    if ($f[2] === 'file') { $up = siFileIn_($p['files'][$k] ?? null); if (!$up && $f[5]) err_('أرفق: ' . $f[1]); if ($up) { $ups[$k] = $up; $a[$k] = 'new'; } continue; }
+    if ($f[2] === 'file' || $f[2] === 'sign') { $up = siFileIn_($p['files'][$k] ?? null); if (!$up && $f[5]) err_($f[2] === 'sign' ? 'وقّع على نموذج الالتزام' : 'أرفق: ' . $f[1]); if ($up) { $ups[$k] = $up; $a[$k] = 'new'; } continue; }
     if ($f[2] === 'choice' && $v !== '' && !in_array($v, $f[3], true)) err_('اختيار غير صالح: ' . $f[1]);
     if ($f[2] === 'phone' && $v !== '') { $v = siId_($v); if (!preg_match('/^05\d{8}$/', $v)) err_('رقم الجوال غير صحيح: ' . $f[1]); }
     if ($f[2] === 'number' && $v !== '') { $v = siId_($v); if ($v === '' || (int)$v > 40) err_('اكتب رقماً صحيحاً: ' . $f[1]); }
-    if ($f[5] && $v === '') err_($f[2] === 'pledge' ? 'يجب الإقرار بصحة البيانات' : ($f[2] === 'ack' ? 'يجب الإقرار بالاطلاع على ملخص المواظبة والسلوك' : 'أكمل: ' . $f[1]));
+    if ($f[5] && $v === '') err_($f[2] === 'pledge' ? 'يجب الإقرار بصحة البيانات' : ($f[2] === 'ack' ? 'يجب الإقرار بالاطلاع على قواعد السلوك والمواظبة' : 'أكمل: ' . $f[1]));
     if ($v !== '') $a[$k] = $v;
   }
   siRules_($a, siFields_());
@@ -312,7 +289,7 @@ function sinfoSave_($u, $p) {
   $in = is_array($p['a'] ?? null) ? $p['a'] : [];
   $a = []; $ups = [];
   foreach (siFields_() as $k => $f) {
-    if ($f[2] === 'pledge' || $f[2] === 'ack') continue;
+    if ($f[2] === 'pledge' || $f[2] === 'ack' || $f[2] === 'sign') continue;
     if ($f[2] === 'file') { if (!siShown_($f, $a)) continue; $up = siFileIn_($p['files'][$k] ?? null); if ($up) { $ups[$k] = $up; $a[$k] = 'new'; } elseif (is_string($in[$k] ?? null) && preg_match('/^[a-f0-9-]{36}$/', $in[$k])) $a[$k] = $in[$k]; continue; }
     $v = siClean_(is_scalar($in[$k] ?? '') ? ($in[$k] ?? '') : '', $f[2] === 'textarea' ? 1000 : 200);
     if ($v === '' || !siShown_($f, $a)) continue;
@@ -327,7 +304,7 @@ function sinfoSave_($u, $p) {
     $all = read_('StudentInfo'); $hit = false; $now = fmtNow_('Y-m-d H:i');
     foreach ($all as &$r) if ($r->id === $id) {
       $old = json_decode($r->data, true) ?: [];
-      foreach (['pledge', 'ackSum'] as $q) if (!empty($old[$q])) $a[$q] = $old[$q];
+      foreach (['pledge', 'ackSum', 'sig'] as $q) if (!empty($old[$q])) $a[$q] = $old[$q];
       $r->data = json_encode($a, JSON_UNESCAPED_UNICODE); $r->edBy = $u->name; $r->edAt = $now; $hit = true;
     }
     unset($r);

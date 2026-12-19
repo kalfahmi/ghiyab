@@ -3939,7 +3939,7 @@ function siDraw(bx,d,s){
   d.sections.forEach(function(S){
     var items=S.f.filter(function(f){return f[2]!=='pledge'&&f[0]!=='msg'&&a[f[0]]&&siShown(f,a);});
     if(!items.length)return;
-    html+='<div class="si-sec"><h4>'+h(S.t)+'</h4><div class="si-kv">'+items.map(function(f){var v=a[f[0]];return '<div><span>'+h(f[6]||f[1])+': </span><b>'+(f[2]==='phone'?'<a href="tel:'+h(v)+'">'+h(v)+'</a>':f[2]==='file'?siFileBtn(v):h(v))+'</b></div>';}).join('')+'</div></div>';
+    html+='<div class="si-sec"><h4>'+h(S.t)+'</h4><div class="si-kv">'+items.map(function(f){var v=a[f[0]];return '<div><span>'+h(f[6]||f[1])+': </span><b>'+(f[2]==='phone'?'<a href="tel:'+h(v)+'">'+h(v)+'</a>':f[2]==='file'||f[2]==='sign'?siFileBtn(v):h(v))+'</b></div>';}).join('')+'</div></div>';
   });
   if(a.msg)html+='<div class="si-sec"><h4>رسالة ولي الأمر للمدرسة</h4><div>'+h(a.msg)+'</div></div>';
   html+=siNotesH(d,s.id);
@@ -3969,7 +3969,7 @@ function siEdit(id){
   var d=STATE.siD,a=JSON.parse(JSON.stringify((d.rec&&d.rec.a)||{})),bx=$('siBox');if(!bx)return;STATE.siE=a;
   var html='<div class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><b style="font-size:17px">✏️ تعديل بيانات الطالب</b><div class="row" style="gap:6px"><button class="btn sm" onclick="siEditSave(\''+h(id)+'\',this)">حفظ التعديل</button><button class="btn sec sm" onclick="siApply()">إلغاء</button></div></div><div class="muted">يُسجَّل اسمك وتاريخ التعديل. اترك الحقل فارغاً إذا لم تكن الإجابة معروفة.</div></div>';
   d.sections.forEach(function(S){
-    html+='<div class="si-sec"><h4>'+h(S.t)+'</h4><div class="si-kv">'+S.f.filter(function(f){return f[2]!=='pledge'&&f[2]!=='ack';}).map(function(f){var k=f[0],v=a[k]||'',lb='<span>'+h(f[6]||f[1])+'</span>',x;
+    html+='<div class="si-sec"><h4>'+h(S.t)+'</h4><div class="si-kv">'+S.f.filter(function(f){return f[2]!=='pledge'&&f[2]!=='ack'&&f[2]!=='sign';}).map(function(f){var k=f[0],v=a[k]||'',lb='<span>'+h(f[6]||f[1])+'</span>',x;
       if(f[2]==='file')x=(v?'<div style="margin:4px 0">'+siFileBtn(v)+'</div>':'')+'<input type="file" class="inp" data-ef="'+k+'" accept="image/*,application/pdf"><div class="muted" style="font-size:13px">'+(v?'اختر ملفاً لاستبدال المرفق الحالي':'صورة أو PDF، حتى 6 ميجابايت')+'</div>';
       else if(f[2]==='choice')x='<select class="inp" data-ek="'+k+'"><option value="">—</option>'+f[3].map(function(o){return '<option'+(v===o?' selected':'')+'>'+h(o)+'</option>';}).join('')+(v&&f[3].indexOf(v)<0?'<option selected>'+h(v)+'</option>':'')+'</select>';
       else if(f[2]==='textarea')x='<textarea class="inp" data-ek="'+k+'" maxlength="1000">'+h(v)+'</textarea>';
@@ -3983,7 +3983,7 @@ function siEdit(id){
   bx.scrollIntoView({block:'start'});
 }
 function siEditSave(id,b){
-  var d=STATE.siD,a=STATE.siE,o={},fs={},miss='';d.sections.forEach(function(S){S.f.forEach(function(f){if(f[2]==='pledge'||f[2]==='ack'||!siShown(f,a))return;if(f[2]==='file'){if(STATE.siUp&&STATE.siUp[f[0]])fs[f[0]]=STATE.siUp[f[0]];else if(a[f[0]])o[f[0]]=a[f[0]];return;}if(a[f[0]])o[f[0]]=String(a[f[0]]).trim();if(f[7]&&a[f[7][0]]===f[7][1]&&!o[f[0]]&&!miss)miss=f[6]||f[1];});});
+  var d=STATE.siD,a=STATE.siE,o={},fs={},miss='';d.sections.forEach(function(S){S.f.forEach(function(f){if(f[2]==='pledge'||f[2]==='ack'||f[2]==='sign'||!siShown(f,a))return;if(f[2]==='file'){if(STATE.siUp&&STATE.siUp[f[0]])fs[f[0]]=STATE.siUp[f[0]];else if(a[f[0]])o[f[0]]=a[f[0]];return;}if(a[f[0]])o[f[0]]=String(a[f[0]]).trim();if(f[7]&&a[f[7][0]]===f[7][1]&&!o[f[0]]&&!miss)miss=f[6]||f[1];});});
   if(miss){toast('أكمل: '+miss);return;}
   if(o.kPhone&&o.gPhone&&siDg(o.kPhone)===siDg(o.gPhone)){toast('رقم جوال القريب يجب أن يختلف عن رقم جوال ولي الأمر');return;}
   b.disabled=true;call('sinfoSave',{id:id,a:o,files:fs}).then(function(){toast('حُفظ التعديل');siApply();}).catch(function(e){b.disabled=false;fail(e);});
@@ -4089,7 +4089,7 @@ function siFullSheet(r,secs,S,first,cous){
   html+='<table><tr><th>اسم الطالب</th><th>الفصل</th><th>رقم الهوية</th><th>عبّأها</th><th>التاريخ</th></tr><tr><td><b>'+h(r.name)+'</b></td><td>'+h(r.cls||siCK(r))+'</td><td>'+h(r.id)+'</td><td>'+h(r.by||'لم يعبّئ')+'</td><td>'+(r.at?hijri(r.at.slice(0,10)):'—')+'</td></tr></table>';
   if(r.flags&&r.flags.length)html+='<div class="box"><b>الحالات: </b>'+r.flags.map(function(x){return h(x[1]);}).join(' · ')+'</div>';
   secs.forEach(function(Sx){var it=Sx.f.filter(function(f){return f[2]!=='pledge'&&f[0]!=='msg'&&a[f[0]]&&siShown(f,a);});if(!it.length)return;
-    var cells=it.map(function(f){return '<td style="text-align:right;color:#5B6B73;width:22%">'+h(f[6]||f[1])+'</td><td style="text-align:right;width:28%"><b>'+h(f[2]==='file'?'مرفق':a[f[0]])+'</b></td>';});
+    var cells=it.map(function(f){return '<td style="text-align:right;color:#5B6B73;width:22%">'+h(f[6]||f[1])+'</td><td style="text-align:right;width:28%"><b>'+h(f[2]==='file'?'مرفق':f[2]==='sign'?'موقّع':a[f[0]])+'</b></td>';});
     var rows='';for(var i=0;i<cells.length;i+=2)rows+='<tr>'+cells[i]+(cells[i+1]||'<td></td><td></td>')+'</tr>';
     html+='<table><tr><th colspan="4" style="text-align:right">'+h(Sx.t)+'</th></tr>'+rows+'</table>';});
   if(a.msg)html+='<div class="box"><b>رسالة ولي الأمر: </b>'+h(a.msg)+'</div>';
@@ -4116,7 +4116,7 @@ function siExport(){
   Promise.all([loadXLSX()]).then(function(){
     var d={sections:STATE.si.sections,rows:TG},F=[];d.sections.forEach(function(S){S.f.forEach(function(f){if(f[2]!=='pledge')F.push(f);});});
     var aoa=[['الاسم','رقم الهوية','الصف','الفصل','عبّأها','التاريخ','المصدر','الحالات'].concat(F.map(function(f){return f[6]||f[1];}))];
-    d.rows.forEach(function(r){var a=r.a||{};aoa.push([r.name,r.id,r.g,r.c,r.by||'',r.at||'',r.src==='import'?'نموذج Microsoft':r.src==='staff'?'المدرسة':r.src?'رابط التطبيق':'',(r.flags||[]).map(function(y){return y[1];}).join('، ')].concat(F.map(function(f){return a[f[0]]?(f[2]==='file'?'مرفق':a[f[0]]):'';})));});
+    d.rows.forEach(function(r){var a=r.a||{};aoa.push([r.name,r.id,r.g,r.c,r.by||'',r.at||'',r.src==='import'?'نموذج Microsoft':r.src==='staff'?'المدرسة':r.src?'رابط التطبيق':'',(r.flags||[]).map(function(y){return y[1];}).join('، ')].concat(F.map(function(f){return a[f[0]]?(f[2]==='file'?'مرفق':f[2]==='sign'?'موقّع':a[f[0]]):'';})));});
     var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!views']=[{RTL:true}];var wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'بيانات الطلاب');XLSX.writeFile(wb,'بيانات-الطلاب.xlsx');
   }).catch(fail);
 }

@@ -44,7 +44,7 @@ function api($token, $action, $p) {
     if ($action === 'madLogin') return madLogin_($p);
     // صفحة ولي الأمر العامة (بيانات الطالب) بلا دخول
     if ($action === 'pfLookup') return pfLookup_($p);
-    if ($action === 'pfSubmit') return pfSubmit_($p); if ($action === 'pfSummary') return pfSummary_($p);
+    if ($action === 'pfSubmit') return pfSubmit_($p);
     $isKey = is_string($token) && strpos($token, 'gk_') === 0;
     if ($isKey && !in_array($action, MAD_ACTIONS, true)) return ['error' => 'AUTH'];
     if (!$isKey && in_array($action, MAD_ACTIONS, true) && $action !== 'madPing') return ['error' => 'هذا الإجراء لإضافة مدرستي فقط'];

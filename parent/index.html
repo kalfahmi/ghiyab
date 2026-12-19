@@ -46,12 +46,20 @@ textarea.in{min-height:90px;resize:vertical}
 .fl input{width:100%;font:inherit;font-size:15px}
 .fl .st{margin-top:6px;font-weight:700;color:var(--green)}
 .decl{border:1.5px solid var(--line);border-radius:12px;padding:14px;line-height:1.9;font-weight:700;background:#F8FBFC}
-.kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.kp div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
-.kp b{display:block;font-size:26px;font-weight:800}
-.kp span{font-size:14px;color:var(--muted);font-weight:700}
-.vl{margin-top:8px;border-top:1px solid var(--line)}
-.vl div{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #EEF2F4;font-size:15px}
+.rl-h{text-align:center;font-weight:800;color:#0F3D4C;font-size:17.5px;line-height:1.6}.rl-h span{font-size:16px}
+.rl-goal{background:#4FA3A5;color:#fff;border-radius:14px;padding:12px;margin:12px 0;line-height:1.8;font-size:15.5px}
+.rl-b{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:10px;background:#EEF6FA}
+.rl-t{color:#fff;font-weight:800;text-align:center;padding:9px 8px;font-size:15.5px}
+.rl-b ol{margin:8px 0;padding:0 28px 0 10px;line-height:1.75;font-size:15px}
+.rl-d{background:#FFF3D6;color:#6B5A2A;text-align:center;font-weight:800;padding:8px;font-size:16px}
+.rl-att{margin-top:14px;text-align:center}
+.rl-big{color:#1F8F7A;font-weight:800;font-size:18px;margin-bottom:8px}
+.rl-g{background:linear-gradient(90deg,#4AAE7E,#3B82B5);color:#fff;font-weight:800;border-radius:8px;padding:10px;margin-top:8px;line-height:1.6;font-size:15px}
+.rl-two{display:flex;gap:8px;margin-top:8px}.rl-two div{flex:1;background:#0F3D4C;color:#fff;border-radius:8px;padding:9px 6px;font-weight:700;font-size:14px;border-bottom:3px solid #4AAE7E}
+.kv{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:4px 12px}.kv div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #EEF2F4;font-size:15px}.kv div:last-child{border:0}.kv span{color:var(--muted);font-weight:700}
+.sigw{position:relative;border:1.5px dashed #9FB3BD;border-radius:12px;background:#fff;touch-action:none}.sigw canvas{display:block;touch-action:none}
+.sgc{position:absolute;top:6px;left:6px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+.sgh{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9FB3BD;font-weight:700;pointer-events:none}
 .conf{background:#FDECEC;border-radius:12px;padding:14px;margin-top:14px;color:#7A1C1C;font-weight:700;line-height:1.7}
 </style>
 </head>
@@ -72,7 +80,7 @@ function err(m){var e=$('er');if(!e)return;e.textContent=m;e.style.display=m?'bl
 function save(){try{localStorage.setItem('pf_'+ID,JSON.stringify({w:W,a:A}));}catch(e){}}
 function NS(){return D.sections.length+2;}
 function bar(){var b=$('stepbar');if(STEP<0){b.className='steps hide';return;}b.className='steps';var o='';for(var i=0;i<NS();i++)o+='<i class="'+(i<=STEP?'d':'')+'"></i>';b.innerHTML=o;}
-function isPage(f){return f[2]==='pledge'||f[2]==='ack';}
+function isPage(f){return f[2]==='pledge'||f[2]==='ack'||f[2]==='sign'||f[8]==='commit';}
 function reqd(f){return !!(f[5]||(f[7]&&A[f[7][0]]===f[7][1]));}
 
 function home(){
@@ -190,33 +198,70 @@ function cancelAll(){
   $('v').innerHTML=stuCard()+'<div class="c"><div class="warn">أُلغيت التعبئة<br><span style="font-weight:500;font-size:15.5px">لم تُحفظ أي بيانات ولم يُرسل شيء إلى المدرسة.</span></div><button class="btn" id="re">البدء من جديد</button></div>';
   window.scrollTo(0,0);$('re').addEventListener('click',home);
 }
-/* الصفحة الأخيرة: ملخص المواظبة والسلوك ويقر ولي الأمر بالاطلاع عليه */
+/* قواعد السلوك والمواظبة لطلبة التعليم العام – الإصدار الخامس 1447هـ (المرحلة الابتدائية)، من نشرة المدرسة – طلب المستخدم 2026-12-19 */
+var RULES={
+ deg:[
+  ['المشكلات السلوكية من الدرجة الأولى','درجة الحسم = 1 درجة','#1F6F8B',['عدم التقيد بالزي المدرسي.','التأخر الصباحي.','عدم حضور الاصطفاف الصباحي في حال كان الطالب متواجداً داخل المدرسة.','التأخر عن الاصطفاف الصباحي في حال كان الطالب متواجداً داخل المدرسة أو العبث أثناءه.','التأخر في الدخول إلى الحصص.','تناول الأطعمة أو المشروبات أثناء الدرس بدون استئذان.','النوم داخل الفصل.','تكرار خروج ودخول الطلبة من البوابة قبل وقت الحضور والانصراف.','التجمهر أمام بوابة المدرسة.']],
+  ['المشكلات السلوكية من الدرجة الثانية','درجة الحسم = 2 درجة','#2C7FB8',['عدم حضور الحصة الدراسية أو الهروب منها.','الدخول أو الخروج من الفصل دون استئذان.','دخول فصل آخر دون استئذان.','إثارة الفوضى داخل الفصل أو المدرسة أو في وسائل النقل المدرسي.','الشجار أو الاشتراك في مضاربة جماعية.','الإشارة بحركات مخلة بالأدب تجاه الطلبة.','التلفظ بكلمات نابية على الطلبة، أو تهديدهم أو السخرية منهم.','إلحاق الضرر المتعمد بممتلكات الطلبة.','العبث بتجهيزات المدرسة أو مبانيها (كأجهزة الحاسوب، أدوات ومعدات الأمن والسلامة المدرسية، الكهرباء، المعامل، حافلة المدرسة، والكتابة على الجدار وغيره).','امتهان الكتب الدراسية.']],
+  ['المشكلات السلوكية من الدرجة الثالثة','درجة الحسم = 3 درجات','#3A8FB7',['إلحاق الضرر المتعمد بتجهيزات المدرسة أو مبانيها (كأجهزة الحاسوب، أدوات ومعدات الأمن والسلامة المدرسية، الكهرباء، المعامل، الحافلة المدرسية).','سرقة شيء من ممتلكات الطلبة أو المدرسة.','التعرض لأحد الطلبة بالضرب.','التصوير أو التسجيل الصوتي للطلبة.','الهروب من المدرسة.','التوقيع عن ولي الأمر من غير علمه على المكاتبات المتبادلة بين المدرسة وولي الأمر.','إحضار أو استخدام المواد أو الألعاب الخطرة إلى المدرسة، مثل (الألعاب النارية، البخاخات الغازية الملونة، المواد الكيميائية).']],
+  ['المشكلات السلوكية من الدرجة الرابعة','درجة الحسم = 10 درجات','#155E75',['الإساءة أو الاستهزاء بشيء من شعائر الإسلام.','الإساءة للدولة أو رموزها.','التحرش الجنسي.','إشعال النار داخل المدرسة.','حيازة السجائر بأنواعها.','التدخين بأنواعه داخل المدرسة.','حيازة آلة حادة (مثل السكاكين).','الجرائم المعلوماتية بكافة أنواعها.','المظاهر أو الصور أو الشعارات التي تدل على الشذوذ الجنسي أو الترويج لها.','التنمّر بجميع أنواعه وأشكاله.','حيازة أو عرض المواد الإعلامية الممنوعة المقروءة، أو المسموعة، أو المرئية.']],
+  ['المشكلات السلوكية من الدرجة الرابعة تجاه الهيئة التعليمية والإدارية','','#0F3D4C',['تهديد المعلمين أو الإداريين، أو من في حكمهم من منسوبي المدرسة.','التلفظ بألفاظ غير لائقة تجاه المعلمين، أو الإداريين، أو من في حكمهم من منسوبي المدرسة.','السخرية من المعلمين، أو الإداريين، أو من في حكمهم من منسوبي المدرسة، قولاً أو فعلاً.','التوقيع عن أحد منسوبي المدرسة على المكاتبات المتبادلة بين المدرسة وأولياء الأمور.','تصوير المعلمين، أو الإداريين، أو من في حكمهم من منسوبي المدرسة، أو التسجيل الصوتي لهم (ما لم يؤخذ إذن خطي بالموافقة الصريحة على ذلك).']],
+  ['المشكلات السلوكية من الدرجة الخامسة تجاه الهيئة التعليمية والإدارية','','#0F3D4C',['إلحاق الضرر بممتلكات المعلمين أو الإداريين، أو من في حكمهم من منسوبي المدرسة، أو سرقتها.','الإشارة بحركات مخلة بالأدب تجاه المعلمين أو الإداريين، أو من في حكمهم من منسوبي المدرسة.','الاعتداء بالضرب على المعلمين أو الإداريين أو من في حكمهم من منسوبي المدرسة.','ابتزاز المعلمين، أو الإداريين، أو من في حكمهم من منسوبي المدرسة.','الجرائم المعلوماتية تجاه المعلمين، أو الإداريين، أو من في حكمهم من منسوبي المدرسة.']]
+ ],
+ link:'https://drive.google.com/file/d/1gLCNg7oC1Ol_Ggbi781n039_lw6ogGnH/view?usp=sharing'
+};
+function rulesHtml(){
+  var o='<div class="rl-h">قواعد السلوك والمواظبة لطلبة التعليم العام<br>الإصدار الخامس 1447هـ – 2025م<br><span>(المرحلة الابتدائية)</span></div>';
+  o+='<div class="rl-goal"><b>الهدف العام:</b> ضبط السلوك والمواظبة لدى طلاب وطالبات التعليم العام بما يتوافق مع المبادئ الإسلامية والقيم وثقافة المجتمع.</div>';
+  RULES.deg.forEach(function(d){o+='<div class="rl-b"><div class="rl-t" style="background:'+d[2]+'">'+h(d[0])+'</div><ol>'+d[3].map(function(x){return '<li>'+h(x)+'</li>';}).join('')+'</ol>'+(d[1]?'<div class="rl-d">'+h(d[1])+'</div>':'')+'</div>';});
+  o+='<div class="rl-att"><div class="rl-big">تخصيص (100) درجة للمواظبة و (100) درجة للسلوك</div>'+
+    '<div class="rl-g">حرمان الطالب من الانتقال في حال تجاوز الغياب بدون عذر 10% خلال العام الدراسي</div>'+
+    '<div class="rl-two"><div>الابتدائي والمتوسط = لا ينتقل للعام التالي</div><div>الثانوي = لا ينتقل للفصل الدراسي التالي</div></div>'+
+    '<div class="rl-g">حالات الغياب والاستئذان لا تقبل إلا بالأعذار المنصوص عليها في قواعد السلوك والمواظبة</div></div>';
+  o+='<div class="muted" style="margin-top:8px">هذه النشرة المختصرة لا تغني عن الرجوع إلى دليل قواعد السلوك والمواظبة 1447هـ الإصدار الخامس. <a href="'+RULES.link+'" target="_blank" rel="noopener">عرض الدليل كاملاً</a></div>';
+  return o;
+}
+/* الصفحة الأخيرة: قواعد السلوك والمواظبة ونموذج الالتزام الخاص بولي الأمر مع التوقيع */
+var SIG=null;
 function summary(){
   STEP=D.sections.length+1;bar();
-  $('ttl').textContent=(STEP+1)+' من '+NS()+' · المواظبة والسلوك';
-  $('v').innerHTML='<div class="c"><h2>ملخص المواظبة والسلوك</h2><div class="muted">جارٍ التحميل…</div></div>';
+  $('ttl').textContent=(STEP+1)+' من '+NS()+' · قواعد السلوك والمواظبة';
+  var ak=pf('ackSum'),cm=[];D.sections.forEach(function(S){S.f.forEach(function(f){if(f[8]==='commit')cm.push(f);});});
+  $('v').innerHTML='<div class="c">'+rulesHtml()+'</div>'+
+   '<div class="c"><h2>نموذج الالتزام المدرسي – خاص بولي الأمر</h2>'+
+   '<div class="decl" style="margin-top:10px">'+h(ak?ak[1]:'')+'</div>'+
+   '<div class="kv"><div><span>الطالب</span><b>'+h(D.name)+' · الصف '+h(D.grade)+' · فصل '+h(D.cls)+'</b></div><div><span>الاسم</span><b>'+h(W.fillerName||'')+'</b></div><div><span>رقم الجوال</span><b dir="ltr">'+h(W.fillerPhone||'')+'</b></div><div><span>التاريخ</span><b>'+h(hj(new Date().toLocaleDateString('en-CA')))+'</b></div></div>'+
+   cm.map(function(f){return '<label class="q">'+h(f[1])+'</label><input class="in" data-c="'+f[0]+'" value="'+h(A[f[0]]||'')+'"'+(f[0]==='cJob'?' maxlength="100"':' inputmode="tel" maxlength="12" style="direction:ltr;text-align:right"')+'>';}).join('')+
+   '<label class="q">التوقيع <span class="rq">*</span></label><div class="sigw"><canvas id="sg"></canvas><button type="button" class="sgc" id="sgc">مسح</button><div class="sgh" id="sgh">وقّع هنا بإصبعك</div></div>'+
+   '<label class="pl" id="w_ackSum"><input type="checkbox" id="ack"'+(A.ackSum?' checked':'')+'><span>اطلعت على قواعد السلوك والمواظبة وأتعهد بما ورد أعلاه <span class="rq">*</span></span></label>'+
+   '<div class="row"><button class="btn sec" id="pv">السابق</button><button class="btn" id="nx">إرسال البيانات</button></div><div id="er" class="err"></div></div>';
   window.scrollTo(0,0);
-  call('pfSummary',{id:ID}).then(function(r){
-    if(r.done){showDone(r.done);return;}
-    if(r.closed){$('v').innerHTML='<div class="c"><div class="warn">تعبئة البيانات مغلقة حالياً.</div></div>';return;}
-    if(r.error||!r.sum){$('v').innerHTML='<div class="c"><h2>ملخص المواظبة والسلوك</h2><div class="err" style="display:block">'+h(r.error||'تعذّر التحميل')+'</div><button class="btn" id="rt">إعادة المحاولة</button><button class="btn sec" id="pv">السابق</button></div>';$('rt').addEventListener('click',summary);$('pv').addEventListener('click',declare);return;}
-    var m=r.sum,ak=pf('ackSum');
-    var kp='<div class="kp"><div><b style="color:#C62828">'+m.a+'</b><span>غياب بدون عذر (يوم)</span></div><div><b style="color:#2B7BBF">'+m.e+'</b><span>غياب بعذر (يوم)</span></div><div><b style="color:#D98A1B">'+m.l+'</b><span>تأخر صباحي (يوم)</span></div><div><b style="color:#6A4BA8">'+m.vn+'</b><span>مخالفات سلوكية</span></div>'+
-      (m.att!==null&&m.att!==undefined?'<div><b style="color:#2E9C6A">'+m.att+'<small style="font-size:14px"> من 100</small></b><span>درجة المواظبة</span></div>':'')+'<div><b style="color:#2E9C6A">'+m.beh+'<small style="font-size:14px"> من 100</small></b><span>درجة السلوك</span></div></div>';
-    var vl=m.v.length?'<div class="vl">'+m.v.map(function(x){return '<div><span>'+h(x.t)+' <span class="muted">(الدرجة '+x.deg+')</span></span><span class="muted" style="white-space:nowrap">'+h(hj(x.d))+'</span></div>';}).join('')+'</div>':'<div class="muted" style="margin-top:8px">لا توجد مخالفات سلوكية مسجلة ✓</div>';
-    $('v').innerHTML='<div class="c"><h2>ملخص المواظبة والسلوك</h2><div class="muted">'+h(D.name)+' · من '+h(hj(m.from))+' إلى '+h(hj(m.to))+'</div>'+kp+
-      '<label class="q" style="margin-top:18px">المخالفات السلوكية</label>'+vl+
-      '<label class="pl" id="w_ackSum"><input type="checkbox" id="ack"'+(A.ackSum?' checked':'')+'><span>'+h(ak?ak[1]:'اطلعت على ملخص المواظبة والسلوك')+' <span class="rq">*</span></span></label>'+
-      '<div class="muted" style="margin-top:8px">للاستفسار عن أي بند تواصل مع المدرسة.</div>'+
-      '<div class="row"><button class="btn sec" id="pv">السابق</button><button class="btn" id="nx">إرسال البيانات</button></div><div id="er" class="err"></div></div>';
-    $('ack').addEventListener('change',function(){A.ackSum=this.checked?'1':'';save();$('w_ackSum').classList.remove('bad');});
-    $('pv').addEventListener('click',declare);
-    $('nx').addEventListener('click',function(){if(!A.ackSum){mark($('w_ackSum'));return err('يجب الإقرار بالاطلاع على ملخص المواظبة والسلوك');}send();});
-  });
+  Array.prototype.forEach.call($('v').querySelectorAll('[data-c]'),function(e){e.addEventListener('input',function(){if(e.dataset.c!=='cJob'){var c=dg(e.value).replace(/\D/g,'');if(c!==e.value)e.value=c;}A[e.dataset.c]=e.value.trim();save();});});
+  sigPad();
+  $('ack').addEventListener('change',function(){A.ackSum=this.checked?'1':'';save();$('w_ackSum').classList.remove('bad');if(this.checked)err('');});
+  $('pv').addEventListener('click',declare);
+  $('nx').addEventListener('click',function(){
+    var op=A.cOther||'';if(op&&!/^05\d{8}$/.test(op))return err('رقم الجوال الآخر غير صحيح');
+    if(op&&op===W.fillerPhone)return err('الرقم الآخر يجب أن يختلف عن رقم جوالك');
+    if(!SIG){$('sg').parentNode.classList.add('bad');return err('وقّع على نموذج الالتزام');}
+    if(!A.ackSum){mark($('w_ackSum'));return err('يجب الإقرار بالاطلاع على قواعد السلوك والمواظبة');}
+    FILES.sig={name:'توقيع.png',mime:'image/png',data:SIG};send();});
+}
+function sigPad(){
+  var c=$('sg'),w=c.parentNode,r=window.devicePixelRatio||1,W2=w.clientWidth,H2=170;SIG=null;
+  c.width=W2*r;c.height=H2*r;c.style.width=W2+'px';c.style.height=H2+'px';
+  var x=c.getContext('2d');x.scale(r,r);x.lineWidth=2.4;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#0B3746';
+  var on=false,n=0;
+  function pt(e){var b=c.getBoundingClientRect();return [e.clientX-b.left,e.clientY-b.top];}
+  c.addEventListener('pointerdown',function(e){on=true;c.setPointerCapture(e.pointerId);var p=pt(e);x.beginPath();x.moveTo(p[0],p[1]);$('sgh').style.display='none';e.preventDefault();});
+  c.addEventListener('pointermove',function(e){if(!on)return;var p=pt(e);x.lineTo(p[0],p[1]);x.stroke();n++;e.preventDefault();});
+  function end(){if(!on)return;on=false;if(n>8){var t=document.createElement('canvas');t.width=c.width;t.height=c.height;var tx=t.getContext('2d');tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(c,0,0);SIG=t.toDataURL('image/png').split(',')[1];w.classList.remove('bad');}}
+  c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+  $('sgc').addEventListener('click',function(){x.clearRect(0,0,c.width,c.height);SIG=null;n=0;$('sgh').style.display='';});
 }
 function send(){
   var b=$('nx');b.disabled=true;b.textContent='جارٍ الإرسال…';
-  var a={},fs={};D.sections.forEach(function(S){S.f.forEach(function(f){if(!shown(f))return;if(f[2]==='file'){if(FILES[f[0]])fs[f[0]]=FILES[f[0]];return;}if(A[f[0]])a[f[0]]=A[f[0]];});});
+  var a={},fs={};D.sections.forEach(function(S){S.f.forEach(function(f){if(!shown(f))return;if(f[2]==='file'||f[2]==='sign'){if(FILES[f[0]])fs[f[0]]=FILES[f[0]];return;}if(A[f[0]])a[f[0]]=A[f[0]];});});
   call('pfSubmit',{id:ID,filler:W.filler,fillerOther:W.fillerOther,fillerName:W.fillerName,fillerPhone:W.fillerPhone,a:a,files:fs}).then(function(r){
     if(r.error){b.disabled=false;b.textContent='إرسال البيانات';err(r.error);return;}
     try{localStorage.removeItem('pf_'+ID);}catch(e){}FILES={};

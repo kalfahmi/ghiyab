@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jisr Alghiyab - Madrasati bridge
 // @namespace    https://kalfahmi.com/ghiyab
-// @version      0.4.1
+// @version      0.4.2
 // @description  Copies period attendance saved in Madrasati to the school ghiyab app. No passwords stored.
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @match        https://schools.madrasati.sa/SchoolManagmentReports/AttendFollowUp*
@@ -211,8 +211,9 @@
     bar.innerHTML = '<b>\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628</b><button type="button" class="gh-run"></button><span class="gh-msg"></span>'
       + '<span class="gh-past" style="display:none;margin-inline-start:auto;gap:6px;align-items:center">\u064a\u0648\u0645 \u0633\u0627\u0628\u0642: <input type="date" class="gh-d" style="padding:4px;border:1px solid #9bb;border-radius:6px"> <button type="button" class="gh-pgo" style="background:#1d5fa8">\u0646\u0642\u0644 \u064a\u0648\u0645 \u0633\u0627\u0628\u0642</button></span>'
       + '<div class="gh-alert" style="display:none;width:100%;padding:10px;border-radius:8px;background:#b3261e;color:#fff;font-weight:700"></div>'
-      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">\u0645\u062a\u0627\u0628\u0639\u0629 \u0627\u0644\u0631\u0635\u062f</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0633\u062c\u0644 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a</button><button type="button" class="gh-t3" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0645\u0637\u0627\u0628\u0642\u0629 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0637\u0644\u0627\u0628</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">\u0645\u062a\u0627\u0628\u0639\u0629 \u0627\u0644\u0631\u0635\u062f</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0633\u062c\u0644 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a</button><button type="button" class="gh-t3" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0645\u0637\u0627\u0628\u0642\u0629 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0637\u0644\u0627\u0628</button><button type="button" class="gh-t4" style="display:none;background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0633\u062d\u0628 \u0627\u0644\u0637\u0644\u0627\u0628 \u0645\u0646 \u0645\u062f\u0631\u0633\u062a\u064a</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
       + '<div class="gh-ros" style="display:none;width:100%;overflow:auto;max-height:420px;font-size:13px"></div>'
+      + '<div class="gh-stu" style="display:none;width:100%;overflow:auto;max-height:460px;font-size:13px"></div>'
       + '<div class="gh-grid" style="width:100%;overflow:auto;max-height:360px"></div>'
       + '<div class="gh-chg" style="display:none;width:100%;overflow:auto;max-height:360px;font-size:13px"></div>'
       + '<div class="gh-det" style="display:none;width:100%;padding:8px;border:1px dashed #0E8C8C;border-radius:8px;background:#fff;font-size:13px"></div>';
@@ -225,14 +226,63 @@
     const G = {};   // \u062d\u0627\u0644\u0629 \u0643\u0644 \u064a\u0648\u0645: { periods, classes:{name:{per:cell}} }
 
     function showTab(n) {
-      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; ros.style.display = n === 3 ? '' : 'none'; det.style.display = 'none';
-      [1, 2, 3].forEach(i => { $('.gh-t' + i).style.cssText = n === i ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C'; });
+      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; ros.style.display = n === 3 ? '' : 'none'; stu.style.display = n === 4 ? '' : 'none'; det.style.display = 'none';
+      [1, 2, 3, 4].forEach(i => { const b = $('.gh-t' + i), hid = b.style.display === 'none'; b.style.cssText = (n === i ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C') + (hid ? ';display:none' : ''); });
       $('.gh-vd').textContent = '\u0627\u0644\u064a\u0648\u0645 \u0627\u0644\u0645\u0639\u0631\u0648\u0636: ' + view + (view === today() ? ' (\u0627\u0644\u064a\u0648\u0645)' : '');
       if (n === 2) loadLog();
     }
     $('.gh-t1').onclick = () => showTab(1);
     $('.gh-t2').onclick = () => showTab(2);
-    const ros = $('.gh-ros');
+    const ros = $('.gh-ros'), stu = $('.gh-stu');
+    $('.gh-t4').onclick = () => { showTab(4); if (!stu.dataset.done) pullStudents(); };
+
+    /* ---- \u0633\u062d\u0628 \u0627\u0644\u0637\u0644\u0627\u0628 \u0645\u0646 \u00ab\u0625\u062f\u0627\u0631\u0629 \u0627\u0644\u0637\u0644\u0627\u0628\u00bb \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a (\u0623\u0633\u0645\u0627\u0621 \u0648\u0641\u0635\u0648\u0644) \u0648\u0645\u0642\u0627\u0631\u0646\u062a\u0647\u0627 \u0628\u0627\u0644\u062a\u0637\u0628\u064a\u0642 ---- */
+    let SL = null;
+    async function pullStudents() {
+      if (busy) { stu.innerHTML = '<div style="padding:8px;color:#9a6700">\u0627\u0646\u062a\u0638\u0631 \u062d\u062a\u0649 \u062a\u0646\u062a\u0647\u064a \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u062c\u0627\u0631\u064a\u0629 \u062b\u0645 \u0627\u0636\u063a\u0637 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649.</div>'; return; }
+      const link = document.querySelector('a[href*="/SchoolManagment/Students/ManageStudents"]');
+      if (!link) { stu.innerHTML = '<div style="padding:8px;color:#b3261e">\u0644\u0645 \u0623\u062c\u062f \u0631\u0627\u0628\u0637 \u00ab\u0625\u062f\u0627\u0631\u0629 \u0627\u0644\u0637\u0644\u0627\u0628\u00bb \u0641\u064a \u0642\u0627\u0626\u0645\u0629 \u0645\u062f\u0631\u0633\u062a\u064a.</div>'; return; }
+      busy = true; stu.dataset.done = '1';
+      try {
+        const get = async u => { const r = await fetch(u, { credentials: 'same-origin' }); if (isAuth(r)) throw new Expired('\u0627\u0646\u062a\u0647\u062a \u062c\u0644\u0633\u0629 \u0645\u062f\u0631\u0633\u062a\u064a'); if (!r.ok) throw new Error('\u0645\u062f\u0631\u0633\u062a\u064a \u0631\u062f\u062a \u0628\u0627\u0644\u0631\u0645\u0632 ' + r.status); return dom(await r.text()); };
+        const read = d => [...d.querySelectorAll('.card')].filter(c => /\u0627\u0633\u0645 \u0627\u0644\u0641\u0635\u0644/.test(c.innerText)).map(c => {
+          const t = c.querySelector('.card-title'); const sp = [...c.querySelectorAll('.smalltitle')].find(x => /\u0627\u0633\u0645 \u0627\u0644\u0641\u0635\u0644/.test(x.textContent));
+          const m = c.outerHTML.match(/checkInputs\(this,\s*(\d+)/);
+          return { name: t ? t.textContent.replace(/\s+/g, ' ').trim() : '', cls: sp && sp.nextElementSibling ? sp.nextElementSibling.textContent.replace(/\s+/g, ' ').trim() : '', mid: m ? m[1] : '' };
+        }).filter(x => x.name);
+        const d1 = await get(link.getAttribute('href'));
+        const pl = [...d1.querySelectorAll('.pagination a, a.page-link')];
+        const last = Math.max(1, ...pl.map(a => +a.textContent.trim()).filter(n => n > 0));
+        const p2 = pl.find(a => a.textContent.trim() === '2');
+        const all = read(d1); const seen = new Set(all.map(x => x.mid + '|' + x.name));
+        for (let n = 2; n <= last && p2; n++) {
+          stu.innerHTML = `<div style="padding:8px;color:#667">\u062c\u0627\u0631\u064d \u0642\u0631\u0627\u0621\u0629 \u0637\u0644\u0627\u0628 \u0645\u062f\u0631\u0633\u062a\u064a: \u0635\u0641\u062d\u0629 ${n} \u0645\u0646 ${last}\u2026</div>`;
+          const u = new URL(p2.getAttribute('href'), location.href); u.searchParams.set('PageNumber', n);
+          read(await get(u.pathname + u.search)).forEach(x => { const k = x.mid + '|' + x.name; if (!seen.has(k)) { seen.add(k); all.push(x); } });
+          await sleep(250);
+        }
+        SL = all.filter(x => x.cls);
+        await planStudents(false);
+      } catch (e) { stu.dataset.done = ''; if (e instanceof Expired) expired(); else stu.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(e.message) + '</div>'; }
+      busy = false;
+    }
+    async function planStudents(apply) {
+      const body = { students: SL };
+      if (apply) { body.apply = 1; body.moves = [...stu.querySelectorAll('.gh-mv:checked')].map(x => x.value); body.off = [...stu.querySelectorAll('.gh-of:checked')].map(x => x.value); }
+      stu.innerHTML = '<div style="padding:8px;color:#667">\u062c\u0627\u0631\u064d \u0627\u0644\u0645\u0642\u0627\u0631\u0646\u0629 \u0645\u0639 \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628\u2026</div>';
+      const r = await api('madStudents', body);
+      if (r.error) { stu.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(r.error) + '</div>'; return; }
+      const sec = (t, c, inner) => `<div style="margin:8px 0;padding:8px;border:1px solid #cdd;border-radius:8px;background:#fff"><b style="color:${c}">${t}</b>${inner}</div>`;
+      let h = `<div style="padding:6px;font-weight:700">${apply ? `\u2713 \u0627\u0639\u062a\u064f\u0645\u062f: \u0646\u0642\u0644 ${r.appliedMoves}\u060c \u0625\u064a\u0642\u0627\u0641 ${r.appliedOff}. ` : ''}\u0637\u0644\u0627\u0628 \u0645\u062f\u0631\u0633\u062a\u064a ${r.total} \u2014 \u0645\u062a\u0637\u0627\u0628\u0642\u0648\u0646 \u0641\u064a \u0627\u0644\u0627\u0633\u0645 \u0648\u0627\u0644\u0641\u0635\u0644 ${r.same}.</div>`;
+      if (r.moved.length) h += sec(`\u062a\u063a\u064a\u0651\u0631 \u0641\u0635\u0644\u0647\u0645 (${r.moved.length}) \u2014 \u0627\u0644\u0645\u062d\u062f\u064e\u0651\u062f \u064a\u064f\u0646\u0642\u0644 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0644\u0641\u0635\u0644 \u0645\u062f\u0631\u0633\u062a\u064a`, '#1d5fa8', '<div>' + r.moved.map(x => `<label style="display:block"><input type="checkbox" class="gh-mv" value="${esc(x.id)}" checked> ${esc(x.name)}: ${esc(x.from)} \u2190 <b>${esc(x.to)}</b></label>`).join('') + '</div>');
+      if (r.gone.length) h += sec(`\u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0648\u0644\u064a\u0633\u0648\u0627 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a (${r.gone.length}) \u2014 \u0627\u0644\u0645\u062d\u062f\u064e\u0651\u062f \u064a\u064f\u0648\u0642\u0641 (\u0644\u0627 \u064a\u064f\u062d\u0630\u0641)`, '#b3261e', '<div>' + r.gone.map(x => `<label style="display:block"><input type="checkbox" class="gh-of" value="${esc(x.id)}"> ${esc(x.name)} (${esc(x.label)})</label>`).join('') + '</div>');
+      if (r.new.length) h += sec(`\u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a \u0648\u0644\u064a\u0633\u0648\u0627 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 (${r.new.length}) \u2014 \u0623\u0636\u0641\u0647\u0645 \u0645\u0646 \u0645\u0644\u0641 \u0646\u0648\u0631 \u0644\u0623\u0646 \u0631\u0642\u0645 \u0627\u0644\u0647\u0648\u064a\u0629 \u0644\u0627 \u064a\u0638\u0647\u0631 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a`, '#9a6700', '<div>' + r.new.map(x => `${esc(x.name)} (${esc(x.label)})`).join('\u060c ') + '</div>');
+      if (r.fuzzy.length) h += sec(`\u0623\u0633\u0645\u0627\u0621 \u0645\u0643\u062a\u0648\u0628\u0629 \u0628\u0634\u0643\u0644 \u0645\u062e\u062a\u0644\u0641 \u0648\u062a\u0639\u0631\u0651\u0641\u062a \u0639\u0644\u064a\u0647\u0627 \u0627\u0644\u0623\u062f\u0627\u0629 (${r.fuzzy.length})`, '#556', '<div>' + r.fuzzy.map(x => `${esc(x.mname)} = ${esc(x.name)} (${esc(x.label)})`).join('<br>') + '</div>');
+      if (r.bad.length) h += sec(`\u0641\u0635\u0648\u0644 \u0644\u0645 \u0623\u0641\u0647\u0645 \u0627\u0633\u0645\u0647\u0627 (${r.bad.length})`, '#b3261e', '<div>' + r.bad.slice(0, 30).map(x => `${esc(x.name)} (${esc(x.cls)})`).join('\u060c ') + '</div>');
+      if (r.moved.length || r.gone.length) h += '<button type="button" class="gh-ap" style="margin:6px 0">\u0627\u0639\u062a\u0645\u0627\u062f \u0627\u0644\u0645\u062d\u062f\u062f</button>';
+      stu.innerHTML = h;
+    }
+    stu.addEventListener('click', e => { if (e.target.closest('.gh-ap')) { if (confirm('\u0627\u0639\u062a\u0645\u0627\u062f \u0646\u0642\u0644 \u0648\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0637\u0644\u0627\u0628 \u0627\u0644\u0645\u062d\u062f\u062f\u064a\u0646 \u0641\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628\u061f')) planStudents(true); } });
     $('.gh-t3').onclick = () => { showTab(3); if (!ros.dataset.done) roster(); };
 
     /* ---- \u0645\u0637\u0627\u0628\u0642\u0629 \u0623\u0633\u0645\u0627\u0621 \u0627\u0644\u0637\u0644\u0627\u0628: \u0627\u0633\u0645 \u0643\u0644 \u0637\u0627\u0644\u0628 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a \u0645\u0642\u0627\u0628\u0644 \u0627\u0644\u062a\u0637\u0628\u064a\u0642\u060c \u0648\u0631\u0628\u0637 \u0645\u0627 \u0644\u0645 \u064a\u062a\u0637\u0627\u0628\u0642 ---- */
@@ -457,7 +507,7 @@
       if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); return; }
       if (r.role === 'teacher') { say(bar, '\u0627\u0631\u0628\u0637 \u0627\u0644\u0623\u062f\u0627\u0629 \u0628\u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u062f\u064a\u0631 \u0623\u0648 \u0627\u0644\u0648\u0643\u064a\u0644 \u0641\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628 \u0644\u062a\u0639\u0645\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.', 'warn'); return; }
       isAdmin = r.role === 'admin';
-      if (isAdmin) { const p = $('.gh-past'); p.style.display = 'flex'; const y = new Date(); y.setDate(y.getDate() - 1); $('.gh-d').max = ymd(y); const m = new Date(); m.setDate(m.getDate() - 30); $('.gh-d').min = ymd(m); }
+      if (isAdmin) { $('.gh-t4').style.display = ''; const p = $('.gh-past'); p.style.display = 'flex'; const y = new Date(); y.setDate(y.getDate() - 1); $('.gh-d').max = ymd(y); const m = new Date(); m.setDate(m.getDate() - 30); $('.gh-d').min = ymd(m); }
       if (st().on) start(); else say(bar, '\u0627\u0636\u063a\u0637 \u00ab\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629\u00bb \u0648\u0627\u062a\u0631\u0643 \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0645\u0641\u062a\u0648\u062d\u0629 \u0644\u064a\u0635\u0644 \u0631\u0635\u062f \u0643\u0644 \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646 \u0644\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628.', '');
     });
   }

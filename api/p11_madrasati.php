@@ -8,7 +8,7 @@
  * - «متأخر» غير موجود في مدرستي: من رصده المعلم متأخراً في التطبيق وظهر في مدرستي حاضراً يبقى متأخراً.
  */
 
-const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink', 'madLog', 'madRoster', 'madLink'];
+const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink', 'madLog', 'madRoster', 'madLink', 'madStudents'];
 
 /* ---------- مفتاح الربط ---------- */
 function madKeyHash_($key) { return hash('sha256', 'mad|' . $key); }
@@ -222,6 +222,88 @@ function madLink_($u, $p) {
     rewrite_('MadStu', $rows);
   });
   return ['ok' => true, 'name' => $s->name];
+}
+
+/* سحب الطلاب من مدرستي (طلب المستخدم 2026-12-19): أسماء وفصول طلاب المدرسة من «إدارة الطلاب» في حساب المدير.
+ * مدرستي لا تعرض رقم الهوية ولا الجوال، فلا يُضاف طالب جديد من هنا (رقم الهوية مفتاح الطالب في التطبيق):
+ * يُعرض الجدد للإضافة من ملف نور، ويُعتمد فقط تغيير الفصل وإيقاف من لم يعد في المدرسة، بما يختاره المسؤول. */
+function madGrade_($c) {
+  $c = trim(preg_replace('/\s+/u', ' ', str_($c)));
+  if (!preg_match('/^(\S+?)\s*(\d+)$/u', $c, $m)) return null;
+  $w = madNorm_($m[1]); $G = ['اول' => 1, 'الاول' => 1, 'ثاني' => 2, 'الثاني' => 2, 'ثالث' => 3, 'الثالث' => 3, 'رابع' => 4, 'الرابع' => 4, 'خامس' => 5, 'الخامس' => 5, 'سادس' => 6, 'السادس' => 6];
+  return isset($G[$w]) ? [$G[$w], (int)$m[2]] : null;
+}
+function madStuPlan_($list) {
+  $app = af_(read_('Students'), function ($x) { return $x->active !== '0'; });
+  $norm = []; foreach ($app as $a) $norm[$a->id] = implode(' ', madToks_($a->name));
+  $used = []; $res = ['same' => 0, 'moved' => [], 'new' => [], 'gone' => [], 'fuzzy' => [], 'bad' => [], 'map' => []];
+  $todo = [];
+  foreach ($list as $m) {
+    $g = madGrade_($m['cls'] ?? ''); $n = trim(str_($m['name'] ?? ''));
+    if ($n === '') continue;
+    if (!$g) { $res['bad'][] = ['name' => $n, 'cls' => str_($m['cls'] ?? '')]; continue; }
+    $todo[] = ['name' => $n, 'g' => $g[0], 'c' => $g[1], 'mid' => preg_replace('/\D/', '', str_($m['mid'] ?? '')), 'nn' => implode(' ', madToks_($n))];
+  }
+  // 1) تطابق تام للاسم، 2) أقرب اسم (0.75+) مع تفضيل نفس الفصل
+  $byN = []; $byF = []; foreach ($app as $a) { $byN[$norm[$a->id]][] = $a; $byF[explode(' ', $norm[$a->id])[0]][] = $a; }
+  foreach ([1, 2] as $pass) foreach ($todo as $i => $m) {
+    if (isset($todo[$i]['sid'])) continue;
+    $best = null; $bs = 0;
+    $pool = $pass === 1 ? ($byN[$m['nn']] ?? []) : ($byF[explode(' ', $m['nn'])[0]] ?? []);
+    foreach ($pool as $a) {
+      if (isset($used[$a->id])) continue;
+      $sc = $pass === 1 ? ($norm[$a->id] === $m['nn'] ? 1 : 0) : madScore_($m['name'], $a->name);
+      if ($sc <= 0) continue;
+      if (num_($a->grade) === $m['g'] && num_($a->cls) === $m['c']) $sc += 0.05;
+      if ($sc > $bs) { $bs = $sc; $best = $a; }
+    }
+    if ($best && $bs >= ($pass === 1 ? 1 : 0.75)) { $todo[$i]['sid'] = $best->id; $todo[$i]['sc'] = $bs; $used[$best->id] = 1; }
+  }
+  $byId = []; foreach ($app as $a) $byId[$a->id] = $a;
+  foreach ($todo as $m) {
+    if (!isset($m['sid'])) { $res['new'][] = ['name' => $m['name'], 'label' => $m['g'] . '/' . $m['c']]; continue; }
+    $a = $byId[$m['sid']];
+    $res['map'][] = [$m['name'], $m['mid'], $a->id];
+    if ($m['nn'] !== $norm[$a->id]) $res['fuzzy'][] = ['mname' => $m['name'], 'name' => $a->name, 'label' => $a->grade . '/' . $a->cls];
+    if (num_($a->grade) !== $m['g'] || num_($a->cls) !== $m['c']) $res['moved'][] = ['id' => $a->id, 'name' => $a->name, 'from' => $a->grade . '/' . $a->cls, 'to' => $m['g'] . '/' . $m['c'], 'g' => $m['g'], 'c' => $m['c']];
+    else $res['same']++;
+  }
+  foreach ($app as $a) if (!isset($used[$a->id])) $res['gone'][] = ['id' => $a->id, 'name' => $a->name, 'label' => $a->grade . '/' . $a->cls];
+  return $res;
+}
+function madStudents_($u, $p) {
+  if ($u->role !== 'admin') err_('سحب الطلاب لحساب مسؤول النظام فقط');
+  $list = is_array($p['students'] ?? null) ? $p['students'] : [];
+  if (count($list) < 20) err_('لم تُقرأ قائمة طلاب كافية من مدرستي');
+  return withLock_(function () use ($list, $p) {
+    $plan = madStuPlan_($list);
+    // حفظ ربط أسماء مدرستي (ورقم الطالب الداخلي) بطلاب التطبيق لتعرفهم المزامنة
+    $ms = read_('MadStu'); $have = []; foreach ($ms as $x) $have[$x->mid] = $x;
+    $t = now_(); $chg = false;
+    foreach ($plan['map'] as [$n, $mid, $sid]) foreach (array_filter(['n:' . $n, $mid !== '' ? $mid : null]) as $k) {
+      if (isset($have[$k])) { if ($have[$k]->studentId !== $sid) { $have[$k]->studentId = $sid; $chg = true; } }
+      else { $o = (object)['mid' => $k, 'studentId' => $sid, 'at' => $t]; $ms[] = $o; $have[$k] = $o; $chg = true; }
+    }
+    if ($chg) rewrite_('MadStu', $ms);
+    $moved = 0; $off = 0;
+    if (truthy_($p['apply'] ?? '')) {
+      $mv = array_flip(array_map('strval', is_array($p['moves'] ?? null) ? $p['moves'] : []));
+      $of = array_flip(array_map('strval', is_array($p['off'] ?? null) ? $p['off'] : []));
+      $plM = []; foreach ($plan['moved'] as $x) if (isset($mv[$x['id']])) $plM[$x['id']] = $x;
+      $plO = []; foreach ($plan['gone'] as $x) if (isset($of[$x['id']])) $plO[$x['id']] = 1;
+      if ($plM || $plO) {
+        $all = read_('Students');
+        foreach ($all as $s) {
+          if (isset($plM[$s->id])) { $s->grade = (string)$plM[$s->id]['g']; $s->cls = (string)$plM[$s->id]['c']; $moved++; }
+          if (isset($plO[$s->id])) { $s->active = '0'; $off++; }
+        }
+        rewrite_('Students', $all);
+        $plan = madStuPlan_($list);
+      }
+    }
+    unset($plan['map']);
+    return ['ok' => true, 'total' => count($list), 'appliedMoves' => $moved, 'appliedOff' => $off] + $plan;
+  });
 }
 
 /* إصلاح (طلب المستخدم 2026-12-19): يعيد الغياب اليومي الذي حوّله «نقل يوم سابق» إلى تأخر،

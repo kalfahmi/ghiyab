@@ -161,8 +161,9 @@
     bar.innerHTML = '<b>تطبيق الغياب</b><button type="button" class="gh-run"></button><span class="gh-msg"></span>'
       + '<span class="gh-past" style="display:none;margin-inline-start:auto;gap:6px;align-items:center">يوم سابق: <input type="date" class="gh-d" style="padding:4px;border:1px solid #9bb;border-radius:6px"> <button type="button" class="gh-pgo" style="background:#1d5fa8">نقل يوم سابق</button></span>'
       + '<div class="gh-alert" style="display:none;width:100%;padding:10px;border-radius:8px;background:#b3261e;color:#fff;font-weight:700"></div>'
-      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">متابعة الرصد</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">سجل التغييرات</button><button type="button" class="gh-t3" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">مطابقة أسماء الطلاب</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">متابعة الرصد</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">سجل التغييرات</button><button type="button" class="gh-t3" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">مطابقة أسماء الطلاب</button><button type="button" class="gh-t4" style="display:none;background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">سحب الطلاب من مدرستي</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
       + '<div class="gh-ros" style="display:none;width:100%;overflow:auto;max-height:420px;font-size:13px"></div>'
+      + '<div class="gh-stu" style="display:none;width:100%;overflow:auto;max-height:460px;font-size:13px"></div>'
       + '<div class="gh-grid" style="width:100%;overflow:auto;max-height:360px"></div>'
       + '<div class="gh-chg" style="display:none;width:100%;overflow:auto;max-height:360px;font-size:13px"></div>'
       + '<div class="gh-det" style="display:none;width:100%;padding:8px;border:1px dashed #0E8C8C;border-radius:8px;background:#fff;font-size:13px"></div>';
@@ -175,14 +176,63 @@
     const G = {};   // حالة كل يوم: { periods, classes:{name:{per:cell}} }
 
     function showTab(n) {
-      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; ros.style.display = n === 3 ? '' : 'none'; det.style.display = 'none';
-      [1, 2, 3].forEach(i => { $('.gh-t' + i).style.cssText = n === i ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C'; });
+      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; ros.style.display = n === 3 ? '' : 'none'; stu.style.display = n === 4 ? '' : 'none'; det.style.display = 'none';
+      [1, 2, 3, 4].forEach(i => { const b = $('.gh-t' + i), hid = b.style.display === 'none'; b.style.cssText = (n === i ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C') + (hid ? ';display:none' : ''); });
       $('.gh-vd').textContent = 'اليوم المعروض: ' + view + (view === today() ? ' (اليوم)' : '');
       if (n === 2) loadLog();
     }
     $('.gh-t1').onclick = () => showTab(1);
     $('.gh-t2').onclick = () => showTab(2);
-    const ros = $('.gh-ros');
+    const ros = $('.gh-ros'), stu = $('.gh-stu');
+    $('.gh-t4').onclick = () => { showTab(4); if (!stu.dataset.done) pullStudents(); };
+
+    /* ---- سحب الطلاب من «إدارة الطلاب» في مدرستي (أسماء وفصول) ومقارنتها بالتطبيق ---- */
+    let SL = null;
+    async function pullStudents() {
+      if (busy) { stu.innerHTML = '<div style="padding:8px;color:#9a6700">انتظر حتى تنتهي المزامنة الجارية ثم اضغط مرة أخرى.</div>'; return; }
+      const link = document.querySelector('a[href*="/SchoolManagment/Students/ManageStudents"]');
+      if (!link) { stu.innerHTML = '<div style="padding:8px;color:#b3261e">لم أجد رابط «إدارة الطلاب» في قائمة مدرستي.</div>'; return; }
+      busy = true; stu.dataset.done = '1';
+      try {
+        const get = async u => { const r = await fetch(u, { credentials: 'same-origin' }); if (isAuth(r)) throw new Expired('انتهت جلسة مدرستي'); if (!r.ok) throw new Error('مدرستي ردت بالرمز ' + r.status); return dom(await r.text()); };
+        const read = d => [...d.querySelectorAll('.card')].filter(c => /اسم الفصل/.test(c.innerText)).map(c => {
+          const t = c.querySelector('.card-title'); const sp = [...c.querySelectorAll('.smalltitle')].find(x => /اسم الفصل/.test(x.textContent));
+          const m = c.outerHTML.match(/checkInputs\(this,\s*(\d+)/);
+          return { name: t ? t.textContent.replace(/\s+/g, ' ').trim() : '', cls: sp && sp.nextElementSibling ? sp.nextElementSibling.textContent.replace(/\s+/g, ' ').trim() : '', mid: m ? m[1] : '' };
+        }).filter(x => x.name);
+        const d1 = await get(link.getAttribute('href'));
+        const pl = [...d1.querySelectorAll('.pagination a, a.page-link')];
+        const last = Math.max(1, ...pl.map(a => +a.textContent.trim()).filter(n => n > 0));
+        const p2 = pl.find(a => a.textContent.trim() === '2');
+        const all = read(d1); const seen = new Set(all.map(x => x.mid + '|' + x.name));
+        for (let n = 2; n <= last && p2; n++) {
+          stu.innerHTML = `<div style="padding:8px;color:#667">جارٍ قراءة طلاب مدرستي: صفحة ${n} من ${last}…</div>`;
+          const u = new URL(p2.getAttribute('href'), location.href); u.searchParams.set('PageNumber', n);
+          read(await get(u.pathname + u.search)).forEach(x => { const k = x.mid + '|' + x.name; if (!seen.has(k)) { seen.add(k); all.push(x); } });
+          await sleep(250);
+        }
+        SL = all.filter(x => x.cls);
+        await planStudents(false);
+      } catch (e) { stu.dataset.done = ''; if (e instanceof Expired) expired(); else stu.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(e.message) + '</div>'; }
+      busy = false;
+    }
+    async function planStudents(apply) {
+      const body = { students: SL };
+      if (apply) { body.apply = 1; body.moves = [...stu.querySelectorAll('.gh-mv:checked')].map(x => x.value); body.off = [...stu.querySelectorAll('.gh-of:checked')].map(x => x.value); }
+      stu.innerHTML = '<div style="padding:8px;color:#667">جارٍ المقارنة مع تطبيق الغياب…</div>';
+      const r = await api('madStudents', body);
+      if (r.error) { stu.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(r.error) + '</div>'; return; }
+      const sec = (t, c, inner) => `<div style="margin:8px 0;padding:8px;border:1px solid #cdd;border-radius:8px;background:#fff"><b style="color:${c}">${t}</b>${inner}</div>`;
+      let h = `<div style="padding:6px;font-weight:700">${apply ? `✓ اعتُمد: نقل ${r.appliedMoves}، إيقاف ${r.appliedOff}. ` : ''}طلاب مدرستي ${r.total} — متطابقون في الاسم والفصل ${r.same}.</div>`;
+      if (r.moved.length) h += sec(`تغيّر فصلهم (${r.moved.length}) — المحدَّد يُنقل في التطبيق لفصل مدرستي`, '#1d5fa8', '<div>' + r.moved.map(x => `<label style="display:block"><input type="checkbox" class="gh-mv" value="${esc(x.id)}" checked> ${esc(x.name)}: ${esc(x.from)} ← <b>${esc(x.to)}</b></label>`).join('') + '</div>');
+      if (r.gone.length) h += sec(`في التطبيق وليسوا في مدرستي (${r.gone.length}) — المحدَّد يُوقف (لا يُحذف)`, '#b3261e', '<div>' + r.gone.map(x => `<label style="display:block"><input type="checkbox" class="gh-of" value="${esc(x.id)}"> ${esc(x.name)} (${esc(x.label)})</label>`).join('') + '</div>');
+      if (r.new.length) h += sec(`في مدرستي وليسوا في التطبيق (${r.new.length}) — أضفهم من ملف نور لأن رقم الهوية لا يظهر في مدرستي`, '#9a6700', '<div>' + r.new.map(x => `${esc(x.name)} (${esc(x.label)})`).join('، ') + '</div>');
+      if (r.fuzzy.length) h += sec(`أسماء مكتوبة بشكل مختلف وتعرّفت عليها الأداة (${r.fuzzy.length})`, '#556', '<div>' + r.fuzzy.map(x => `${esc(x.mname)} = ${esc(x.name)} (${esc(x.label)})`).join('<br>') + '</div>');
+      if (r.bad.length) h += sec(`فصول لم أفهم اسمها (${r.bad.length})`, '#b3261e', '<div>' + r.bad.slice(0, 30).map(x => `${esc(x.name)} (${esc(x.cls)})`).join('، ') + '</div>');
+      if (r.moved.length || r.gone.length) h += '<button type="button" class="gh-ap" style="margin:6px 0">اعتماد المحدد</button>';
+      stu.innerHTML = h;
+    }
+    stu.addEventListener('click', e => { if (e.target.closest('.gh-ap')) { if (confirm('اعتماد نقل وإيقاف الطلاب المحددين في تطبيق الغياب؟')) planStudents(true); } });
     $('.gh-t3').onclick = () => { showTab(3); if (!ros.dataset.done) roster(); };
 
     /* ---- مطابقة أسماء الطلاب: اسم كل طالب في مدرستي مقابل التطبيق، وربط ما لم يتطابق ---- */
@@ -407,7 +457,7 @@
       if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); return; }
       if (r.role === 'teacher') { say(bar, 'اربط الأداة بحساب المدير أو الوكيل في تطبيق الغياب لتعمل المزامنة.', 'warn'); return; }
       isAdmin = r.role === 'admin';
-      if (isAdmin) { const p = $('.gh-past'); p.style.display = 'flex'; const y = new Date(); y.setDate(y.getDate() - 1); $('.gh-d').max = ymd(y); const m = new Date(); m.setDate(m.getDate() - 30); $('.gh-d').min = ymd(m); }
+      if (isAdmin) { $('.gh-t4').style.display = ''; const p = $('.gh-past'); p.style.display = 'flex'; const y = new Date(); y.setDate(y.getDate() - 1); $('.gh-d').max = ymd(y); const m = new Date(); m.setDate(m.getDate() - 30); $('.gh-d').min = ymd(m); }
       if (st().on) start(); else say(bar, 'اضغط «تشغيل المزامنة» واترك هذه الصفحة مفتوحة ليصل رصد كل المعلمين لتطبيق الغياب.', '');
     });
   }

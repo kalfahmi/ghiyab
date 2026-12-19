@@ -120,6 +120,108 @@
 
   const findForm = () => { const f = document.querySelector(FORM); if (f) return f; const tr = document.querySelector('tr.attend-row'); return tr ? (tr.closest('form') || tr.closest('table')) : null; };
   const scan = () => { const f = findForm(); if (f) { attach(f); lateBtns(f); } };
-  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
-  scan();
+  if (/\/ManageLecture/i.test(location.pathname)) {
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+    scan();
+  }
+
+  /* ---------- المزامنة من حساب قيادي: صفحة «تقرير متابعة رصد الحضور والغياب اليومي» ----------
+   * تقرأ رصد اليوم لكل الفصول وترسله لتطبيق الغياب كل 10 دقائق ما دامت الصفحة مفتوحة والمزامنة مفعّلة.
+   * قراءة فقط: لا تضغط «رصد الحضور» ولا «تعديل الحضور». */
+  if (/\/AttendFollowUp/i.test(location.pathname)) leader();
+
+  function leader() {
+    const LS = 'ghLeader';
+    const st = () => { try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { return {}; } };
+    const save = o => localStorage.setItem(LS, JSON.stringify(o));
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const pad = n => String(n).padStart(2, '0');
+    const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    const html = async (url, post) => {
+      const r = await fetch(url, { method: post ? 'POST' : 'GET', headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+      if (!r.ok) throw new Error('مدرستي ردت بالرمز ' + r.status);
+      const t = await r.text();
+      if (/\/Auth/i.test(r.url)) throw new Error('انتهت جلسة مدرستي – سجّل الدخول مرة أخرى');
+      try { const j = JSON.parse(t); return j.html || ''; } catch (e) { return t; }
+    };
+    const dom = h => new DOMParser().parseFromString(h, 'text/html');
+    const stOf = s => /متأخر/.test(s) ? 'L' : /غائب/.test(s) ? (/بدون/.test(s) ? 'A' : (/بعذر/.test(s) ? 'AE' : 'A')) : 'P';
+
+    const bar = document.createElement('div');
+    bar.className = 'gh-bar';
+    bar.innerHTML = '<b>تطبيق الغياب</b><button type="button" class="gh-run"></button><span class="gh-msg"></span><div class="gh-log" style="width:100%;font-size:12px;color:#556;max-height:110px;overflow:auto"></div>';
+    const host = document.querySelector('main') || document.body;
+    host.insertBefore(bar, host.firstChild);
+    const btn = bar.querySelector('.gh-run'), log = bar.querySelector('.gh-log');
+    const line = m => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }) + ' – ' + m; log.prepend(d); while (log.children.length > 40) log.lastChild.remove(); };
+    const draw = () => { const on = !!st().on; btn.textContent = on ? 'إيقاف المزامنة' : 'تشغيل المزامنة'; btn.style.background = on ? '#b3261e' : ''; };
+    let timer = null, busy = false;
+
+    async function cycle() {
+      if (busy) return; busy = true;
+      const S = st(); const date = today();
+      if (S.date !== date) { S.date = date; S.done = {}; }
+      S.done = S.done || {};
+      let sent = 0, same = 0, errs = 0;
+      try {
+        say(bar, 'جارٍ قراءة رصد اليوم من مدرستي…');
+        const cells = [];
+        for (let pg = 1; pg <= 6; pg++) {
+          const d = dom(await html('/SchoolManagmentReports/AttendFollowUp/GetReport?reportDate=' + date + '&classRoomIds=&statuses=&teacherName=&pageNumber=' + pg, true));
+          const rows = [...d.querySelectorAll('tbody tr')];
+          if (!rows.length) break;
+          let fresh = 0;
+          rows.forEach(tr => {
+            const cls = ((tr.cells[0] || {}).innerText || '').replace(/\s+/g, ' ').trim();
+            [...tr.cells].slice(1).forEach(c => {
+              const a = c.querySelector('a[href*="/AttendStudents/View/"]');
+              if (a) { const href = a.getAttribute('href'); if (!cells.some(x => x.href === href)) { cells.push({ href, cls }); fresh++; } }
+            });
+          });
+          if (!fresh) break;
+          await sleep(300);
+        }
+        const now = Date.now();
+        for (const c of cells) {
+          const k = S.done[c.href];
+          if (k && now - (k.chk || 0) < 30 * 60 * 1000) { same++; continue; }
+          try {
+            const vt = await html(c.href, false);
+            const vd = dom(vt);
+            const js = [...vd.scripts].map(x => x.textContent).join('\n');
+            const v = n => (js.match(new RegExp('var\\s+' + n + '\\s*=\\s*"([^"]*)"')) || [])[1] || '';
+            const txt = ((vd.querySelector('main') || vd.body).innerText || '').replace(/\s+/g, ' ');
+            const ver = (txt.match(/آخر تعديل على الحصة:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [صم])/) || [])[1] || (txt.match(/الرصد الأولي:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [صم])/) || [])[1] || '';
+            if (k && k.ver === ver) { k.chk = now; same++; save(S); continue; }
+            const teacher = ((txt.match(/معلم المادة:\s*(.+?)\s+(?:الرصد الأولي|آخر تعديل)/) || [])[1] || '').trim();
+            const rows = [];
+            for (let pg = 1; pg <= 5; pg++) {
+              const ld = dom(await html(v('SearchURL') + '?classRoomId=' + v('ClassRoomId') + '&subjectId=' + v('SubjectId') + '&lectureId=' + v('LectureId') + '&studentAttendDateTicks=' + v('DateAttendTicks') + '&attendStatusId=&studentName=&pageNumber=' + pg, true));
+              const trs = [...ld.querySelectorAll('tbody tr')].filter(tr => tr.cells.length >= 2);
+              trs.forEach(tr => { const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim(); if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tr.cells[1].innerText) }); });
+              if (trs.length < 20) break;
+              await sleep(250);
+            }
+            const className = (c.cls.match(/-\s*(.+?)\s+(?:الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)?$/) || [])[1] || c.cls;
+            const r = await api('madPush', { date: v('jDateVal'), period: Number(v('LectureId')), classroomId: v('ClassRoomId'), className, teacherName: teacher, rows });
+            if (r.error) { errs++; line('✗ ' + className + ' ح' + v('LectureId') + ': ' + r.error); }
+            else if (r.skipped) { same++; }
+            else { S.done[c.href] = { ver, chk: now }; save(S); if (r.changed) { sent++; line('✓ ' + className + ' ح' + v('LectureId') + ' (' + (r.by || teacher) + '): غائب ' + r.absent + (r.late ? '، متأخر ' + r.late : '') + (r.unmatched && r.unmatched.length ? ' – لم يُعرف: ' + r.unmatched.join('، ') : '')); } else same++; }
+          } catch (e) { errs++; line('✗ ' + e.message); }
+          await sleep(400);
+        }
+        S.last = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }); save(S);
+        say(bar, `آخر مزامنة ${S.last}: حصص مرصودة ${cells.length}، أُرسل جديد ${sent}` + (errs ? `، أخطاء ${errs}` : '') + '. التالية بعد 10 دقائق.', errs ? 'warn' : 'ok');
+      } catch (e) { say(bar, '✗ ' + e.message, 'err'); }
+      busy = false;
+    }
+    function start() { if (timer) clearInterval(timer); cycle(); timer = setInterval(cycle, 10 * 60 * 1000); }
+    btn.addEventListener('click', () => { const S = st(); S.on = !S.on; save(S); draw(); if (S.on) start(); else { clearInterval(timer); timer = null; say(bar, 'المزامنة متوقفة.', ''); } });
+    draw();
+    api('madPing', {}).then(r => {
+      if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); return; }
+      if (r.role === 'teacher') say(bar, 'اربط الأداة بحساب المدير أو الوكيل في تطبيق الغياب لتعمل المزامنة.', 'warn');
+      else if (st().on) start(); else say(bar, 'اضغط «تشغيل المزامنة» واترك هذه الصفحة مفتوحة ليصل رصد كل المعلمين لتطبيق الغياب.', '');
+    });
+  }
 })();

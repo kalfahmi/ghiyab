@@ -145,8 +145,22 @@ function madPush_($u, $p) {
   $label = classInfo_($k)['label'];
   withLock_(function () use ($p, $k, $bm, $newClass) { madRemember_(str_($p['classroomId'] ?? ''), $k, $bm, $newClass); });
   if ($same) return ['ok' => true, 'changed' => false, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'unmatched' => $unmatched];
-  $res = savePeriod_($u, ['classKey' => $k, 'period' => $per, 'absent' => $absent, 'late' => $late, 'excused' => $exc]);
-  return ['ok' => true, 'changed' => true, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'late' => count($late), 'unmatched' => $unmatched, 'res' => $res];
+  $args = ['classKey' => $k, 'period' => $per, 'absent' => $absent, 'late' => $late, 'excused' => $exc];
+  /* المزامنة من حساب قيادي: يُنسب الرصد لمعلم الحصة إن عُرف اسمه، وإلا للقيادي */
+  $who = $u;
+  if (isMgr_($u) && truthy_($p['teacherName'] ?? '')) {
+    $tn = madNorm_($p['teacherName']); $best = null; $bs = 0; $wd = wday_($date) + 1;
+    $sch = []; foreach (read_('Schedule') as $r) if (num_($r->day) === $wd && $r->period === $per && $r->classKey === $k) $sch[$r->teacher] = 1;
+    foreach (read_('Users') as $x) if ($x->active !== '0' && $x->role === 'teacher') {
+      $sc = max(madScore_($tn, $x->name), madScore_($tn, $x->fullName ?? ''));
+      if ($sc > 0 && isset($sch[$x->username])) $sc += 0.3;   // معلم الحصة في الجدول أولى عند تشابه الأسماء
+      if ($sc > $bs) { $bs = $sc; $best = $x; }
+    }
+    if ($best && $bs >= 0.6) $who = $best;
+  }
+  try { $res = savePeriod_($who, $args); }
+  catch (Exception $e) { if ($who === $u) throw $e; $who = $u; $res = savePeriod_($u, $args); }
+  return ['ok' => true, 'changed' => true, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'late' => count($late), 'unmatched' => $unmatched, 'by' => $who->name, 'res' => $res];
 }
 
 /* ---------- التطبيق => مدرستي (تعبئة، والمعلم يضغط حفظ بنفسه) ---------- */

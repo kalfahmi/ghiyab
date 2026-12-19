@@ -17,7 +17,7 @@ function followCase_($u, $p) {
   append_('Actions', [toRow_('Actions', ['date' => today_(), 'studentId' => $r->studentId, 'action' => 'متابعة الحالة – ' . $note, 'by' => $u->username, 'at' => now_(), 'kind' => $r->kind ?: ''])]);
   return ['ok' => true];
 }
-function mobiles_($u) { if (!isMgr_($u) && !isEdu_($u)) err_('غير مصرح'); $m = []; foreach (read_('Users') as $x) if (truthy_($x->mobile)) $m[$x->username] = $x->mobile; return (object)$m; }
+function mobiles_($u) { if (!canFollow_($u) && !isEdu_($u)) err_('غير مصرح'); $m = []; foreach (read_('Users') as $x) if (truthy_($x->mobile)) $m[$x->username] = $x->mobile; return (object)$m; }
 
 function teacherForm_($u, $p) {
   eduOnly_($u);

@@ -4346,5 +4346,17 @@ saveSt=function(b){
 };
 })();
 </script>
+<script>
+/* الإداري: صلاحية متابعة رصد الحصص (اطلاع + اتصال/تذكير واتساب، بلا تسجيل تأخر المعلم) (طلب المستخدم 2026-12-19) */
+(function(){
+function isStf(){return BOOT&&BOOT.user&&BOOT.user.role==='staff';}
+var _n=navItems;navItems=function(){var a=_n();if(isStf()&&a.indexOf('followup')<0){var i=a.indexOf('daily');a.splice(i<0?1:i+1,0,'followup');}return a;};
+var _f=flagDlg;flagDlg=function(){if(isStf())return;return _f.apply(this,arguments);};
+var _d=drawFollow;drawFollow=function(){_d.apply(this,arguments);if(!isStf())return;
+  Array.prototype.forEach.call(document.querySelectorAll('#view table.fu td.c[onclick]'),function(td){td.removeAttribute('onclick');td.style.cursor='';});
+  Array.prototype.forEach.call(document.querySelectorAll('#view .muted'),function(m){if(m.textContent.indexOf('اضغط على الحصة لتسجيل')>=0)m.textContent=m.textContent.replace(/ · اضغط على الحصة لتسجيل.*$/,'');});};
+var _b=updBadges;updBadges=function(){if(isStf()&&TOKEN&&document.visibilityState!=='hidden'){call('badges').then(function(b){var e=$('dot_followup');if(e){var x=+b.periods||0;e.textContent=x>99?'99+':x;e.style.display=x?'':'none';}}).catch(function(){});return;}return _b.apply(this,arguments);};
+})();
+</script>
 </body>
 </html>

@@ -109,7 +109,7 @@ function confirmRegular_($u, $p) {
 /* ---------- متابعة رصد الحصص ---------- */
 function followup_($u, $p) {
   global $_cache;
-  mgr_($u);
+  if (!canFollow_($u)) err_('هذه الصفحة للمدير والوكيل والإداري ومسؤول النظام فقط');
   $date = normDate_($p['date'] ?? '') ?: today_(); $w = wday_($date);
   $ck = '_fu_' . $u->username . '_' . $date;
   if (isset($_cache[$ck])) return $_cache[$ck];
@@ -167,7 +167,7 @@ function badges_($u) {
     $stu = studentMap_();
     $out['refs'] = cnt_(read_('Referrals'), function ($r) use ($stu, $u) { return $r->status === 'open' && isset($stu[$r->studentId]) && canSeeRef_($u, $r) && ($u->role === 'principal' || canHandleRef_($u, $r)); });
   }
-  if (isMgr_($u)) $out['periods'] = cnt_(followup_($u, [])['entries'], function ($e) { return !$e['done'] && $e['due']; });
+  if (canFollow_($u)) $out['periods'] = cnt_(followup_($u, [])['entries'], function ($e) { return !$e['done'] && $e['due']; });
   // انتهت الحصة الأولى ولم يُرصد الغياب اليومي في بعض الفصول
   if (isMgr_($u)) {
     $t = today_(); $pe = periodEnd_($t, 1); $now = hm_(hhmm_());

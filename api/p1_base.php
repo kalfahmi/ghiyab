@@ -213,6 +213,8 @@ function auth_($token) {
 }
 function isMgr_($u) { return $u->role === 'admin' || $u->role === 'principal' || $u->role === 'deputy'; }
 function mgr_($u) { if (!isMgr_($u)) err_('هذه الصفحة للمدير والوكيل ومسؤول النظام فقط'); }
+// متابعة رصد الحصص: الإداري يطّلع عليها مع المدير والوكيل ومسؤول النظام (طلب المستخدم 2026-12-19)
+function canFollow_($u) { return isMgr_($u) || $u->role === 'staff'; }
 function pwDone_() { $m = json_decode(propGet_('PW_DONE') ?: '{}', true); return is_array($m) ? $m : []; }
 function pwMark_($username, $done) {
   $m = pwDone_();

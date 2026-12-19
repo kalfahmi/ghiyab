@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jisr Alghiyab - Madrasati bridge
 // @namespace    https://kalfahmi.com/ghiyab
-// @version      0.3.0
+// @version      0.4.0
 // @description  Copies period attendance saved in Madrasati to the school ghiyab app. No passwords stored.
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @match        https://schools.madrasati.sa/SchoolManagmentReports/AttendFollowUp*
@@ -186,92 +186,228 @@
     const save = o => localStorage.setItem(LS, JSON.stringify(o));
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const pad = n => String(n).padStart(2, '0');
-    const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const today = () => ymd(new Date());
+    const hm = () => new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    class Expired extends Error {}
+    const isAuth = r => /\/Auth|\/Account\/Login|nafath/i.test(r.url) || r.status === 401 || r.status === 403;
     const html = async (url, post) => {
       const r = await fetch(url, { method: post ? 'POST' : 'GET', headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+      if (isAuth(r)) throw new Expired('\u0627\u0646\u062a\u0647\u062a \u062c\u0644\u0633\u0629 \u0645\u062f\u0631\u0633\u062a\u064a');
       if (!r.ok) throw new Error('\u0645\u062f\u0631\u0633\u062a\u064a \u0631\u062f\u062a \u0628\u0627\u0644\u0631\u0645\u0632 ' + r.status);
       const t = await r.text();
-      if (/\/Auth/i.test(r.url)) throw new Error('\u0627\u0646\u062a\u0647\u062a \u062c\u0644\u0633\u0629 \u0645\u062f\u0631\u0633\u062a\u064a \u2013 \u0633\u062c\u0651\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649');
+      if (post && /<form[^>]+(Login|SignIn|Auth)/i.test(t) && !/^\s*\{/.test(t)) throw new Expired('\u0627\u0646\u062a\u0647\u062a \u062c\u0644\u0633\u0629 \u0645\u062f\u0631\u0633\u062a\u064a');
       try { const j = JSON.parse(t); return j.html || ''; } catch (e) { return t; }
     };
     const dom = h => new DOMParser().parseFromString(h, 'text/html');
     const stOf = s => /\u0645\u062a\u0623\u062e\u0631/.test(s) ? 'L' : /\u063a\u0627\u0626\u0628/.test(s) ? (/\u0628\u062f\u0648\u0646/.test(s) ? 'A' : (/\u0628\u0639\u0630\u0631/.test(s) ? 'AE' : 'A')) : 'P';
+    const STN = { P: '\u062d\u0627\u0636\u0631', A: '\u063a\u0627\u0626\u0628', L: '\u0645\u062a\u0623\u062e\u0631', E: '\u0645\u0633\u062a\u0623\u0630\u0646', '-': '' };
+    const CELL = { ok: ['#11753a', '#dff3e6', '\u2713', '\u0646\u064f\u0642\u0644 \u0644\u0644\u062a\u0637\u0628\u064a\u0642'], same: ['#11753a', '#f1faf4', '=', '\u0644\u0627 \u062a\u063a\u064a\u064a\u0631'], err: ['#b3261e', '#fde7e5', '\u2717', '\u062e\u0637\u0623'], none: ['#667', '#f2f3f5', '\u2013', '\u0644\u0645 \u064a\u064f\u0631\u0635\u062f \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a'], wait: ['#9a6700', '#fff4d6', '\u23f3', '\u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0645\u0648\u0627\u0641\u0642\u062a\u0643 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a'], skip: ['#1d5fa8', '#e6effa', '\u25c6', '\u0645\u0631\u0635\u0648\u062f\u0629 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 (\u0644\u0645 \u062a\u064f\u063a\u064a\u064e\u0651\u0631)'], todo: ['#556', '#fff', '\u2026', '\u0644\u0645 \u062a\u064f\u0642\u0631\u0623 \u0628\u0639\u062f'] };
 
+    /* ---- \u0627\u0644\u0634\u0631\u064a\u0637 ---- */
     const bar = document.createElement('div');
     bar.className = 'gh-bar';
-    bar.innerHTML = '<b>\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628</b><button type="button" class="gh-run"></button><span class="gh-msg"></span><div class="gh-log" style="width:100%;font-size:12px;color:#556;max-height:110px;overflow:auto"></div>';
+    bar.innerHTML = '<b>\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628</b><button type="button" class="gh-run"></button><span class="gh-msg"></span>'
+      + '<span class="gh-past" style="display:none;margin-inline-start:auto;gap:6px;align-items:center">\u064a\u0648\u0645 \u0633\u0627\u0628\u0642: <input type="date" class="gh-d" style="padding:4px;border:1px solid #9bb;border-radius:6px"> <button type="button" class="gh-pgo" style="background:#1d5fa8">\u0646\u0642\u0644 \u064a\u0648\u0645 \u0633\u0627\u0628\u0642</button></span>'
+      + '<div class="gh-alert" style="display:none;width:100%;padding:10px;border-radius:8px;background:#b3261e;color:#fff;font-weight:700"></div>'
+      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">\u0645\u062a\u0627\u0628\u0639\u0629 \u0627\u0644\u0631\u0635\u062f</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">\u0633\u062c\u0644 \u0627\u0644\u062a\u063a\u064a\u064a\u0631\u0627\u062a</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div class="gh-grid" style="width:100%;overflow:auto;max-height:360px"></div>'
+      + '<div class="gh-chg" style="display:none;width:100%;overflow:auto;max-height:360px;font-size:13px"></div>'
+      + '<div class="gh-det" style="display:none;width:100%;padding:8px;border:1px dashed #0E8C8C;border-radius:8px;background:#fff;font-size:13px"></div>';
     const host = document.querySelector('main') || document.body;
     host.insertBefore(bar, host.firstChild);
-    const btn = bar.querySelector('.gh-run'), log = bar.querySelector('.gh-log');
-    const line = m => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }) + ' \u2013 ' + m; log.prepend(d); while (log.children.length > 40) log.lastChild.remove(); };
+    const $ = c => bar.querySelector(c);
+    const btn = $('.gh-run'), grid = $('.gh-grid'), chg = $('.gh-chg'), det = $('.gh-det');
     const draw = () => { const on = !!st().on; btn.textContent = on ? '\u0625\u064a\u0642\u0627\u0641 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629' : '\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629'; btn.style.background = on ? '#b3261e' : ''; };
-    let timer = null, busy = false;
+    let timer = null, ka = null, busy = false, view = today(), tab = 1, isAdmin = false;
+    const G = {};   // \u062d\u0627\u0644\u0629 \u0643\u0644 \u064a\u0648\u0645: { periods, classes:{name:{per:cell}} }
 
-    async function cycle() {
-      if (busy) return; busy = true;
-      const S = st(); const date = today();
-      if (S.date !== date) { S.date = date; S.done = {}; }
-      S.done = S.done || {};
-      let sent = 0, same = 0, errs = 0;
-      try {
-        say(bar, '\u062c\u0627\u0631\u064d \u0642\u0631\u0627\u0621\u0629 \u0631\u0635\u062f \u0627\u0644\u064a\u0648\u0645 \u0645\u0646 \u0645\u062f\u0631\u0633\u062a\u064a\u2026');
-        const cells = [];
-        for (let pg = 1; pg <= 6; pg++) {
-          const d = dom(await html('/SchoolManagmentReports/AttendFollowUp/GetReport?reportDate=' + date + '&classRoomIds=&statuses=&teacherName=&pageNumber=' + pg, true));
-          const rows = [...d.querySelectorAll('tbody tr')];
-          if (!rows.length) break;
-          let fresh = 0;
-          rows.forEach(tr => {
-            const cls = ((tr.cells[0] || {}).innerText || '').replace(/\s+/g, ' ').trim();
-            [...tr.cells].slice(1).forEach(c => {
-              const a = c.querySelector('a[href*="/AttendStudents/View/"]');
-              if (a) { const href = a.getAttribute('href'); if (!cells.some(x => x.href === href)) { cells.push({ href, cls }); fresh++; } }
-            });
-          });
-          if (!fresh) break;
-          await sleep(300);
+    function showTab(n) {
+      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; det.style.display = 'none';
+      $('.gh-t1').style.cssText = n === 1 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
+      $('.gh-t2').style.cssText = n === 2 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
+      $('.gh-vd').textContent = '\u0627\u0644\u064a\u0648\u0645 \u0627\u0644\u0645\u0639\u0631\u0648\u0636: ' + view + (view === today() ? ' (\u0627\u0644\u064a\u0648\u0645)' : '');
+      if (n === 2) loadLog();
+    }
+    $('.gh-t1').onclick = () => showTab(1);
+    $('.gh-t2').onclick = () => showTab(2);
+
+    function drawGrid() {
+      const D = G[view];
+      if (!D) { grid.innerHTML = '<div style="padding:8px;color:#667">\u0644\u0645 \u064a\u064f\u0642\u0631\u0623 \u0647\u0630\u0627 \u0627\u0644\u064a\u0648\u0645 \u0628\u0639\u062f.</div>'; return; }
+      const cnt = {}; Object.values(D.classes).forEach(c => Object.values(c).forEach(x => { cnt[x.s] = (cnt[x.s] || 0) + 1; }));
+      let h = '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 6px;font-size:12px">' + Object.keys(CELL).filter(k => cnt[k]).map(k => `<span style="padding:2px 8px;border-radius:10px;background:${CELL[k][1]};color:${CELL[k][0]};font-weight:700">${CELL[k][2]} ${CELL[k][3]}: ${cnt[k]}</span>`).join('') + '</div>';
+      h += '<table style="border-collapse:collapse;width:100%;font-size:12px;background:#fff"><thead><tr><th style="padding:4px;border:1px solid #cdd;text-align:right">\u0627\u0644\u0641\u0635\u0644</th>';
+      for (let p = 1; p <= D.periods; p++) h += `<th style="padding:4px;border:1px solid #cdd">\u062d${p}</th>`;
+      h += '</tr></thead><tbody>';
+      Object.keys(D.classes).forEach(cn => {
+        h += `<tr><td style="padding:4px;border:1px solid #cdd;white-space:nowrap">${esc(cn)}</td>`;
+        for (let p = 1; p <= D.periods; p++) {
+          const x = D.classes[cn][p];
+          if (!x) { h += '<td style="border:1px solid #cdd"></td>'; continue; }
+          const c = CELL[x.s] || CELL.todo;
+          h += `<td data-c="${esc(cn)}" data-p="${p}" title="${esc(c[3] + (x.t ? ' \u2013 ' + x.t : ''))}" style="cursor:pointer;text-align:center;padding:4px;border:1px solid #cdd;background:${c[1]};color:${c[0]};font-weight:700">${c[2]}${x.n ? ' <small>\u063a' + x.n + '</small>' : ''}</td>`;
         }
-        const now = Date.now();
+        h += '</tr>';
+      });
+      grid.innerHTML = h + '</tbody></table>';
+    }
+    grid.addEventListener('click', e => {
+      const td = e.target.closest('td[data-c]'); if (!td) return;
+      const x = G[view].classes[td.dataset.c][td.dataset.p]; const c = CELL[x.s] || CELL.todo;
+      let h = `<b>${esc(td.dataset.c)} \u2013 \u0627\u0644\u062d\u0635\u0629 ${td.dataset.p}</b>: <span style="color:${c[0]};font-weight:700">${c[3]}</span>`;
+      if (x.t) h += '<br>' + esc(x.t);
+      if (x.by) h += '<br>\u0646\u064f\u0633\u0628 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 \u0625\u0644\u0649: ' + esc(x.by);
+      if (x.m) h += '<br>' + esc(x.m);
+      if (x.d && x.d.length) h += '<br>' + diffTxt(x.d);
+      if (x.u && x.u.length) h += '<br><span style="color:#b3261e">\u0644\u0645 \u064a\u064f\u0639\u0631\u0641 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642: ' + esc(x.u.join('\u060c ')) + '</span>';
+      det.innerHTML = h; det.style.display = '';
+    });
+    const diffTxt = d => {
+      const first = d.every(x => x[1] === '-');
+      if (first) { const g = {}; d.forEach(x => (g[x[2]] = g[x[2]] || []).push(x[0])); return '\u0623\u0648\u0644 \u0646\u0642\u0644: ' + Object.keys(g).map(k => `<b>${STN[k]}</b>: ${esc(g[k].join('\u060c '))}`).join(' | '); }
+      return d.map(x => `${esc(x[0])}: ${STN[x[1]] || '\u0644\u0645 \u064a\u064f\u0631\u0635\u062f'} \u2190 <b>${STN[x[2]]}</b>`).join('<br>');
+    };
+    async function loadLog() {
+      chg.innerHTML = '<div style="padding:8px;color:#667">\u062c\u0627\u0631\u064d \u0627\u0644\u062a\u062d\u0645\u064a\u0644\u2026</div>';
+      const r = await api('madLog', { date: view });
+      if (r.error) { chg.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(r.error) + '</div>'; return; }
+      if (!r.rows.length) { chg.innerHTML = '<div style="padding:8px;color:#667">\u0644\u0627 \u062a\u063a\u064a\u064a\u0631\u0627\u062a \u0645\u0646\u0642\u0648\u0644\u0629 \u0641\u064a \u0647\u0630\u0627 \u0627\u0644\u064a\u0648\u0645.</div>'; return; }
+      chg.innerHTML = r.rows.map(x => `<div style="padding:6px 4px;border-bottom:1px solid #dde"><b>${esc(String(x.at).slice(11, 16))}</b> \u2013 <b>${esc(x.label)}</b> \u062d${esc(x.period)} \u2013 ${esc(x.teacher || x.by)}${x.src === 'past' ? ' <small style="color:#1d5fa8">(\u064a\u0648\u0645 \u0633\u0627\u0628\u0642)</small>' : ''} \u2013 \u063a\u0627\u0626\u0628 ${x.nA}${x.nL ? '\u060c \u0645\u062a\u0623\u062e\u0631 ' + x.nL : ''}<br><span style="color:#445">${diffTxt(x.diff)}</span></div>`).join('');
+    }
+
+    /* ---- \u0627\u0646\u062a\u0647\u0627\u0621 \u0627\u0644\u062c\u0644\u0633\u0629 ---- */
+    let flash = null; const title0 = document.title;
+    function expired() {
+      stopTimers();
+      const a = $('.gh-alert');
+      a.textContent = '\u26a0 \u0627\u0646\u062a\u0647\u062a \u062c\u0644\u0633\u0629 \u0645\u062f\u0631\u0633\u062a\u064a \u0641\u062a\u0648\u0642\u0641\u062a \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 (' + hm() + '). \u0633\u062c\u0651\u0644 \u0627\u0644\u062f\u062e\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649 \u062b\u0645 \u0627\u0641\u062a\u062d \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629: \u062a\u0633\u062a\u0623\u0646\u0641 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0648\u062d\u062f\u0647\u0627 \u0648\u062a\u0643\u0645\u0644 \u0631\u0635\u062f \u0627\u0644\u064a\u0648\u0645 \u0643\u0644\u0647.';
+      a.style.display = '';
+      say(bar, '\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0645\u062a\u0648\u0642\u0641\u0629: \u0627\u0646\u062a\u0647\u062a \u0627\u0644\u062c\u0644\u0633\u0629', 'err');
+      if (!flash) flash = setInterval(() => { document.title = document.title === title0 ? '\u26a0 \u0627\u0646\u062a\u0647\u062a \u062c\u0644\u0633\u0629 \u0645\u062f\u0631\u0633\u062a\u064a' : title0; }, 1200);
+      try { const ac = new AudioContext(); [0, 0.35, 0.7].forEach(t => { const o = ac.createOscillator(); o.frequency.value = 880; o.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.2); }); } catch (e) {}
+    }
+    function stopTimers() { clearInterval(timer); clearInterval(ka); timer = ka = null; }
+
+    /* ---- \u0642\u0631\u0627\u0621\u0629 \u064a\u0648\u0645 \u0645\u0646 \u0627\u0644\u062a\u0642\u0631\u064a\u0631 ---- */
+    async function readReport(date) {
+      const D = { periods: 0, classes: {} }; const cells = [];
+      for (let pg = 1; pg <= 8; pg++) {
+        const d = dom(await html('/SchoolManagmentReports/AttendFollowUp/GetReport?reportDate=' + date + '&classRoomIds=&statuses=&teacherName=&pageNumber=' + pg, true));
+        D.periods = Math.max(D.periods, d.querySelectorAll('thead th').length - 1);
+        const rows = [...d.querySelectorAll('tbody tr')];
+        if (!rows.length) break;
+        let fresh = 0;
+        rows.forEach(tr => {
+          const full = ((tr.cells[0] || {}).innerText || '').replace(/\s+/g, ' ').trim();
+          if (!full || D.classes[shortName(full)]) return;
+          const cn = shortName(full); D.classes[cn] = {}; fresh++;
+          [...tr.cells].slice(1).forEach((c, i) => {
+            const t = (c.innerText || '').replace(/\s+/g, ' ').replace(/(\u0639\u0631\u0636 \u0627\u0644\u062d\u0636\u0648\u0631|\u0631\u0635\u062f \u0627\u0644\u062d\u0636\u0648\u0631|\u0645\u0631\u0627\u062c\u0639\u0629 \u0627\u0644\u0637\u0644\u0628|\u062a\u0639\u062f\u064a\u0644 \u0627\u0644\u062d\u0636\u0648\u0631)\s*$/, '').trim();
+            if (!t) return;
+            const a = c.querySelector('a[href*="/AttendStudents/View/"]');
+            const s = a ? 'todo' : /\u0628\u0627\u0646\u062a\u0638\u0627\u0631/.test(t) ? 'wait' : /\u0644\u0645 \u064a\u062a\u0645/.test(t) ? 'none' : 'none';
+            D.classes[cn][i + 1] = { s, t };
+            if (a) cells.push({ href: a.getAttribute('href'), cn, per: i + 1, full });
+          });
+        });
+        if (!fresh) break;
+        await sleep(300);
+      }
+      return { D, cells };
+    }
+    const shortName = full => (full.match(/-\s*(.+?)\s+(?:\u0627\u0644\u0623\u062d\u062f|\u0627\u0644\u0627\u062b\u0646\u064a\u0646|\u0627\u0644\u062b\u0644\u0627\u062b\u0627\u0621|\u0627\u0644\u0623\u0631\u0628\u0639\u0627\u0621|\u0627\u0644\u062e\u0645\u064a\u0633|\u0627\u0644\u062c\u0645\u0639\u0629|\u0627\u0644\u0633\u0628\u062a)?$/) || [])[1] || full;
+
+    async function readView(href) {
+      const vd = dom(await html(href, false));
+      const js = [...vd.scripts].map(x => x.textContent).join('\n');
+      const v = n => (js.match(new RegExp('var\\s+' + n + '\\s*=\\s*"([^"]*)"')) || [])[1] || '';
+      const txt = ((vd.querySelector('main') || vd.body).innerText || '').replace(/\s+/g, ' ');
+      const ver = (txt.match(/\u0622\u062e\u0631 \u062a\u0639\u062f\u064a\u0644 \u0639\u0644\u0649 \u0627\u0644\u062d\u0635\u0629:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [\u0635\u0645])/) || [])[1] || (txt.match(/\u0627\u0644\u0631\u0635\u062f \u0627\u0644\u0623\u0648\u0644\u064a:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [\u0635\u0645])/) || [])[1] || '';
+      const teacher = ((txt.match(/\u0645\u0639\u0644\u0645 \u0627\u0644\u0645\u0627\u062f\u0629:\s*(.+?)\s+(?:\u0627\u0644\u0631\u0635\u062f \u0627\u0644\u0623\u0648\u0644\u064a|\u0622\u062e\u0631 \u062a\u0639\u062f\u064a\u0644)/) || [])[1] || '').trim();
+      return { v, ver, teacher };
+    }
+    async function readList(v) {
+      const rows = [];
+      for (let pg = 1; pg <= 5; pg++) {
+        const ld = dom(await html(v('SearchURL') + '?classRoomId=' + v('ClassRoomId') + '&subjectId=' + v('SubjectId') + '&lectureId=' + v('LectureId') + '&studentAttendDateTicks=' + v('DateAttendTicks') + '&attendStatusId=&studentName=&pageNumber=' + pg, true));
+        const trs = [...ld.querySelectorAll('tbody tr')].filter(tr => tr.cells.length >= 2);
+        trs.forEach(tr => { const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim(); if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tr.cells[1].innerText) }); });
+        if (trs.length < 20) break;
+        await sleep(250);
+      }
+      return rows;
+    }
+
+    /* ---- \u062f\u0648\u0631\u0629 \u0645\u0632\u0627\u0645\u0646\u0629 \u0644\u064a\u0648\u0645 (\u0627\u0644\u064a\u0648\u0645 \u0623\u0648 \u064a\u0648\u0645 \u0633\u0627\u0628\u0642) ---- */
+    async function cycle(date, past) {
+      if (busy) return; busy = true;
+      const S = st();
+      if (!past) { if (S.date !== date) { S.date = date; S.done = {}; } S.done = S.done || {}; }
+      const done = past ? {} : S.done;
+      let sent = 0, errs = 0;
+      try {
+        say(bar, (past ? '\u062c\u0627\u0631\u064d \u0646\u0642\u0644 \u064a\u0648\u0645 ' + date : '\u062c\u0627\u0631\u064d \u0642\u0631\u0627\u0621\u0629 \u0631\u0635\u062f \u0627\u0644\u064a\u0648\u0645') + ' \u0645\u0646 \u0645\u062f\u0631\u0633\u062a\u064a\u2026');
+        const { D, cells } = await readReport(date);
+        const old = G[date]; G[date] = D;
+        if (old) Object.keys(D.classes).forEach(cn => Object.keys(D.classes[cn]).forEach(p => { const o = old.classes[cn] && old.classes[cn][p]; if (o && D.classes[cn][p].s === 'todo' && o.s !== 'todo') Object.assign(D.classes[cn][p], o, { t: D.classes[cn][p].t }); }));
+        if (view === date) drawGrid();
+        const now = Date.now(); let i = 0;
         for (const c of cells) {
-          const k = S.done[c.href];
-          if (k && now - (k.chk || 0) < 30 * 60 * 1000) { same++; continue; }
+          const cell = D.classes[c.cn][c.per]; i++;
+          const k = done[c.href];
+          if (!past && k && now - (k.chk || 0) < 30 * 60 * 1000 && cell.s !== 'todo') continue;
+          if (!past && k && cell.s === 'todo') cell.s = k.s || 'same', cell.n = k.n, cell.by = k.by;
           try {
-            const vt = await html(c.href, false);
-            const vd = dom(vt);
-            const js = [...vd.scripts].map(x => x.textContent).join('\n');
-            const v = n => (js.match(new RegExp('var\\s+' + n + '\\s*=\\s*"([^"]*)"')) || [])[1] || '';
-            const txt = ((vd.querySelector('main') || vd.body).innerText || '').replace(/\s+/g, ' ');
-            const ver = (txt.match(/\u0622\u062e\u0631 \u062a\u0639\u062f\u064a\u0644 \u0639\u0644\u0649 \u0627\u0644\u062d\u0635\u0629:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [\u0635\u0645])/) || [])[1] || (txt.match(/\u0627\u0644\u0631\u0635\u062f \u0627\u0644\u0623\u0648\u0644\u064a:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [\u0635\u0645])/) || [])[1] || '';
-            if (k && k.ver === ver) { k.chk = now; same++; save(S); continue; }
-            const teacher = ((txt.match(/\u0645\u0639\u0644\u0645 \u0627\u0644\u0645\u0627\u062f\u0629:\s*(.+?)\s+(?:\u0627\u0644\u0631\u0635\u062f \u0627\u0644\u0623\u0648\u0644\u064a|\u0622\u062e\u0631 \u062a\u0639\u062f\u064a\u0644)/) || [])[1] || '').trim();
-            const rows = [];
-            for (let pg = 1; pg <= 5; pg++) {
-              const ld = dom(await html(v('SearchURL') + '?classRoomId=' + v('ClassRoomId') + '&subjectId=' + v('SubjectId') + '&lectureId=' + v('LectureId') + '&studentAttendDateTicks=' + v('DateAttendTicks') + '&attendStatusId=&studentName=&pageNumber=' + pg, true));
-              const trs = [...ld.querySelectorAll('tbody tr')].filter(tr => tr.cells.length >= 2);
-              trs.forEach(tr => { const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim(); if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tr.cells[1].innerText) }); });
-              if (trs.length < 20) break;
-              await sleep(250);
+            const { v, ver, teacher } = await readView(c.href);
+            if (!past && k && k.ver === ver) { k.chk = now; if (cell.s === 'todo') cell.s = 'same'; save(S); continue; }
+            say(bar, `${past ? '\u0646\u0642\u0644 ' + date : '\u0645\u0632\u0627\u0645\u0646\u0629'}: ${i} \u0645\u0646 ${cells.length}\u2026`);
+            const rows = await readList(v);
+            const r = await api('madPush', { date: v('jDateVal'), period: Number(v('LectureId')), classroomId: v('ClassRoomId'), className: c.cn, teacherName: teacher, rows, past: past ? 1 : 0 });
+            cell.u = r.unmatched || [];
+            if (r.error) { errs++; Object.assign(cell, { s: 'err', m: r.error }); }
+            else if (r.skipped) Object.assign(cell, { s: past ? 'skip' : 'same', m: r.skipped, n: 0, d: [] });
+            else {
+              Object.assign(cell, { s: r.changed ? 'ok' : 'same', n: r.absent, by: r.by || '', d: r.diff || [] , m: r.changed ? '\u0622\u062e\u0631 \u0646\u0642\u0644 ' + hm() : '' });
+              if (r.changed) sent++;
+              if (!past) { done[c.href] = { ver, chk: now, s: cell.s, n: r.absent, by: cell.by }; save(S); }
             }
-            const className = (c.cls.match(/-\s*(.+?)\s+(?:\u0627\u0644\u0623\u062d\u062f|\u0627\u0644\u0627\u062b\u0646\u064a\u0646|\u0627\u0644\u062b\u0644\u0627\u062b\u0627\u0621|\u0627\u0644\u0623\u0631\u0628\u0639\u0627\u0621|\u0627\u0644\u062e\u0645\u064a\u0633|\u0627\u0644\u062c\u0645\u0639\u0629|\u0627\u0644\u0633\u0628\u062a)?$/) || [])[1] || c.cls;
-            const r = await api('madPush', { date: v('jDateVal'), period: Number(v('LectureId')), classroomId: v('ClassRoomId'), className, teacherName: teacher, rows });
-            if (r.error) { errs++; line('\u2717 ' + className + ' \u062d' + v('LectureId') + ': ' + r.error); }
-            else if (r.skipped) { same++; }
-            else { S.done[c.href] = { ver, chk: now }; save(S); if (r.changed) { sent++; line('\u2713 ' + className + ' \u062d' + v('LectureId') + ' (' + (r.by || teacher) + '): \u063a\u0627\u0626\u0628 ' + r.absent + (r.late ? '\u060c \u0645\u062a\u0623\u062e\u0631 ' + r.late : '') + (r.unmatched && r.unmatched.length ? ' \u2013 \u0644\u0645 \u064a\u064f\u0639\u0631\u0641: ' + r.unmatched.join('\u060c ') : '')); } else same++; }
-          } catch (e) { errs++; line('\u2717 ' + e.message); }
+          } catch (e) { if (e instanceof Expired) throw e; errs++; Object.assign(cell, { s: 'err', m: e.message }); }
+          if (view === date) drawGrid();
           await sleep(400);
         }
-        S.last = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }); save(S);
-        say(bar, `\u0622\u062e\u0631 \u0645\u0632\u0627\u0645\u0646\u0629 ${S.last}: \u062d\u0635\u0635 \u0645\u0631\u0635\u0648\u062f\u0629 ${cells.length}\u060c \u0623\u064f\u0631\u0633\u0644 \u062c\u062f\u064a\u062f ${sent}` + (errs ? `\u060c \u0623\u062e\u0637\u0627\u0621 ${errs}` : '') + '. \u0627\u0644\u062a\u0627\u0644\u064a\u0629 \u0628\u0639\u062f 10 \u062f\u0642\u0627\u0626\u0642.', errs ? 'warn' : 'ok');
-      } catch (e) { say(bar, '\u2717 ' + e.message, 'err'); }
+        Object.values(D.classes).forEach(c => Object.values(c).forEach(x => { if (x.s === 'todo') x.s = 'same'; }));
+        if (view === date) { drawGrid(); if (tab === 2) loadLog(); }
+        if (!past) { S.last = hm(); save(S); }
+        $('.gh-alert').style.display = 'none';
+        say(bar, (past ? `\u0646\u0642\u0644 \u064a\u0648\u0645 ${date} \u0627\u0646\u062a\u0647\u0649` : `\u0622\u062e\u0631 \u0645\u0632\u0627\u0645\u0646\u0629 ${S.last}`) + `: \u062d\u0635\u0635 \u0645\u0631\u0635\u0648\u062f\u0629 ${cells.length}\u060c \u0646\u064f\u0642\u0644 \u062c\u062f\u064a\u062f ${sent}` + (errs ? `\u060c \u0623\u062e\u0637\u0627\u0621 ${errs}` : '') + (past ? '.' : '. \u0627\u0644\u062a\u0627\u0644\u064a\u0629 \u0628\u0639\u062f 10 \u062f\u0642\u0627\u0626\u0642.'), errs ? 'warn' : 'ok');
+      } catch (e) { if (e instanceof Expired) expired(); else say(bar, '\u2717 ' + e.message, 'err'); }
       busy = false;
     }
-    function start() { if (timer) clearInterval(timer); cycle(); timer = setInterval(cycle, 10 * 60 * 1000); }
-    btn.addEventListener('click', () => { const S = st(); S.on = !S.on; save(S); draw(); if (S.on) start(); else { clearInterval(timer); timer = null; say(bar, '\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0645\u062a\u0648\u0642\u0641\u0629.', ''); } });
-    draw();
+    function start() {
+      stopTimers();
+      cycle(today(), false);
+      timer = setInterval(() => { if (view !== today() && !G[view]) view = today(); cycle(today(), false); }, 10 * 60 * 1000);
+      /* \u0625\u0628\u0642\u0627\u0621 \u062c\u0644\u0633\u0629 \u0645\u062f\u0631\u0633\u062a\u064a \u062d\u064a\u0629: \u0637\u0644\u0628 \u062e\u0641\u064a\u0641 \u0643\u0644 4 \u062f\u0642\u0627\u0626\u0642\u060c \u0648\u064a\u0643\u0634\u0641 \u0627\u0646\u062a\u0647\u0627\u0621\u0647\u0627 \u0645\u0628\u0643\u0631\u0627\u064b */
+      ka = setInterval(async () => { try { const r = await fetch(location.pathname, { credentials: 'same-origin', cache: 'no-store' }); if (isAuth(r)) expired(); } catch (e) {} }, 4 * 60 * 1000);
+    }
+    btn.addEventListener('click', () => { const S = st(); S.on = !S.on; save(S); draw(); if (S.on) start(); else { stopTimers(); say(bar, '\u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629 \u0645\u062a\u0648\u0642\u0641\u0629.', ''); } });
+    $('.gh-pgo').addEventListener('click', async () => {
+      const d = $('.gh-d').value;
+      if (!d) return say(bar, '\u0627\u062e\u062a\u0631 \u0627\u0644\u062a\u0627\u0631\u064a\u062e \u0623\u0648\u0644\u0627\u064b', 'warn');
+      if (d >= today()) return say(bar, '\u0627\u062e\u062a\u0631 \u064a\u0648\u0645\u0627\u064b \u0642\u0628\u0644 \u0627\u0644\u064a\u0648\u0645', 'warn');
+      if (busy) return say(bar, '\u0627\u0646\u062a\u0638\u0631 \u062d\u062a\u0649 \u062a\u0646\u062a\u0647\u064a \u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u062d\u0627\u0644\u064a\u0629', 'warn');
+      view = d; showTab(1); drawGrid();
+      await cycle(d, true);
+    });
+    draw(); showTab(1); drawGrid();
     api('madPing', {}).then(r => {
       if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); return; }
-      if (r.role === 'teacher') say(bar, '\u0627\u0631\u0628\u0637 \u0627\u0644\u0623\u062f\u0627\u0629 \u0628\u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u062f\u064a\u0631 \u0623\u0648 \u0627\u0644\u0648\u0643\u064a\u0644 \u0641\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628 \u0644\u062a\u0639\u0645\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.', 'warn');
-      else if (st().on) start(); else say(bar, '\u0627\u0636\u063a\u0637 \u00ab\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629\u00bb \u0648\u0627\u062a\u0631\u0643 \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0645\u0641\u062a\u0648\u062d\u0629 \u0644\u064a\u0635\u0644 \u0631\u0635\u062f \u0643\u0644 \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646 \u0644\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628.', '');
+      if (r.role === 'teacher') { say(bar, '\u0627\u0631\u0628\u0637 \u0627\u0644\u0623\u062f\u0627\u0629 \u0628\u062d\u0633\u0627\u0628 \u0627\u0644\u0645\u062f\u064a\u0631 \u0623\u0648 \u0627\u0644\u0648\u0643\u064a\u0644 \u0641\u064a \u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628 \u0644\u062a\u0639\u0645\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629.', 'warn'); return; }
+      isAdmin = r.role === 'admin';
+      if (isAdmin) { const p = $('.gh-past'); p.style.display = 'flex'; const y = new Date(); y.setDate(y.getDate() - 1); $('.gh-d').max = ymd(y); const m = new Date(); m.setDate(m.getDate() - 30); $('.gh-d').min = ymd(m); }
+      if (st().on) start(); else say(bar, '\u0627\u0636\u063a\u0637 \u00ab\u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0645\u0632\u0627\u0645\u0646\u0629\u00bb \u0648\u0627\u062a\u0631\u0643 \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u0645\u0641\u062a\u0648\u062d\u0629 \u0644\u064a\u0635\u0644 \u0631\u0635\u062f \u0643\u0644 \u0627\u0644\u0645\u0639\u0644\u0645\u064a\u0646 \u0644\u062a\u0637\u0628\u064a\u0642 \u0627\u0644\u063a\u064a\u0627\u0628.', '');
     });
   }
 })();

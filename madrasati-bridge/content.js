@@ -136,92 +136,228 @@
     const save = o => localStorage.setItem(LS, JSON.stringify(o));
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const pad = n => String(n).padStart(2, '0');
-    const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const today = () => ymd(new Date());
+    const hm = () => new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+    const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    class Expired extends Error {}
+    const isAuth = r => /\/Auth|\/Account\/Login|nafath/i.test(r.url) || r.status === 401 || r.status === 403;
     const html = async (url, post) => {
       const r = await fetch(url, { method: post ? 'POST' : 'GET', headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+      if (isAuth(r)) throw new Expired('انتهت جلسة مدرستي');
       if (!r.ok) throw new Error('مدرستي ردت بالرمز ' + r.status);
       const t = await r.text();
-      if (/\/Auth/i.test(r.url)) throw new Error('انتهت جلسة مدرستي – سجّل الدخول مرة أخرى');
+      if (post && /<form[^>]+(Login|SignIn|Auth)/i.test(t) && !/^\s*\{/.test(t)) throw new Expired('انتهت جلسة مدرستي');
       try { const j = JSON.parse(t); return j.html || ''; } catch (e) { return t; }
     };
     const dom = h => new DOMParser().parseFromString(h, 'text/html');
     const stOf = s => /متأخر/.test(s) ? 'L' : /غائب/.test(s) ? (/بدون/.test(s) ? 'A' : (/بعذر/.test(s) ? 'AE' : 'A')) : 'P';
+    const STN = { P: 'حاضر', A: 'غائب', L: 'متأخر', E: 'مستأذن', '-': '' };
+    const CELL = { ok: ['#11753a', '#dff3e6', '✓', 'نُقل للتطبيق'], same: ['#11753a', '#f1faf4', '=', 'لا تغيير'], err: ['#b3261e', '#fde7e5', '✗', 'خطأ'], none: ['#667', '#f2f3f5', '–', 'لم يُرصد في مدرستي'], wait: ['#9a6700', '#fff4d6', '⏳', 'بانتظار موافقتك في مدرستي'], skip: ['#1d5fa8', '#e6effa', '◆', 'مرصودة في التطبيق (لم تُغيَّر)'], todo: ['#556', '#fff', '…', 'لم تُقرأ بعد'] };
 
+    /* ---- الشريط ---- */
     const bar = document.createElement('div');
     bar.className = 'gh-bar';
-    bar.innerHTML = '<b>تطبيق الغياب</b><button type="button" class="gh-run"></button><span class="gh-msg"></span><div class="gh-log" style="width:100%;font-size:12px;color:#556;max-height:110px;overflow:auto"></div>';
+    bar.innerHTML = '<b>تطبيق الغياب</b><button type="button" class="gh-run"></button><span class="gh-msg"></span>'
+      + '<span class="gh-past" style="display:none;margin-inline-start:auto;gap:6px;align-items:center">يوم سابق: <input type="date" class="gh-d" style="padding:4px;border:1px solid #9bb;border-radius:6px"> <button type="button" class="gh-pgo" style="background:#1d5fa8">نقل يوم سابق</button></span>'
+      + '<div class="gh-alert" style="display:none;width:100%;padding:10px;border-radius:8px;background:#b3261e;color:#fff;font-weight:700"></div>'
+      + '<div style="width:100%;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="gh-t1">متابعة الرصد</button><button type="button" class="gh-t2" style="background:#fff;color:#0E8C8C;border:1px solid #0E8C8C">سجل التغييرات</button><span class="gh-vd" style="color:#556;font-size:12px"></span></div>'
+      + '<div class="gh-grid" style="width:100%;overflow:auto;max-height:360px"></div>'
+      + '<div class="gh-chg" style="display:none;width:100%;overflow:auto;max-height:360px;font-size:13px"></div>'
+      + '<div class="gh-det" style="display:none;width:100%;padding:8px;border:1px dashed #0E8C8C;border-radius:8px;background:#fff;font-size:13px"></div>';
     const host = document.querySelector('main') || document.body;
     host.insertBefore(bar, host.firstChild);
-    const btn = bar.querySelector('.gh-run'), log = bar.querySelector('.gh-log');
-    const line = m => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }) + ' – ' + m; log.prepend(d); while (log.children.length > 40) log.lastChild.remove(); };
+    const $ = c => bar.querySelector(c);
+    const btn = $('.gh-run'), grid = $('.gh-grid'), chg = $('.gh-chg'), det = $('.gh-det');
     const draw = () => { const on = !!st().on; btn.textContent = on ? 'إيقاف المزامنة' : 'تشغيل المزامنة'; btn.style.background = on ? '#b3261e' : ''; };
-    let timer = null, busy = false;
+    let timer = null, ka = null, busy = false, view = today(), tab = 1, isAdmin = false;
+    const G = {};   // حالة كل يوم: { periods, classes:{name:{per:cell}} }
 
-    async function cycle() {
-      if (busy) return; busy = true;
-      const S = st(); const date = today();
-      if (S.date !== date) { S.date = date; S.done = {}; }
-      S.done = S.done || {};
-      let sent = 0, same = 0, errs = 0;
-      try {
-        say(bar, 'جارٍ قراءة رصد اليوم من مدرستي…');
-        const cells = [];
-        for (let pg = 1; pg <= 6; pg++) {
-          const d = dom(await html('/SchoolManagmentReports/AttendFollowUp/GetReport?reportDate=' + date + '&classRoomIds=&statuses=&teacherName=&pageNumber=' + pg, true));
-          const rows = [...d.querySelectorAll('tbody tr')];
-          if (!rows.length) break;
-          let fresh = 0;
-          rows.forEach(tr => {
-            const cls = ((tr.cells[0] || {}).innerText || '').replace(/\s+/g, ' ').trim();
-            [...tr.cells].slice(1).forEach(c => {
-              const a = c.querySelector('a[href*="/AttendStudents/View/"]');
-              if (a) { const href = a.getAttribute('href'); if (!cells.some(x => x.href === href)) { cells.push({ href, cls }); fresh++; } }
-            });
-          });
-          if (!fresh) break;
-          await sleep(300);
+    function showTab(n) {
+      tab = n; grid.style.display = n === 1 ? '' : 'none'; chg.style.display = n === 2 ? '' : 'none'; det.style.display = 'none';
+      $('.gh-t1').style.cssText = n === 1 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
+      $('.gh-t2').style.cssText = n === 2 ? '' : 'background:#fff;color:#0E8C8C;border:1px solid #0E8C8C';
+      $('.gh-vd').textContent = 'اليوم المعروض: ' + view + (view === today() ? ' (اليوم)' : '');
+      if (n === 2) loadLog();
+    }
+    $('.gh-t1').onclick = () => showTab(1);
+    $('.gh-t2').onclick = () => showTab(2);
+
+    function drawGrid() {
+      const D = G[view];
+      if (!D) { grid.innerHTML = '<div style="padding:8px;color:#667">لم يُقرأ هذا اليوم بعد.</div>'; return; }
+      const cnt = {}; Object.values(D.classes).forEach(c => Object.values(c).forEach(x => { cnt[x.s] = (cnt[x.s] || 0) + 1; }));
+      let h = '<div style="display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 6px;font-size:12px">' + Object.keys(CELL).filter(k => cnt[k]).map(k => `<span style="padding:2px 8px;border-radius:10px;background:${CELL[k][1]};color:${CELL[k][0]};font-weight:700">${CELL[k][2]} ${CELL[k][3]}: ${cnt[k]}</span>`).join('') + '</div>';
+      h += '<table style="border-collapse:collapse;width:100%;font-size:12px;background:#fff"><thead><tr><th style="padding:4px;border:1px solid #cdd;text-align:right">الفصل</th>';
+      for (let p = 1; p <= D.periods; p++) h += `<th style="padding:4px;border:1px solid #cdd">ح${p}</th>`;
+      h += '</tr></thead><tbody>';
+      Object.keys(D.classes).forEach(cn => {
+        h += `<tr><td style="padding:4px;border:1px solid #cdd;white-space:nowrap">${esc(cn)}</td>`;
+        for (let p = 1; p <= D.periods; p++) {
+          const x = D.classes[cn][p];
+          if (!x) { h += '<td style="border:1px solid #cdd"></td>'; continue; }
+          const c = CELL[x.s] || CELL.todo;
+          h += `<td data-c="${esc(cn)}" data-p="${p}" title="${esc(c[3] + (x.t ? ' – ' + x.t : ''))}" style="cursor:pointer;text-align:center;padding:4px;border:1px solid #cdd;background:${c[1]};color:${c[0]};font-weight:700">${c[2]}${x.n ? ' <small>غ' + x.n + '</small>' : ''}</td>`;
         }
-        const now = Date.now();
+        h += '</tr>';
+      });
+      grid.innerHTML = h + '</tbody></table>';
+    }
+    grid.addEventListener('click', e => {
+      const td = e.target.closest('td[data-c]'); if (!td) return;
+      const x = G[view].classes[td.dataset.c][td.dataset.p]; const c = CELL[x.s] || CELL.todo;
+      let h = `<b>${esc(td.dataset.c)} – الحصة ${td.dataset.p}</b>: <span style="color:${c[0]};font-weight:700">${c[3]}</span>`;
+      if (x.t) h += '<br>' + esc(x.t);
+      if (x.by) h += '<br>نُسب في التطبيق إلى: ' + esc(x.by);
+      if (x.m) h += '<br>' + esc(x.m);
+      if (x.d && x.d.length) h += '<br>' + diffTxt(x.d);
+      if (x.u && x.u.length) h += '<br><span style="color:#b3261e">لم يُعرف في التطبيق: ' + esc(x.u.join('، ')) + '</span>';
+      det.innerHTML = h; det.style.display = '';
+    });
+    const diffTxt = d => {
+      const first = d.every(x => x[1] === '-');
+      if (first) { const g = {}; d.forEach(x => (g[x[2]] = g[x[2]] || []).push(x[0])); return 'أول نقل: ' + Object.keys(g).map(k => `<b>${STN[k]}</b>: ${esc(g[k].join('، '))}`).join(' | '); }
+      return d.map(x => `${esc(x[0])}: ${STN[x[1]] || 'لم يُرصد'} ← <b>${STN[x[2]]}</b>`).join('<br>');
+    };
+    async function loadLog() {
+      chg.innerHTML = '<div style="padding:8px;color:#667">جارٍ التحميل…</div>';
+      const r = await api('madLog', { date: view });
+      if (r.error) { chg.innerHTML = '<div style="color:#b3261e;padding:8px">' + esc(r.error) + '</div>'; return; }
+      if (!r.rows.length) { chg.innerHTML = '<div style="padding:8px;color:#667">لا تغييرات منقولة في هذا اليوم.</div>'; return; }
+      chg.innerHTML = r.rows.map(x => `<div style="padding:6px 4px;border-bottom:1px solid #dde"><b>${esc(String(x.at).slice(11, 16))}</b> – <b>${esc(x.label)}</b> ح${esc(x.period)} – ${esc(x.teacher || x.by)}${x.src === 'past' ? ' <small style="color:#1d5fa8">(يوم سابق)</small>' : ''} – غائب ${x.nA}${x.nL ? '، متأخر ' + x.nL : ''}<br><span style="color:#445">${diffTxt(x.diff)}</span></div>`).join('');
+    }
+
+    /* ---- انتهاء الجلسة ---- */
+    let flash = null; const title0 = document.title;
+    function expired() {
+      stopTimers();
+      const a = $('.gh-alert');
+      a.textContent = '⚠ انتهت جلسة مدرستي فتوقفت المزامنة (' + hm() + '). سجّل الدخول مرة أخرى ثم افتح هذه الصفحة: تستأنف المزامنة وحدها وتكمل رصد اليوم كله.';
+      a.style.display = '';
+      say(bar, 'المزامنة متوقفة: انتهت الجلسة', 'err');
+      if (!flash) flash = setInterval(() => { document.title = document.title === title0 ? '⚠ انتهت جلسة مدرستي' : title0; }, 1200);
+      try { const ac = new AudioContext(); [0, 0.35, 0.7].forEach(t => { const o = ac.createOscillator(); o.frequency.value = 880; o.connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.2); }); } catch (e) {}
+    }
+    function stopTimers() { clearInterval(timer); clearInterval(ka); timer = ka = null; }
+
+    /* ---- قراءة يوم من التقرير ---- */
+    async function readReport(date) {
+      const D = { periods: 0, classes: {} }; const cells = [];
+      for (let pg = 1; pg <= 8; pg++) {
+        const d = dom(await html('/SchoolManagmentReports/AttendFollowUp/GetReport?reportDate=' + date + '&classRoomIds=&statuses=&teacherName=&pageNumber=' + pg, true));
+        D.periods = Math.max(D.periods, d.querySelectorAll('thead th').length - 1);
+        const rows = [...d.querySelectorAll('tbody tr')];
+        if (!rows.length) break;
+        let fresh = 0;
+        rows.forEach(tr => {
+          const full = ((tr.cells[0] || {}).innerText || '').replace(/\s+/g, ' ').trim();
+          if (!full || D.classes[shortName(full)]) return;
+          const cn = shortName(full); D.classes[cn] = {}; fresh++;
+          [...tr.cells].slice(1).forEach((c, i) => {
+            const t = (c.innerText || '').replace(/\s+/g, ' ').replace(/(عرض الحضور|رصد الحضور|مراجعة الطلب|تعديل الحضور)\s*$/, '').trim();
+            if (!t) return;
+            const a = c.querySelector('a[href*="/AttendStudents/View/"]');
+            const s = a ? 'todo' : /بانتظار/.test(t) ? 'wait' : /لم يتم/.test(t) ? 'none' : 'none';
+            D.classes[cn][i + 1] = { s, t };
+            if (a) cells.push({ href: a.getAttribute('href'), cn, per: i + 1, full });
+          });
+        });
+        if (!fresh) break;
+        await sleep(300);
+      }
+      return { D, cells };
+    }
+    const shortName = full => (full.match(/-\s*(.+?)\s+(?:الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)?$/) || [])[1] || full;
+
+    async function readView(href) {
+      const vd = dom(await html(href, false));
+      const js = [...vd.scripts].map(x => x.textContent).join('\n');
+      const v = n => (js.match(new RegExp('var\\s+' + n + '\\s*=\\s*"([^"]*)"')) || [])[1] || '';
+      const txt = ((vd.querySelector('main') || vd.body).innerText || '').replace(/\s+/g, ' ');
+      const ver = (txt.match(/آخر تعديل على الحصة:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [صم])/) || [])[1] || (txt.match(/الرصد الأولي:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [صم])/) || [])[1] || '';
+      const teacher = ((txt.match(/معلم المادة:\s*(.+?)\s+(?:الرصد الأولي|آخر تعديل)/) || [])[1] || '').trim();
+      return { v, ver, teacher };
+    }
+    async function readList(v) {
+      const rows = [];
+      for (let pg = 1; pg <= 5; pg++) {
+        const ld = dom(await html(v('SearchURL') + '?classRoomId=' + v('ClassRoomId') + '&subjectId=' + v('SubjectId') + '&lectureId=' + v('LectureId') + '&studentAttendDateTicks=' + v('DateAttendTicks') + '&attendStatusId=&studentName=&pageNumber=' + pg, true));
+        const trs = [...ld.querySelectorAll('tbody tr')].filter(tr => tr.cells.length >= 2);
+        trs.forEach(tr => { const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim(); if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tr.cells[1].innerText) }); });
+        if (trs.length < 20) break;
+        await sleep(250);
+      }
+      return rows;
+    }
+
+    /* ---- دورة مزامنة ليوم (اليوم أو يوم سابق) ---- */
+    async function cycle(date, past) {
+      if (busy) return; busy = true;
+      const S = st();
+      if (!past) { if (S.date !== date) { S.date = date; S.done = {}; } S.done = S.done || {}; }
+      const done = past ? {} : S.done;
+      let sent = 0, errs = 0;
+      try {
+        say(bar, (past ? 'جارٍ نقل يوم ' + date : 'جارٍ قراءة رصد اليوم') + ' من مدرستي…');
+        const { D, cells } = await readReport(date);
+        const old = G[date]; G[date] = D;
+        if (old) Object.keys(D.classes).forEach(cn => Object.keys(D.classes[cn]).forEach(p => { const o = old.classes[cn] && old.classes[cn][p]; if (o && D.classes[cn][p].s === 'todo' && o.s !== 'todo') Object.assign(D.classes[cn][p], o, { t: D.classes[cn][p].t }); }));
+        if (view === date) drawGrid();
+        const now = Date.now(); let i = 0;
         for (const c of cells) {
-          const k = S.done[c.href];
-          if (k && now - (k.chk || 0) < 30 * 60 * 1000) { same++; continue; }
+          const cell = D.classes[c.cn][c.per]; i++;
+          const k = done[c.href];
+          if (!past && k && now - (k.chk || 0) < 30 * 60 * 1000 && cell.s !== 'todo') continue;
+          if (!past && k && cell.s === 'todo') cell.s = k.s || 'same', cell.n = k.n, cell.by = k.by;
           try {
-            const vt = await html(c.href, false);
-            const vd = dom(vt);
-            const js = [...vd.scripts].map(x => x.textContent).join('\n');
-            const v = n => (js.match(new RegExp('var\\s+' + n + '\\s*=\\s*"([^"]*)"')) || [])[1] || '';
-            const txt = ((vd.querySelector('main') || vd.body).innerText || '').replace(/\s+/g, ' ');
-            const ver = (txt.match(/آخر تعديل على الحصة:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [صم])/) || [])[1] || (txt.match(/الرصد الأولي:\s*([^ ]+ [0-9\/]+ - [0-9:]+ [صم])/) || [])[1] || '';
-            if (k && k.ver === ver) { k.chk = now; same++; save(S); continue; }
-            const teacher = ((txt.match(/معلم المادة:\s*(.+?)\s+(?:الرصد الأولي|آخر تعديل)/) || [])[1] || '').trim();
-            const rows = [];
-            for (let pg = 1; pg <= 5; pg++) {
-              const ld = dom(await html(v('SearchURL') + '?classRoomId=' + v('ClassRoomId') + '&subjectId=' + v('SubjectId') + '&lectureId=' + v('LectureId') + '&studentAttendDateTicks=' + v('DateAttendTicks') + '&attendStatusId=&studentName=&pageNumber=' + pg, true));
-              const trs = [...ld.querySelectorAll('tbody tr')].filter(tr => tr.cells.length >= 2);
-              trs.forEach(tr => { const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim(); if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tr.cells[1].innerText) }); });
-              if (trs.length < 20) break;
-              await sleep(250);
+            const { v, ver, teacher } = await readView(c.href);
+            if (!past && k && k.ver === ver) { k.chk = now; if (cell.s === 'todo') cell.s = 'same'; save(S); continue; }
+            say(bar, `${past ? 'نقل ' + date : 'مزامنة'}: ${i} من ${cells.length}…`);
+            const rows = await readList(v);
+            const r = await api('madPush', { date: v('jDateVal'), period: Number(v('LectureId')), classroomId: v('ClassRoomId'), className: c.cn, teacherName: teacher, rows, past: past ? 1 : 0 });
+            cell.u = r.unmatched || [];
+            if (r.error) { errs++; Object.assign(cell, { s: 'err', m: r.error }); }
+            else if (r.skipped) Object.assign(cell, { s: past ? 'skip' : 'same', m: r.skipped, n: 0, d: [] });
+            else {
+              Object.assign(cell, { s: r.changed ? 'ok' : 'same', n: r.absent, by: r.by || '', d: r.diff || [] , m: r.changed ? 'آخر نقل ' + hm() : '' });
+              if (r.changed) sent++;
+              if (!past) { done[c.href] = { ver, chk: now, s: cell.s, n: r.absent, by: cell.by }; save(S); }
             }
-            const className = (c.cls.match(/-\s*(.+?)\s+(?:الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الجمعة|السبت)?$/) || [])[1] || c.cls;
-            const r = await api('madPush', { date: v('jDateVal'), period: Number(v('LectureId')), classroomId: v('ClassRoomId'), className, teacherName: teacher, rows });
-            if (r.error) { errs++; line('✗ ' + className + ' ح' + v('LectureId') + ': ' + r.error); }
-            else if (r.skipped) { same++; }
-            else { S.done[c.href] = { ver, chk: now }; save(S); if (r.changed) { sent++; line('✓ ' + className + ' ح' + v('LectureId') + ' (' + (r.by || teacher) + '): غائب ' + r.absent + (r.late ? '، متأخر ' + r.late : '') + (r.unmatched && r.unmatched.length ? ' – لم يُعرف: ' + r.unmatched.join('، ') : '')); } else same++; }
-          } catch (e) { errs++; line('✗ ' + e.message); }
+          } catch (e) { if (e instanceof Expired) throw e; errs++; Object.assign(cell, { s: 'err', m: e.message }); }
+          if (view === date) drawGrid();
           await sleep(400);
         }
-        S.last = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' }); save(S);
-        say(bar, `آخر مزامنة ${S.last}: حصص مرصودة ${cells.length}، أُرسل جديد ${sent}` + (errs ? `، أخطاء ${errs}` : '') + '. التالية بعد 10 دقائق.', errs ? 'warn' : 'ok');
-      } catch (e) { say(bar, '✗ ' + e.message, 'err'); }
+        Object.values(D.classes).forEach(c => Object.values(c).forEach(x => { if (x.s === 'todo') x.s = 'same'; }));
+        if (view === date) { drawGrid(); if (tab === 2) loadLog(); }
+        if (!past) { S.last = hm(); save(S); }
+        $('.gh-alert').style.display = 'none';
+        say(bar, (past ? `نقل يوم ${date} انتهى` : `آخر مزامنة ${S.last}`) + `: حصص مرصودة ${cells.length}، نُقل جديد ${sent}` + (errs ? `، أخطاء ${errs}` : '') + (past ? '.' : '. التالية بعد 10 دقائق.'), errs ? 'warn' : 'ok');
+      } catch (e) { if (e instanceof Expired) expired(); else say(bar, '✗ ' + e.message, 'err'); }
       busy = false;
     }
-    function start() { if (timer) clearInterval(timer); cycle(); timer = setInterval(cycle, 10 * 60 * 1000); }
-    btn.addEventListener('click', () => { const S = st(); S.on = !S.on; save(S); draw(); if (S.on) start(); else { clearInterval(timer); timer = null; say(bar, 'المزامنة متوقفة.', ''); } });
-    draw();
+    function start() {
+      stopTimers();
+      cycle(today(), false);
+      timer = setInterval(() => { if (view !== today() && !G[view]) view = today(); cycle(today(), false); }, 10 * 60 * 1000);
+      /* إبقاء جلسة مدرستي حية: طلب خفيف كل 4 دقائق، ويكشف انتهاءها مبكراً */
+      ka = setInterval(async () => { try { const r = await fetch(location.pathname, { credentials: 'same-origin', cache: 'no-store' }); if (isAuth(r)) expired(); } catch (e) {} }, 4 * 60 * 1000);
+    }
+    btn.addEventListener('click', () => { const S = st(); S.on = !S.on; save(S); draw(); if (S.on) start(); else { stopTimers(); say(bar, 'المزامنة متوقفة.', ''); } });
+    $('.gh-pgo').addEventListener('click', async () => {
+      const d = $('.gh-d').value;
+      if (!d) return say(bar, 'اختر التاريخ أولاً', 'warn');
+      if (d >= today()) return say(bar, 'اختر يوماً قبل اليوم', 'warn');
+      if (busy) return say(bar, 'انتظر حتى تنتهي القراءة الحالية', 'warn');
+      view = d; showTab(1); drawGrid();
+      await cycle(d, true);
+    });
+    draw(); showTab(1); drawGrid();
     api('madPing', {}).then(r => {
       if (r.error) { say(bar, r.error, 'err'); if (typeof linkUI === 'function' && r.nolink) linkUI(bar); return; }
-      if (r.role === 'teacher') say(bar, 'اربط الأداة بحساب المدير أو الوكيل في تطبيق الغياب لتعمل المزامنة.', 'warn');
-      else if (st().on) start(); else say(bar, 'اضغط «تشغيل المزامنة» واترك هذه الصفحة مفتوحة ليصل رصد كل المعلمين لتطبيق الغياب.', '');
+      if (r.role === 'teacher') { say(bar, 'اربط الأداة بحساب المدير أو الوكيل في تطبيق الغياب لتعمل المزامنة.', 'warn'); return; }
+      isAdmin = r.role === 'admin';
+      if (isAdmin) { const p = $('.gh-past'); p.style.display = 'flex'; const y = new Date(); y.setDate(y.getDate() - 1); $('.gh-d').max = ymd(y); const m = new Date(); m.setDate(m.getDate() - 30); $('.gh-d').min = ymd(m); }
+      if (st().on) start(); else say(bar, 'اضغط «تشغيل المزامنة» واترك هذه الصفحة مفتوحة ليصل رصد كل المعلمين لتطبيق الغياب.', '');
     });
   }
 })();

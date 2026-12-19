@@ -470,7 +470,7 @@ function savePeriod_($u, $p) {
       }
     }
     if ($late) rewrite_('Daily', $daily);
-    if ($conv) lateAuto_($conv, $u->username);
+    if ($conv && empty($GLOBALS['NO_LATE_AUTO'])) lateAuto_($conv, $u->username);
     $fixed += revertConv_($date, $k);
     $pr = af_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return !($r->date === $date && $r->classKey === $k && $r->period === $per); });
     $pr[] = (object)['date' => $date, 'classKey' => $k, 'period' => $per, 'by' => $u->username, 'at' => $t];

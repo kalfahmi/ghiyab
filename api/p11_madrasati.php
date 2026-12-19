@@ -8,7 +8,7 @@
  * - «متأخر» غير موجود في مدرستي: من رصده المعلم متأخراً في التطبيق وظهر في مدرستي حاضراً يبقى متأخراً.
  */
 
-const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink'];
+const MAD_ACTIONS = ['madPing', 'madPush', 'madPull', 'madUnlink', 'madLog'];
 
 /* ---------- مفتاح الربط ---------- */
 function madKeyHash_($key) { return hash('sha256', 'mad|' . $key); }
@@ -127,7 +127,14 @@ function madPush_($u, $p) {
   $date = madDate_($p); $per = madPer_($p);
   $rows = array_values(array_filter(is_array($p['rows'] ?? null) ? $p['rows'] : [], function ($r) { return is_array($r) && truthy_($r['name'] ?? ''); }));
   if (!$rows) err_('لا توجد أسماء طلاب في الرصد');
-  if ($date !== today_()) return ['ok' => true, 'skipped' => 'رصد يوم سابق – لم يُنسخ (التطبيق يستقبل رصد اليوم فقط)'];
+  /* يوم سابق (طلب المستخدم 2026-12-19): بزر «نقل يوم سابق» من حساب مدير النظام فقط، خلال 30 يوماً،
+   * ويُكمّل الحصص التي لم تُرصد في التطبيق فقط؛ ما رُصد في التطبيق لا يُمس. */
+  $past = $date !== today_();
+  if ($past) {
+    if (!truthy_($p['past'] ?? '')) return ['ok' => true, 'skipped' => 'رصد يوم سابق – لم يُنسخ (التطبيق يستقبل رصد اليوم فقط)'];
+    if ($u->role !== 'admin') err_('نقل الأيام السابقة متاح لحساب مسؤول النظام فقط');
+    if (strcmp($date, today_()) > 0 || strcmp($date, addDays_(today_(), -30)) < 0) err_('يمكن نقل آخر 30 يوماً فقط');
+  }
   list($k, $bm, $newClass) = madClass_($u, $p, $rows, $date, $per);
   $cur = []; foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per) $cur[$r->studentId] = $r->status;
   $had = any_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return $r->date === $date && $r->classKey === $k && $r->period === $per; });
@@ -144,11 +151,17 @@ function madPush_($u, $p) {
   $same = $had && count($next) === count($cur) && !array_diff_assoc($next, $cur);
   $label = classInfo_($k)['label'];
   withLock_(function () use ($p, $k, $bm, $newClass) { madRemember_(str_($p['classroomId'] ?? ''), $k, $bm, $newClass); });
+  if ($past && $had) return ['ok' => true, 'skipped' => 'مرصودة في التطبيق – لم تُغيَّر', 'classKey' => $k, 'label' => $label];
+  /* ما تغيّر لكل طالب (قبل => بعد) لسجل المتابعة */
+  $nm = []; foreach ($rows as $r) { $sid = $bm[str_($r['mid'] ?? '')] ?? null; if ($sid !== null) $nm[$sid] = str_($r['name']); }
+  $diff = [];
+  foreach ($nm as $sid => $n) { $a = $had ? ($cur[$sid] ?? 'P') : '-'; $b = $next[$sid] ?? 'P'; if ($a !== $b && !($a === '-' && $b === 'P')) $diff[] = [$n, $a, $b]; }
   if ($same) return ['ok' => true, 'changed' => false, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'unmatched' => $unmatched];
   $args = ['classKey' => $k, 'period' => $per, 'absent' => $absent, 'late' => $late, 'excused' => $exc];
+  if ($past) $args['date'] = $date;
   /* المزامنة من حساب قيادي: يُنسب الرصد لمعلم الحصة إن عُرف اسمه، وإلا للقيادي */
   $who = $u;
-  if (isMgr_($u) && truthy_($p['teacherName'] ?? '')) {
+  if (!$past && isMgr_($u) && truthy_($p['teacherName'] ?? '')) {
     $tn = madNorm_($p['teacherName']); $best = null; $bs = 0; $wd = wday_($date) + 1;
     $sch = []; foreach (read_('Schedule') as $r) if (num_($r->day) === $wd && $r->period === $per && $r->classKey === $k) $sch[$r->teacher] = 1;
     foreach (read_('Users') as $x) if ($x->active !== '0' && $x->role === 'teacher') {
@@ -158,9 +171,29 @@ function madPush_($u, $p) {
     }
     if ($best && $bs >= 0.6) $who = $best;
   }
+  global $NO_LATE_AUTO; $NO_LATE_AUTO = $past;   // اليوم السابق لا يُطلق سلّم التأخر بأثر رجعي
   try { $res = savePeriod_($who, $args); }
-  catch (Exception $e) { if ($who === $u) throw $e; $who = $u; $res = savePeriod_($u, $args); }
-  return ['ok' => true, 'changed' => true, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'late' => count($late), 'unmatched' => $unmatched, 'by' => $who->name, 'res' => $res];
+  catch (Exception $e) { if ($who === $u) { $NO_LATE_AUTO = false; throw $e; } $who = $u; $res = savePeriod_($u, $args); }
+  $NO_LATE_AUTO = false;
+  $tn0 = str_($p['teacherName'] ?? '');
+  withLock_(function () use ($date, $per, $k, $tn0, $who, $u, $past, $absent, $late, $diff) {
+    append_('MadLog', [toRow_('MadLog', (object)['at' => now_(), 'date' => $date, 'period' => $per, 'classKey' => $k, 'teacher' => $tn0, 'by' => $who->username, 'via' => $u->username, 'src' => $past ? 'past' : 'sync', 'nA' => count($absent), 'nL' => count($late), 'diff' => json_encode($diff, JSON_UNESCAPED_UNICODE)])]);
+  });
+  return ['ok' => true, 'changed' => true, 'diff' => $diff, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'late' => count($late), 'unmatched' => $unmatched, 'by' => $who->name, 'res' => $res];
+}
+
+/* سجل ما نقلته المزامنة ليوم معيّن (للمتابعة) */
+function madLog_($u, $p) {
+  mgr_($u);
+  $date = truthy_($p['date'] ?? '') ? normDate_($p['date']) : today_();
+  $names = []; foreach (read_('Users') as $x) $names[$x->username] = $x->name;
+  $out = [];
+  foreach (read_('MadLog') as $r) if ($r->date === $date && canSee_($u, $r->classKey)) {
+    $d = json_decode($r->diff ?: '[]', true);
+    $out[] = ['at' => $r->at, 'period' => $r->period, 'label' => classInfo_($r->classKey)['label'], 'teacher' => $r->teacher, 'by' => $names[$r->by] ?? $r->by, 'src' => $r->src, 'nA' => n0_($r->nA), 'nL' => n0_($r->nL), 'diff' => is_array($d) ? $d : []];
+  }
+  usort($out, function ($a, $b) { return strcmp($b['at'], $a['at']); });
+  return ['ok' => true, 'date' => $date, 'rows' => array_slice($out, 0, 300)];
 }
 
 /* ---------- التطبيق => مدرستي (تعبئة، والمعلم يضغط حفظ بنفسه) ---------- */

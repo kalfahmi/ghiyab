@@ -138,11 +138,15 @@ function madPush_($u, $p) {
   list($k, $bm, $newClass) = madClass_($u, $p, $rows, $date, $per);
   $cur = []; foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per) $cur[$r->studentId] = $r->status;
   $had = any_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return $r->date === $date && $r->classKey === $k && $r->period === $per; });
+  /* الغائب يومياً (رصده الإداري) لا يغيّره رصد مدرستي: يبقى غائباً في الحصة كقفل المعلم، ولا يتحول إلى «متأخر».
+   * (خطأ 2026-12-19: نقل يوم سابق حوّل غياب الإداري إلى تأخر لأن الطلاب ظهروا «حاضر» في مدرستي) */
+  $dA = []; foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k && $r->status === 'A') $dA[$r->studentId] = 1;
   $absent = []; $late = []; $exc = []; $unmatched = [];
   foreach ($rows as $r) {
     $mid = str_($r['mid'] ?? ''); $sid = $bm[$mid] ?? null;
     if ($sid === null) { $unmatched[] = str_($r['name']); continue; }
     $st = str_($r['st'] ?? 'P');
+    if (isset($dA[$sid]) && ($cur[$sid] ?? '') !== 'E') $st = 'A';
     if ($st === 'A' || $st === 'AE') { if (($cur[$sid] ?? '') === 'E') $exc[] = $sid; else $absent[] = $sid; }
     elseif ($st === 'L' || ($cur[$sid] ?? '') === 'L') $late[] = $sid;   // التأخر يُحفظ في التطبيق فقط
     elseif (($cur[$sid] ?? '') === 'E') $exc[] = $sid;
@@ -180,6 +184,34 @@ function madPush_($u, $p) {
     append_('MadLog', [toRow_('MadLog', (object)['at' => now_(), 'date' => $date, 'period' => $per, 'classKey' => $k, 'teacher' => $tn0, 'by' => $who->username, 'via' => $u->username, 'src' => $past ? 'past' : 'sync', 'nA' => count($absent), 'nL' => count($late), 'diff' => json_encode($diff, JSON_UNESCAPED_UNICODE)])]);
   });
   return ['ok' => true, 'changed' => true, 'diff' => $diff, 'classKey' => $k, 'label' => $label, 'absent' => count($absent), 'late' => count($late), 'unmatched' => $unmatched, 'by' => $who->name, 'res' => $res];
+}
+
+/* إصلاح (طلب المستخدم 2026-12-19): يعيد الغياب اليومي الذي حوّله «نقل يوم سابق» إلى تأخر،
+ * ويجعل الطالب غائباً في الحصص التي نُقلت ذلك اليوم. لمسؤول النظام فقط. */
+function madRepair_($u, $p) {
+  if ($u->role !== 'admin') err_('لمسؤول النظام فقط');
+  $date = normDate_($p['date'] ?? ''); if ($date === '') err_('التاريخ مطلوب');
+  $logs = af_(read_('MadLog'), function ($r) use ($date) { return $r->date === $date && $r->src === 'past'; });
+  if (!$logs) return ['ok' => true, 'restored' => 0, 'note' => 'لا يوجد نقل يوم سابق لهذا التاريخ'];
+  $ats = array_map(function ($r) { return strtotime($r->at); }, $logs);
+  $lo = min($ats) - 180; $hi = max($ats) + 180;
+  $via = []; $pers = [];
+  foreach ($logs as $r) { $via[$r->via] = 1; $via[$r->by] = 1; $pers[$r->classKey][$r->period] = 1; }
+  return withLock_(function () use ($date, $lo, $hi, $via, $pers) {
+    $daily = read_('Daily'); $back = [];
+    foreach ($daily as $r) {
+      if ($r->date !== $date || $r->status !== 'L' || strpos(str_($r->prev ?: ''), 'A:') !== 0 || !isset($via[$r->by])) continue;
+      $t = strtotime($r->at); if ($t === false || $t < $lo || $t > $hi) continue;
+      $r->by = substr($r->prev, 2); $r->prev = ''; $r->status = 'A'; $back[$r->studentId] = $r->classKey;
+    }
+    if (!$back) return ['ok' => true, 'restored' => 0];
+    rewrite_('Daily', $daily);
+    $rows = read_('Periods'); $t = now_();
+    $rows = af_($rows, function ($r) use ($date, $back, $pers) { return !($r->date === $date && isset($back[$r->studentId]) && isset($pers[$back[$r->studentId]][$r->period])); });
+    foreach ($back as $sid => $k) foreach (jsKeys_($pers[$k] ?? []) as $per) $rows[] = (object)['date' => $date, 'classKey' => $k, 'period' => (string)$per, 'studentId' => $sid, 'status' => 'A', 'by' => 'madRepair', 'at' => $t];
+    rewrite_('Periods', $rows);
+    return ['ok' => true, 'restored' => count($back)];
+  });
 }
 
 /* سجل ما نقلته المزامنة ليوم معيّن (للمتابعة) */

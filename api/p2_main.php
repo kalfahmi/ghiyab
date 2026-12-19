@@ -566,7 +566,7 @@ function fdScan_($from, $to) {
   foreach (read_('Periods') as $r) {
     if (!$inR($r->date)) continue;
     $kk = $r->date . '|' . $r->studentId;
-    if ($r->status === 'A') $abs[$kk][$r->classKey][str_($r->period)] = 1; else $other[$kk] = 1;
+    if ($r->status === 'A') $abs[$kk][$r->classKey][str_($r->period)] = 1; elseif ((int)$r->period <= FD_FIRST) $other[$kk] = 1;
   }
   $sm = studentMap_(); $out = [];
   foreach ($abs as $kk => $byC) {
@@ -575,12 +575,9 @@ function fdScan_($from, $to) {
     $s = $sm[$id] ?? null; if (!$s) continue;
     $k = $s->classKey; $rp = $rounds[$d . '|' . $k] ?? []; $ap = $byC[$k] ?? [];
     /* قاعدة المستخدم 2026-12-19: غائب في الحصص الأربع الأولى = غائب يوماً كاملاً، ولو بقيت حصة منها لم تُرصد
-     * (يكفي رصد 3 من الأربع وكلها غائب). من حضر حصة لاحقة مرصودة يُعدّ متأخراً لا غائباً. */
+     * (يكفي رصد 3 من الأربع وكلها غائب). ما بعد الحصة الرابعة لا يؤثر (طلب المستخدم). */
     $first = 0; $all = true;
-    foreach ($rp as $pp => $_) {
-      if ((int)$pp <= FD_FIRST) { $first++; if (!isset($ap[$pp])) { $all = false; break; } }
-      elseif (!isset($ap[$pp])) { $all = false; break; }
-    }
+    foreach ($rp as $pp => $_) if ((int)$pp <= FD_FIRST) { $first++; if (!isset($ap[$pp])) { $all = false; break; } }
     if ($all && $first >= FD_FIRST - 1) $out[] = ['date' => $d, 'studentId' => $id, 'classKey' => $k];
   }
   return $out;

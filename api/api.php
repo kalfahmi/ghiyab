@@ -16,7 +16,7 @@ foreach (['p1_base', 'p2_main', 'p3_refs', 'p4_followup', 'p5_reports', 'p6_misc
 
 $ACTIONS = [
   'online' => 'online_', 'permAck' => 'permAck_',
-  'bootstrap' => 'bootstrap_', 'home' => 'home_', 'dash' => 'dash_', 'dash2' => 'dash2_', 'visits' => 'visits_', 'visitSave' => 'visitSave_', 'visitDel' => 'visitDel_', 'visitRep' => 'visitRep_', 'dism' => 'dism_', 'dismSave' => 'dismSave_', 'dismDel' => 'dismDel_',
+  'bootstrap' => 'bootstrap_', 'home' => 'home_', 'dash' => 'dash_', 'heatList' => 'heatList_', 'dash2' => 'dash2_', 'visits' => 'visits_', 'visitSave' => 'visitSave_', 'visitDel' => 'visitDel_', 'visitRep' => 'visitRep_', 'dism' => 'dism_', 'dismSave' => 'dismSave_', 'dismDel' => 'dismDel_',
   'classDaily' => 'classDaily_', 'saveDaily' => 'saveDaily_',
   'classPeriod' => 'classPeriod_', 'savePeriod' => 'savePeriod_',
   'alerts' => 'alerts_', 'quickRef' => 'quickRef_', 'backupList' => 'backupList_', 'weakPw' => 'weakPw_', 'backupNow' => 'backupNow_', 'backupRestore' => 'backupRestore_', 'backupDelete' => 'backupDelete_', 'behRefDeg' => 'behRefDeg_', 'behViol' => 'behViol_', 'periodExcuse' => 'periodExcuse_', 'paDel' => 'paDel_', 'actDel' => 'actDel_', 'markLate' => 'markLate_', 'lateList' => 'lateList_', 'setPAExcuse' => 'setPAExcuse_', 'missingStudents' => 'missingStudents_', 'student' => 'student_', 'addAction' => 'addAction_', 'confirmRegular' => 'confirmRegular_',
@@ -51,7 +51,7 @@ function api($token, $action, $p) {
     $user = $isKey ? madAuth_($token) : auth_($token);
     if (!$user) return ['error' => 'AUTH'];
     if ($action !== 'bootstrap' && $action !== 'changePassword' && empty(pwDone_()[$user->username])) return ['error' => 'يجب تغيير الرقم السري أولاً'];
-    if ($user->role === 'teacher' && in_array($action, ['alerts', 'report', 'weekly', 'home', 'dash', 'student', 'studentRecord', 'classDaily', 'lateList', 'badges'], true)) return ['error' => 'غير مصرح لدور المعلم'];
+    if ($user->role === 'teacher' && in_array($action, ['alerts', 'report', 'weekly', 'home', 'dash', 'heatList', 'student', 'studentRecord', 'classDaily', 'lateList', 'badges'], true)) return ['error' => 'غير مصرح لدور المعلم'];
     onlineTouch_($user);
     $fn = $ACTIONS[$action] ?? null;
     if (!$fn) return ['error' => 'إجراء غير معروف'];

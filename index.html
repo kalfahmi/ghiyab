@@ -396,7 +396,7 @@ function drawDaily(){
   if(d.rounds.length) html+='<div class="note ok">'+d.rounds.map(function(r){return 'الرصد '+(r.round==='1'?'الأول':'الثاني')+': '+h(r.byName)+' – '+h(r.at.slice(11));}).join(' · ')+'</div>';
   html+='<div class="list rl">'+d.students.map(function(x,i){
     var lab={P:'حاضر',A:'غائب',L:'متأخر',E:'مستأذن'}[x.status];
-    return '<div class="li '+x.status+'" onclick="toggleDaily('+i+')"><span class="s" style="width:24px">'+(i+1)+'</span><span class="n">'+h(x.name)+(x.status==='L'?'<div class="s">حضر مع المعلم – لا يُحتسب غياباً</div>':'')+(x.fd===1&&x.status==='A'?'<div class="s" style="color:var(--redink);font-weight:700">غائب عن جميع الحصص ولم يُرصد – احتُسب غائباً يوماً كاملاً</div>':x.fd===2&&x.status==='A'?'<div class="s">سُجّل تلقائياً: غائب عن جميع الحصص</div>':'')+'</span><span class="pill '+x.status+'">'+lab+'</span></div>';
+    return '<div class="li '+x.status+'" onclick="toggleDaily('+i+')"><span class="s" style="width:24px">'+(i+1)+'</span><span class="n">'+h(x.name)+(x.status==='L'?'<div class="s">حضر مع المعلم – لا يُحتسب غياباً</div>':'')+(x.fd===1&&x.status==='A'?'<div class="s" style="color:var(--redink);font-weight:700">غائب في الحصص الأربع الأولى ولم يُرصد – احتُسب غائباً يوماً كاملاً</div>':x.fd===2&&x.status==='A'?'<div class="s">سُجّل تلقائياً: غائب في الحصص الأربع الأولى</div>':'')+'</span><span class="pill '+x.status+'">'+lab+'</span></div>';
   }).join('')+'</div>';
   if(canRecordDaily()) html+='<div class="sticky-save" style="display:flex;gap:10px">'+saveCnt(ab,d.students.filter(function(x){return x.status==='E';}).length)+''+(ab===0&&!d.rounds.some(function(r){return r.round===s.round;})?'<button class="btn" style="flex:1;height:54px" onclick="dFlushNow(1)">اعتماد الفصل: لا يوجد غياب</button>':'<div class="muted" style="flex:1;align-self:center">يُحفظ تلقائياً عند كل تغيير</div>')+'</div>';
   $('view').innerHTML=html;
@@ -3605,7 +3605,7 @@ function homeKpis(d,x){
   var tr=(x&&x.trend||[]).map(function(t){return t.n;}),trL=(x&&x.trendL||[]).map(function(t){return t.n;}),pg=x&&x.pg,pv=d.prev||{};
   var lab=function(t){return t+' <small>('+d.date+')</small>';};
   var fg=d.forgot||[];STATE.hForgot=fg;
-  var fgc=fg.length&&d.studyDay?'<span class="kfg" onclick="fdShow()" title="غائبون عن جميع الحصص ولم يُرصد غيابهم في الغياب اليومي">⚠ منهم '+fg.length+' لم يُرصد غيابهم</span>':'';
+  var fgc=fg.length&&d.studyDay?'<span class="kfg" onclick="fdShow()" title="غائبون في الحصص الأربع الأولى ولم يُرصد غيابهم في الغياب اليومي">⚠ منهم '+fg.length+' لم يُرصد غيابهم</span>':'';
   var tot=(x&&x.total)||d.total||0,pn=pg?pg.n:0;
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;padding:14px 20px">'+
     kpiCard(lab('الغياب'),d.studyDay?d.absent:'—','طالب',d.studyDay&&pv.absent!=null?pv.absent:null,'','','🚫',tr,'k1',fgc,tot)+
@@ -3616,7 +3616,7 @@ function homeKpis(d,x){
 function fdShow(){
   var L=STATE.hForgot||[];if(!L.length)return;
   var canD=BOOT.user.role!=='counselor'&&BOOT.user.role!=='principal';
-  var body='<div class="note orange" style="margin:6px 0">غائبون عن جميع الحصص المرصودة اليوم ولم يُرصدوا في الغياب اليومي، فاحتُسبوا غياب يوم كامل. يظهرون في الغياب اليومي محددين غائبين: يُثبَّت غيابهم مع أول حفظ لفصلهم، أو تلقائياً في اليوم التالي. وإن كان أحدهم حاضراً فغيّره إلى حاضر من الغياب اليومي.</div>'+
+  var body='<div class="note orange" style="margin:6px 0">غائبون في الحصص الأربع الأولى اليوم ولم يُرصدوا في الغياب اليومي، فاحتُسبوا غياب يوم كامل. يظهرون في الغياب اليومي محددين غائبين: يُثبَّت غيابهم مع أول حفظ لفصلهم، أو تلقائياً في اليوم التالي. وإن كان أحدهم حاضراً فغيّره إلى حاضر من الغياب اليومي.</div>'+
     '<ul class="fdl">'+L.map(function(s){return '<li><b>'+h(s.name)+'</b><span class="muted">'+h(s.label)+'</span></li>';}).join('')+'</ul>';
   var m=modal('لم يُرصد غيابهم ('+L.length+')',body,canD?'فتح الغياب اليومي':'إغلاق',function(){if(canD)go('daily');});
 }

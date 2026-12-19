@@ -556,6 +556,7 @@ function backfillP1_() {
  * اليوم الحالي يُحسب مباشرة (fdOn_)، والأيام المنتهية يُكتب غيابها في Daily مرة واحدة لكل يوم (fdSweep_)
  * حتى يدخل في التنبيهات والتقارير وملف الطالب، ويستطيع الإداري تعديله بعد ذلك دون أن يُعاد. */
 const FD_BY = 'تلقائي – غائب عن جميع الحصص';
+const FD_FIRST = 4;   // عدد الحصص الأولى التي يُحكم بها على غياب اليوم الكامل
 const FD_BACKFILL = true; // true: أول تشغيل يحتسب الأيام السابقة أيضاً، false: من يوم النشر فقط
 function fdScan_($from, $to) {
   $inR = function ($d) use ($from, $to) { return strcmp($d, $from) >= 0 && strcmp($d, $to) <= 0; };
@@ -573,9 +574,14 @@ function fdScan_($from, $to) {
     [$d, $id] = explode('|', $kk, 2);
     $s = $sm[$id] ?? null; if (!$s) continue;
     $k = $s->classKey; $rp = $rounds[$d . '|' . $k] ?? []; $ap = $byC[$k] ?? [];
-    if (count($rp) < 2) continue;
-    $all = true; foreach ($rp as $pp => $_) if (!isset($ap[$pp])) { $all = false; break; }
-    if ($all) $out[] = ['date' => $d, 'studentId' => $id, 'classKey' => $k];
+    /* قاعدة المستخدم 2026-12-19: غائب في الحصص الأربع الأولى = غائب يوماً كاملاً، ولو بقيت حصة منها لم تُرصد
+     * (يكفي رصد 3 من الأربع وكلها غائب). من حضر حصة لاحقة مرصودة يُعدّ متأخراً لا غائباً. */
+    $first = 0; $all = true;
+    foreach ($rp as $pp => $_) {
+      if ((int)$pp <= FD_FIRST) { $first++; if (!isset($ap[$pp])) { $all = false; break; } }
+      elseif (!isset($ap[$pp])) { $all = false; break; }
+    }
+    if ($all && $first >= FD_FIRST - 1) $out[] = ['date' => $d, 'studentId' => $id, 'classKey' => $k];
   }
   return $out;
 }

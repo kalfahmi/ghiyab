@@ -4346,6 +4346,50 @@ saveSt=function(b){
 };
 })();
 </script>
+<style>
+table.fu.fcl td.c{padding:7px 3px;font-size:12.5px;line-height:1.35;min-width:84px}
+table.fu.fcl td.c .tn{display:block;font-weight:700;white-space:nowrap}
+table.fu.fcl td.c .tg{display:block;font-size:11px;font-weight:800;margin-top:2px}
+table.fu.fcl th.fk,table.fu.fcl td.fk{position:sticky;right:0;z-index:1;background:var(--cardBg,#fff);text-align:right;font-weight:800;white-space:nowrap;font-size:16px;padding:0 6px}
+body.dk table.fu.fcl th.fk,body.dk table.fu.fcl td.fk{background:#16232A}
+@media(max-width:700px){table.fu.fcl td.c{font-size:12px;min-width:78px}}
+</style>
+<script>
+/* متابعة رصد الحصص: عرض «حسب الفصل» – الفصل والحصص واسم المعلم تحت كل حصة (طلب المستخدم 2026-12-20) */
+(function(){
+function shortN(n){n=String(n||'').replace(/\s*\(انتظار\)\s*$/,'').trim();var w=n.split(/\s+/);return w.length>2?w[0]+' '+w[w.length-1]:n;}
+function clsTable(d){
+  var M={};d.entries.forEach(function(e){(M[e.classKey]=M[e.classKey]||{k:e.classKey,c:{},done:0,total:0}).c[e.period]=e;M[e.classKey].total++;if(e.done)M[e.classKey].done++;});
+  var L=Object.keys(M).map(function(k){return M[k];}).sort(function(a,b){var x=a.k.split('-'),y=b.k.split('-');return (+x[0]-+y[0])||(+x[1]-+y[1])||(a.k<b.k?-1:1);});
+  var mgr=!(BOOT.user.role==='staff');
+  var html='<div class="card scroll"><table class="fu fcl"><tr><th class="fk">الفصل</th>';
+  for(var i=1;i<=d.periods;i++)html+='<th class="muted">ح'+i+'</th>';
+  html+='<th class="muted">المرصود</th></tr>'+L.map(function(r){
+    var a=r.k.split('-'),t='<tr><td class="fk">'+h(a[0]+'/'+(a[1]||''))+'</td>';
+    for(var i=1;i<=d.periods;i++){var e=r.c[i];
+      if(!e){t+='<td class="c e">—</td>';continue;}
+      var sub=/\(انتظار\)\s*$/.test(e.teacherName),tag=sub?'<span class="tg" style="color:#1565C0">↺ انتظار</span>':e.absentNoSub?'<span class="tg" style="color:#B91C1C">المعلم غائب</span>':'';
+      if(e.flag)tag+='<span class="tg" style="color:#B91C1C">'+(e.flag==='L'?'⏱ تأخر':'✖ لم يحضر')+'</span>';
+      t+='<td class="c '+(e.done?'y':e.due?'n':'f')+'" title="'+h(e.teacherName)+'"'+(mgr?' style="cursor:pointer" onclick="flagDlg(\''+h(e.teacher)+'\','+i+',\''+e.classKey+'\')"':'')+'><span class="tn">'+h(shortN(e.teacherName))+'</span>'+tag+'</td>';}
+    return t+'<td class="c"><span class="badge '+(r.done===r.total?'ok':'red')+'">'+r.done+' / '+r.total+'</span></td></tr>';
+  }).join('')+'</table></div><div class="muted">تحت كل حصة اسم معلمها · أخضر: رُصدت · إطار أحمر: لم تُرصد · برتقالي منقّط: لم يحن وقتها · رمادي: لا حصة'+(mgr?' · اضغط على الحصة لتسجيل تأخر المعلم أو عدم حضوره':'')+'</div>';
+  return html;
+}
+var _d=drawFollow;drawFollow=function(){
+  var cls=STATE.fv==='cls';if(cls)STATE.fv='teacher';
+  _d.apply(this,arguments);
+  if(cls)STATE.fv='cls';
+  var v=$('view'),tb=v&&v.querySelector('.tabs');if(!tb)return;
+  if(cls)Array.prototype.forEach.call(tb.querySelectorAll('button'),function(b){b.classList.remove('on');});
+  var nb=document.createElement('button');nb.className='chip'+(cls?' on':'');nb.textContent='حسب الفصل';nb.onclick=function(){STATE.fv='cls';drawFollow();};tb.appendChild(nb);
+  if(!cls)return;
+  var card=tb.nextElementSibling;if(!card)return;var leg=card.nextElementSibling;
+  var w=document.createElement('div');w.innerHTML=clsTable(STATE.f);
+  if(leg&&leg.classList.contains('muted'))leg.remove();
+  card.replaceWith.apply(card,Array.prototype.slice.call(w.childNodes));
+};
+})();
+</script>
 <script>
 /* الإداري: صلاحية متابعة رصد الحصص (اطلاع + اتصال/تذكير واتساب، بلا تسجيل تأخر المعلم) (طلب المستخدم 2026-12-19) */
 (function(){

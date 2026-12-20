@@ -532,7 +532,7 @@ function pledgeDel_($u, $p) {
 }
 
 /* ---------- مسح بيانات التشغيل (مع نسخة احتياطية JSON على الخادم) ---------- */
-$WIPE_SHEETS = ['Daily', 'DailyArc', 'AdminRounds', 'Periods', 'PeriodsArc', 'PeriodRounds', 'Actions', 'FollowUps', 'Referrals', 'TeacherAbsence', 'PeriodAbs', 'TeacherFlags', 'Substitutes', 'Pledges', 'Visits', 'Dismissals', 'Messages', 'WaitInfo'];
+$WIPE_SHEETS = ['Daily', 'DailyArc', 'AdminRounds', 'Periods', 'PeriodsArc', 'PeriodRounds', 'Actions', 'FollowUps', 'Referrals', 'TeacherAbsence', 'PeriodAbs', 'TeacherFlags', 'Substitutes', 'Pledges', 'Visits', 'Dismissals', 'Messages', 'WaitInfo', 'MadRaw', 'MadRawArc'];
 function backupAll_($label) {
   global $SHEETS;
   $dir = bkDir_();

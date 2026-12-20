@@ -4404,5 +4404,83 @@ var _d=drawFollow;drawFollow=function(){_d.apply(this,arguments);if(!isStf())ret
 var _b=updBadges;updBadges=function(){if(isStf()&&TOKEN&&document.visibilityState!=='hidden'){call('badges').then(function(b){var e=$('dot_followup');if(e){var x=+b.periods||0;e.textContent=x>99?'99+':x;e.style.display=x?'':'none';}}).catch(function(){});return;}return _b.apply(this,arguments);};
 })();
 </script>
+<style>
+.mc .kp{display:grid;gap:10px;grid-template-columns:repeat(3,1fr);margin-bottom:10px}
+.mc select{padding:7px 10px;border-radius:10px;border:1px solid #C9D6DC;font:inherit;background:var(--cardBg,#fff);color:inherit}
+.mc .chips .chip{margin:3px}
+.mc .kp button{all:unset;cursor:pointer;background:var(--cardBg,#fff);border-radius:14px;padding:12px 14px;box-shadow:0 3px 12px rgba(11,55,70,.06);border-bottom:4px solid var(--c);text-align:right}
+.mc .kp button.on{outline:2.5px solid var(--c)}
+.mc .kp b{display:block;font-size:28px;font-weight:800;color:var(--c);line-height:1.2}
+.mc .kp span{font-size:13px;font-weight:700}
+.mc .kp small{display:block;font-size:11.5px;opacity:.75;margin-top:2px}
+.mc table{width:100%;border-collapse:collapse}
+.mc th,.mc td{padding:7px 6px;border-bottom:1px solid #EEF2F4;text-align:center;font-size:14px}
+.mc th{font-size:12.5px;color:#5A6B74;font-weight:700}
+.mc td.nm{text-align:right;font-weight:700;cursor:pointer}
+.mc .pc{display:inline-block;min-width:24px;padding:2px 0;margin:1px;border-radius:7px;font-size:12px;font-weight:800;color:#fff}
+.mc .pc.A{background:#C62828}.mc .pc.AE{background:#8E3FB8}.mc .pc.L{background:#E07B00}.mc .pc.P{background:#2E9D5B}.mc .pc.N{background:#E3E8EB;color:#8A979E}
+.mc .ct{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:800;color:#fff;white-space:nowrap}
+.mc .ad{font-weight:800;color:#C62828}.mc .ad small{display:block;color:#5A6B74;font-weight:600;font-size:11.5px}
+.mc .z{color:#B0BCC2}
+body.dk .mc th,body.dk .mc td{border-color:#24343C}body.dk .mc th{color:#9FB2BC}body.dk .mc .pc.N{background:#2A3A42;color:#7D8F98}body.dk .mc .ad small{color:#9FB2BC}
+.mc .chips .chip.on{color:#fff}
+@media(max-width:700px){.mc .kp{grid-template-columns:1fr 1fr}.mc .kp button:last-child{grid-column:1/-1}.mc th,.mc td{font-size:12.5px;padding:6px 3px}.mc .kp b{font-size:23px}.mc .hm{display:none}}
+</style>
+<script>
+/* فصل غياب الإداري عن غياب مدرستي للمقارنة (طلب المستخدم 2026-12-20) */
+(function(){
+var CAT={
+  match:['#2E9D5B','✓ متطابق','غائب عند الإداري وغائب في مدرستي'],
+  admOnly:['#C62828','غائب عند الإداري – حاضر في مدرستي','رصده الإداري غائباً وسجّله معلم واحد على الأقل حاضراً في مدرستي'],
+  madDay:['#D35400','غائب في مدرستي – لم يرصده الإداري','غائب في كل حصصه المرصودة في مدرستي، وليس في غياب الإداري'],
+  madPer:['#8E6E00','غياب حصص في مدرستي فقط','غائب في بعض الحصص في مدرستي، وليس في غياب الإداري'],
+  nomad:['#607D8B','لم يُرصد فصله في مدرستي','غائب عند الإداري، ولم تصل أي حصة لفصله من مدرستي بعد']
+};
+var DL={A:'غائب يومياً من رصد الحصة الأولى',P1:'غائب يومياً من رصد الحصة الأولى',L:'متأخر صباحاً',E:'مستأذن',FD:'غائب تلقائياً (النظام)'};
+var ST={A:'غ',AE:'ع',L:'ت',P:'ح'},STT={A:'غائب',AE:'غائب بعذر',L:'متأخر',P:'حاضر'};
+function isOk(){return BOOT&&BOOT.user&&(BOOT.user.mgr||BOOT.user.fu);}
+var _n=navItems;navItems=function(){var a=_n();if(isOk()&&a.indexOf('madcmp')<0){var i=a.indexOf('followup');if(i<0)i=a.indexOf('daily');a.splice(i<0?1:i+1,0,'madcmp');}return a;};
+PAGES.madcmp=['غياب الإداري × مدرستي',function(d){loadMC(d||STATE.mcDate||'');}];PAGE_IC.madcmp='⚖️';
+function loadMC(date){STATE.mcDate=date;call('madCmp',date?{date:date}:{}).then(function(d){STATE.mc=d;drawMC();}).catch(fail);}
+window.mcGo=function(d){loadMC(d);};
+window.mcF=function(f){STATE.mcF=f;drawMC();};
+function shortN(n){n=String(n||'').trim();var w=n.split(/\s+/);return w.length>2?w[0]+' '+w[w.length-1]:n;}
+function drawMC(){
+  var d=STATE.mc,f=STATE.mcF||'diff',t=d.tot;
+  var maxP=0;d.classes.forEach(function(c){c.periods.forEach(function(p){if(p>maxP)maxP=p;});});maxP=Math.max(maxP,1);
+  var ds=d.dates.slice();if(ds.indexOf(d.today)<0)ds.unshift(d.today);if(ds.indexOf(d.date)<0)ds.push(d.date);
+  var html='<div class="mc"><div class="card"><div class="row between" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">⚖️ غياب الإداري مقابل غياب مدرستي</h3>'+
+    '<select onchange="mcGo(this.value)" style="max-width:240px">'+ds.map(function(x){return '<option value="'+x+'"'+(x===d.date?' selected':'')+'>'+h(hdi(x))+(x===d.today?' (اليوم)':'')+'</option>';}).join('')+'</select></div>'+
+    '<div class="muted" style="margin-top:6px;line-height:1.7"><b>غياب الإداري</b>: الغياب اليومي الذي رصده الإداري أو الوكيل في التطبيق. <b>غياب مدرستي</b>: حالة الطالب في كل حصة كما سجّلها المعلم في منصة مدرستي، قبل دمجها مع غياب الإداري. المقروء من مدرستي: '+t.madCls+' من '+t.cls+' فصلاً.</div></div>';
+  if(!t.madCls) html+='<div class="note org">لا توجد بيانات من مدرستي لهذا اليوم بعد. تُحفظ حالة مدرستي مع كل مزامنة من أداة «جسر الغياب» (حدّثها إلى 0.5.3). للأيام السابقة استخدم «نقل يوم سابق» في الأداة من حساب مسؤول النظام.</div>';
+  function kp(key,n,lbl,sub,c){return '<button style="--c:'+c+'" class="'+(f===key?'on':'')+'" onclick="mcF(\''+key+'\')"><b>'+n+'</b><span>'+lbl+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</button>';}
+  function cp(key,n,lbl,c){return '<button class="chip'+(f===key?' on':'')+'" onclick="mcF(\''+key+'\')" style="'+(c?'border-color:'+c:'')+'">'+lbl+' <b style="color:'+(f===key?'inherit':c||'inherit')+'">'+n+'</b></button>';}
+  html+='<div class="kp">'+kp('adm',t.adm,'غياب الإداري','رصدهم الإداري غائبين اليوم','#1D4F7A')+kp('mad',t.match+t.madDay,'غائب يوماً في مدرستي','غائب في كل حصصه المرصودة','#37474F')+
+    kp('diff',t.admOnly+t.madDay,'الفرق بين الغيابين',t.admOnly+' عند الإداري فقط · '+t.madDay+' في مدرستي فقط','#B71C1C')+'</div>';
+  html+='<div class="chips" style="flex-wrap:wrap;margin-bottom:10px">'+cp('match',t.match,CAT.match[1],CAT.match[0])+cp('admOnly',t.admOnly,CAT.admOnly[1],CAT.admOnly[0])+cp('madDay',t.madDay,CAT.madDay[1],CAT.madDay[0])+
+    cp('madPer',t.madPer,CAT.madPer[1],CAT.madPer[0])+(t.nomad?cp('nomad',t.nomad,CAT.nomad[1],CAT.nomad[0]):'')+cp('cls',t.cls,'📋 حسب الفصل','')+'</div>';
+  if(f==='cls'){
+    html+='<div class="card scroll"><table><tr><th style="text-align:right">الفصل</th><th>حصص مدرستي المقروءة</th><th>غياب الإداري</th><th>'+CAT.match[1]+'</th><th>'+CAT.admOnly[1]+'</th><th>'+CAT.madDay[1]+'</th><th class="hm">'+CAT.madPer[1]+'</th></tr>'+
+      d.classes.map(function(c){function n(x,col){return x?'<b style="color:'+col+'">'+x+'</b>':'<span class="z">0</span>';}
+        return '<tr><td class="nm" style="cursor:default">'+h(c.label)+'</td><td>'+(c.periods.length?c.periods.map(function(p){return '<span class="pc P" title="'+h((d.teachers[c.classKey]||{})[p]||'')+'">'+p+'</span>';}).join(''):'<span class="z">لم تُقرأ</span>')+(c.unm?'<div class="muted" style="font-size:11px">'+c.unm+' اسم غير مطابق</div>':'')+'</td><td>'+n(c.adm,'#1D4F7A')+'</td><td>'+n(c.match,CAT.match[0])+'</td><td>'+n(c.admOnly,CAT.admOnly[0])+'</td><td>'+n(c.madDay,CAT.madDay[0])+'</td><td class="hm">'+n(c.madPer,CAT.madPer[0])+'</td></tr>';}).join('')+'</table></div>';
+  } else {
+    var L=d.rows.filter(function(r){return f==='diff'?(r.cat==='admOnly'||r.cat==='madDay'):f==='adm'?!!r.adm:f==='mad'?(r.cat==='match'||r.cat==='madDay'):r.cat===f;});
+    var desc=f==='diff'?'الطلاب الذين يختلف فيهم غياب الإداري عن غياب مدرستي':f==='adm'?'كل من رصده الإداري غائباً وحالته في مدرستي':f==='mad'?'كل من كان غائباً في جميع حصصه المرصودة في مدرستي':CAT[f][2];
+    html+='<div class="card scroll"><div class="muted" style="margin-bottom:8px">'+desc+' – '+L.length+' طالباً</div>';
+    if(!L.length) html+='<div class="muted" style="text-align:center;padding:18px">لا يوجد طلاب في هذه الفئة</div>';
+    else {
+      html+='<table><tr><th style="text-align:right">الطالب</th><th>الفصل</th><th>الإداري</th><th>مدرستي (الحصص)</th><th class="hm">النتيجة</th></tr>'+L.map(function(r){
+        var ps='';for(var p=1;p<=maxP;p++){var s=r.mad[p];ps+=s?'<span class="pc '+s+'" title="الحصة '+p+': '+STT[s]+'">'+ST[s]+'</span>':'<span class="pc N" title="الحصة '+p+': لم تُقرأ من مدرستي">'+p+'</span>';}
+        var a=r.adm?'<div class="ad">غائب'+(r.adm.conv?' ← '+(r.adm.conv==='L'?'متأخر':'مستأذن'):'')+'<small>'+h(shortN(r.adm.by))+(r.adm.at?' · '+h(r.adm.at):'')+'</small></div>':'<span class="z">—</span>'+(r.daily&&DL[r.daily]?'<div class="muted" style="font-size:11px">'+DL[r.daily]+'</div>':'');
+        var c=CAT[r.cat];
+        return '<tr><td class="nm" onclick="STATE.sBack=\'madcmp\';go(\'student\',\''+h(r.id)+'\')">'+h(r.name)+'</td><td>'+h(r.label)+'</td><td>'+a+'</td><td style="white-space:nowrap">'+ps+'<div class="muted" style="font-size:11px">'+(r.nRec?'غائب '+r.nAbs+' من '+r.nRec:'لم يُقرأ')+'</div></td><td class="hm"><span class="ct" style="background:'+c[0]+'">'+c[1]+'</span></td></tr>';
+      }).join('')+'</table>';
+    }
+    html+='</div><div class="muted">رموز مدرستي: <span class="pc A">غ</span> غائب · <span class="pc AE">ع</span> غائب بعذر · <span class="pc L">ت</span> متأخر · <span class="pc P">ح</span> حاضر · <span class="pc N">٣</span> لم تُقرأ الحصة من مدرستي</div>';
+  }
+  $('view').innerHTML=html+'</div>';
+}
+})();
+</script>
 </body>
 </html>

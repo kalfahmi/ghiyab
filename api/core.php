@@ -37,14 +37,16 @@ $SHEETS = [
   'MadClass'     => ['classroomId', 'classKey', 'at'],
   'MadStu'       => ['mid', 'studentId', 'at'],
   'MadLog'       => ['at', 'date', 'period', 'classKey', 'teacher', 'by', 'via', 'src', 'nA', 'nL', 'diff'],
+  'MadRaw'       => ['date', 'classKey', 'period', 'abs', 'exc', 'late', 'pres', 'unm', 'teacher', 'at'],
   'StudentFiles' => ['id', 'sid', 'kind', 'name', 'mime', 'size', 'at', 'by'],
   'StudentNotes' => ['id', 'sid', 'text', 'by', 'byU', 'at'],
   'StudentInfo'  => ['id', 'at', 'filler', 'fillerOther', 'fillerName', 'fillerPhone', 'data', 'src', 'reopen', 'by', 'edBy', 'edAt'],
 ];
-const SCHEMA_V = '13';
+const SCHEMA_V = '14';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
-$SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc'];
+$SHEETS['MadRawArc'] = $SHEETS['MadRaw'];
+$SPLIT = ['Periods' => 'PeriodsArc', 'Daily' => 'DailyArc', 'MadRaw' => 'MadRawArc'];
 
 /* ---------- الاتصال ---------- */
 function cfg_() {

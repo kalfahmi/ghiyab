@@ -157,11 +157,12 @@ function madPush_($u, $p) {
   /* الغائب يومياً (رصده الإداري) لا يغيّره رصد مدرستي: يبقى غائباً في الحصة كقفل المعلم، ولا يتحول إلى «متأخر».
    * (خطأ 2026-12-19: نقل يوم سابق حوّل غياب الإداري إلى تأخر لأن الطلاب ظهروا «حاضر» في مدرستي) */
   $dA = []; foreach (read_('Daily') as $r) if ($r->date === $date && $r->classKey === $k && $r->status === 'A') $dA[$r->studentId] = 1;
-  $absent = []; $late = []; $exc = []; $unmatched = [];
+  $absent = []; $late = []; $exc = []; $unmatched = []; $raw = [];
   foreach ($rows as $r) {
     $mid = str_($r['mid'] ?? ''); $sid = $bm[$mid] ?? null;
     if ($sid === null) { $unmatched[] = str_($r['name']); continue; }
     $st = truthy_($r['tx'] ?? '') ? madSt_($r['tx']) : str_($r['st'] ?? 'P');
+    $raw[$sid] = $st;   // حالة مدرستي كما هي قبل أي دمج مع غياب الإداري (لصفحة المقارنة)
     if (isset($dA[$sid]) && ($cur[$sid] ?? '') !== 'E') $st = 'A';
     if ($st === 'A' || $st === 'AE') { if (($cur[$sid] ?? '') === 'E') $exc[] = $sid; else $absent[] = $sid; }
     elseif ($st === 'L' || ($cur[$sid] ?? '') === 'L') $late[] = $sid;   // التأخر يُحفظ في التطبيق فقط
@@ -174,6 +175,7 @@ function madPush_($u, $p) {
   $same = $had && count($next) === count($cur) && !array_diff_assoc($next, $cur);
   $label = classInfo_($k)['label'];
   withLock_(function () use ($p, $k, $bm, $newClass) { madRemember_(str_($p['classroomId'] ?? ''), $k, $bm, $newClass); });
+  try { madRawSave_($date, $k, $per, $raw, count($unmatched), str_($p['teacherName'] ?? '')); } catch (Throwable $e) { }
   if ($past && $had) return ['ok' => true, 'skipped' => 'مرصودة في التطبيق – لم تُغيَّر', 'classKey' => $k, 'label' => $label];
   /* ما تغيّر لكل طالب (قبل => بعد) لسجل المتابعة */
   $nm = []; foreach ($rows as $r) { $sid = $bm[str_($r['mid'] ?? '')] ?? null; if ($sid !== null) $nm[$sid] = str_($r['name']); }
@@ -418,4 +420,81 @@ function madWait_($u, $p) {
   }
   usort($out, function ($a, $b) { return ($b['score'] <=> $a['score']) ?: localeCmp_($a['name'], $b['name']); });
   return ['date' => $date, 'list' => $out];
+}
+
+/* ---------- مقارنة غياب الإداري بغياب مدرستي (طلب المستخدم 2026-12-20) ----------
+ * رصد مدرستي يُدمج في الحصص مع غياب الإداري (الغائب يومياً يبقى غائباً)، فلا يظهر الفرق بينهما.
+ * لذلك تُحفظ حالة مدرستي الخام لكل حصة في MadRaw كما قرأتها الأداة، وتُقارن هنا بالغياب اليومي. */
+function madRawSave_($date, $k, $per, $raw, $unm, $teacher) {
+  if (!$raw) return;
+  $g = ['A' => [], 'AE' => [], 'L' => [], 'P' => []];
+  foreach ($raw as $sid => $st) $g[isset($g[$st]) ? $st : 'P'][] = (string)$sid;
+  foreach ($g as $x => $l) sort($g[$x], SORT_STRING);
+  $row = (object)['date' => $date, 'classKey' => $k, 'period' => (string)$per, 'abs' => implode(',', $g['A']), 'exc' => implode(',', $g['AE']), 'late' => implode(',', $g['L']), 'pres' => implode(',', $g['P']), 'unm' => (string)$unm, 'teacher' => sl_($teacher, 0, 80), 'at' => now_()];
+  withLock_(function () use ($row) {
+    $all = read_('MadRaw'); $keep = []; $old = null;
+    foreach ($all as $r) { if ($r->date === $row->date && $r->classKey === $row->classKey && $r->period === $row->period) $old = $r; else $keep[] = $r; }
+    if ($old && $old->abs === $row->abs && $old->exc === $row->exc && $old->late === $row->late && $old->pres === $row->pres && $old->unm === $row->unm) return;
+    if (!$old) { append_('MadRaw', [toRow_('MadRaw', $row)]); return; }
+    $keep[] = $row; rewrite_('MadRaw', $keep);
+  });
+}
+function madCmp_($u, $p) {
+  if (!canFollow_($u)) err_('غير مصرح');
+  $date = truthy_($p['date'] ?? '') ? normDate_($p['date']) : today_();
+  $sc = array_flip(scope_($u));
+  $users = []; foreach (read_('Users') as $x) $users[$x->username] = $x;
+  $stu = []; foreach (students_() as $s) $stu[$s->id] = $s;
+  $dates = []; foreach (read_('MadRaw') as $r) $dates[$r->date] = 1;
+  krsort($dates); $dates = array_slice(array_keys($dates), 0, 60);
+  /* رصد مدرستي الخام: لكل طالب حالته في كل حصة */
+  $mad = []; $madCls = []; $madPer = [];
+  foreach (read_('MadRaw') as $r) {
+    if ($r->date !== $date || !isset($sc[$r->classKey])) continue;
+    $madCls[$r->classKey][(int)$r->period] = ['teacher' => $r->teacher, 'unm' => n0_($r->unm)];
+    foreach (['abs' => 'A', 'exc' => 'AE', 'late' => 'L', 'pres' => 'P'] as $c => $st)
+      foreach (array_filter(explode(',', str_($r->$c))) as $sid) $mad[$sid][(int)$r->period] = $st;
+  }
+  foreach ($madCls as $k => $ps) ksort($madCls[$k]);
+  /* غياب الإداري: الغياب اليومي (A) الذي رصده غير المعلم وغير النظام، ومعه ما حُوِّل لاحقاً إلى تأخر/استئذان وأصله غياب إداري */
+  /* غياب الحصة الأولى يُنشئ غياباً يومياً باسم من رصد الحصة (والمزامنة من حساب قيادي تُنسب له إن لم يُعرف المعلم):
+   * هذا ليس رصد الإداري، فيُعرف بتطابق الراصد والدقيقة مع نقل مدرستي (MadLog) أو مع رصد الحصة الأولى (PeriodRounds) */
+  $p1 = [];
+  foreach (read_('MadLog') as $r) if ($r->date === $date && $r->period === '1') $p1[$r->classKey . '|' . $r->by][] = strtotime($r->at);
+  foreach (read_('PeriodRounds') as $r) if ($r->date === $date && $r->period === '1') $p1[$r->classKey . '|' . $r->by][] = strtotime($r->at);
+  $fromP1 = function ($r, $by) use ($p1) { $t = strtotime(str_($r->at)); if (!$t) return false; foreach ($p1[$r->classKey . '|' . $by] ?? [] as $x) if (abs($x - $t) <= 60) return true; return false; };
+  $adm = []; $daily = [];
+  foreach (read_('Daily') as $r) {
+    if ($r->date !== $date || !isset($sc[$r->classKey])) continue;
+    $daily[$r->studentId] = $r;
+    $by = $r->by; $conv = '';
+    if ($r->status !== 'A') { if (strpos(str_($r->prev ?: ''), 'A:') !== 0) continue; $by = substr($r->prev, 2); $conv = $r->status; }
+    if ($by === FD_BY) continue;
+    $role = $users[$by]->role ?? '';
+    if ($role === 'teacher' || $role === '') continue;
+    if ($fromP1($r, $by)) { $daily[$r->studentId] = (object)['by' => '', 'status' => 'P1']; continue; }
+    $adm[$r->studentId] = ['by' => sn_($users[$by]->name ?? $by), 'at' => sl_(str_($r->at ?: ''), 11, 16), 'conv' => $conv];
+  }
+  $out = []; $cls = [];
+  $ids = array_unique(array_merge(array_keys($adm), array_keys($mad)));
+  foreach ($ids as $sid) {
+    $sid = (string)$sid; $s = $stu[$sid] ?? null; if (!$s || !isset($sc[$s->classKey])) continue;
+    $k = $s->classKey; $m = $mad[$sid] ?? []; ksort($m);
+    $nRec = count($m); $nAbs = 0; foreach ($m as $st) if ($st === 'A' || $st === 'AE') $nAbs++;
+    $a = $adm[$sid] ?? null;
+    if (!$a && !$nAbs) continue;
+    if ($a) $cat = !$nRec ? 'nomad' : ($nAbs === $nRec ? 'match' : 'admOnly');
+    else $cat = ($nRec >= 2 && $nAbs === $nRec) ? 'madDay' : 'madPer';
+    $d = $daily[$sid] ?? null;
+    $out[] = ['id' => $sid, 'name' => $s->name, 'classKey' => $k, 'label' => classInfo_($k)['label'], 'cat' => $cat, 'adm' => $a, 'daily' => $d ? ($d->by === FD_BY ? 'FD' : $d->status) : '', 'mad' => (object)$m, 'nRec' => $nRec, 'nAbs' => $nAbs];
+  }
+  usort($out, function ($x, $y) { return strcmp($x['classKey'], $y['classKey']) ?: localeCmp_($x['name'], $y['name']); });
+  $byCls = [];
+  foreach (scope_($u) as $k) $byCls[$k] = ['classKey' => $k, 'label' => classInfo_($k)['label'], 'periods' => isset($madCls[$k]) ? array_keys($madCls[$k]) : [], 'adm' => 0, 'match' => 0, 'admOnly' => 0, 'madDay' => 0, 'madPer' => 0, 'nomad' => 0, 'unm' => 0];
+  foreach ($madCls as $k => $ps) foreach ($ps as $x) $byCls[$k]['unm'] = max($byCls[$k]['unm'], $x['unm']);
+  foreach ($out as $r) { $c = &$byCls[$r['classKey']]; $c[$r['cat']]++; if ($r['adm']) $c['adm']++; unset($c); }
+  $tot = ['adm' => 0, 'match' => 0, 'admOnly' => 0, 'madDay' => 0, 'madPer' => 0, 'nomad' => 0];
+  foreach ($out as $r) { $tot[$r['cat']]++; if ($r['adm']) $tot['adm']++; }
+  $tot['madCls'] = count($madCls); $tot['cls'] = count($byCls);
+  return ['ok' => true, 'date' => $date, 'today' => today_(), 'dates' => $dates, 'tot' => $tot, 'classes' => array_values($byCls), 'teachers' => array_map(function ($ps) { return array_map(function ($x) { return $x['teacher']; }, $ps); }, $madCls), 'rows' => $out];
 }

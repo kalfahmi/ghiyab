@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jisr Alghiyab - Madrasati bridge
 // @namespace    https://kalfahmi.com/ghiyab
-// @version      0.5.1
+// @version      0.5.2
 // @description  Copies period attendance saved in Madrasati to the school ghiyab app. No passwords stored.
 // @match        https://schools.madrasati.sa/SchoolSchedule/Schedule/ManageLecture*
 // @match        https://schools.madrasati.sa/SchoolManagmentReports/AttendFollowUp*
@@ -204,7 +204,10 @@
       try { const j = JSON.parse(t); return j.html || ''; } catch (e) { return t; }
     };
     const dom = h => new DOMParser().parseFromString(h, 'text/html');
-    const stOf = s => /\u0645\u062a\u0623\u062e\u0631/.test(s) ? 'L' : /\u063a\u0627\u0626\u0628/.test(s) ? (/\u0628\u062f\u0648\u0646/.test(s) ? 'A' : (/\u0628\u0639\u0630\u0631/.test(s) ? 'AE' : 'A')) : 'P';
+    /* \u062d\u0627\u0644\u0629 \u0627\u0644\u0637\u0627\u0644\u0628 \u0645\u0646 \u0646\u0635 \u0635\u0641\u062d\u0629 \u0627\u0644\u0639\u0631\u0636 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a. (\u062e\u0637\u0623 2026-12-20: \u0643\u0627\u0646\u062a \u062a\u0628\u062d\u062b \u0639\u0646 \u00ab\u063a\u0627\u0626\u0628\u00bb \u0641\u0642\u0637 \u0641\u0648\u0635\u0644 \u0643\u0644 \u0627\u0644\u0637\u0644\u0627\u0628 \u00ab\u062d\u0627\u0636\u0631\u00bb)
+     * PV \u064a\u062a\u063a\u064a\u0631 \u0645\u0639 \u0643\u0644 \u062a\u0639\u062f\u064a\u0644 \u0644\u0644\u0642\u0631\u0627\u0621\u0629 \u062d\u062a\u0649 \u062a\u064f\u0639\u0627\u062f \u0642\u0631\u0627\u0621\u0629 \u062d\u0635\u0635 \u0627\u0644\u064a\u0648\u0645 \u0627\u0644\u062a\u064a \u0646\u064f\u0642\u0644\u062a \u0628\u0627\u0644\u0642\u0631\u0627\u0621\u0629 \u0627\u0644\u0642\u062f\u064a\u0645\u0629. */
+    const PV = 2;
+    const stOf = s => { s = String(s || '').replace(/[\u064B-\u0652\u0640]/g, ''); return /\u062a\u0623\u062e\u0631|\u0645\u062a\u0627\u062e\u0631|\u0645\u062a\u0623\u062e\u0631/.test(s) ? 'L' : /\u063a\u0627\u0626\u0628|\u063a\u064a\u0627\u0628|\u063a\u0627\u064a\u0628|absent/i.test(s) ? (/\u0628\u0639\u0630\u0631|\u0645\u0633\u062a\u0623\u0630\u0646|excused/i.test(s) && !/\u0628\u062f\u0648\u0646|\u0628\u0644\u0627 \u0639\u0630\u0631/.test(s) ? 'AE' : 'A') : 'P'; };
     const STN = { P: '\u062d\u0627\u0636\u0631', A: '\u063a\u0627\u0626\u0628', L: '\u0645\u062a\u0623\u062e\u0631', E: '\u0645\u0633\u062a\u0623\u0630\u0646', '-': '' };
     const CELL = { ok: ['#11753a', '#dff3e6', '\u2713', '\u0646\u064f\u0642\u0644 \u0644\u0644\u062a\u0637\u0628\u064a\u0642'], same: ['#11753a', '#f1faf4', '=', '\u0644\u0627 \u062a\u063a\u064a\u064a\u0631'], err: ['#b3261e', '#fde7e5', '\u2717', '\u062e\u0637\u0623'], none: ['#667', '#f2f3f5', '\u2013', '\u0644\u0645 \u064a\u064f\u0631\u0635\u062f \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a'], wait: ['#9a6700', '#fff4d6', '\u23f3', '\u0628\u0627\u0646\u062a\u0638\u0627\u0631 \u0645\u0648\u0627\u0641\u0642\u062a\u0643 \u0641\u064a \u0645\u062f\u0631\u0633\u062a\u064a'], skip: ['#1d5fa8', '#e6effa', '\u25c6', '\u0645\u0631\u0635\u0648\u062f\u0629 \u0641\u064a \u0627\u0644\u062a\u0637\u0628\u064a\u0642 (\u0644\u0645 \u062a\u064f\u063a\u064a\u064e\u0651\u0631)'], todo: ['#556', '#fff', '\u2026', '\u0644\u0645 \u062a\u064f\u0642\u0631\u0623 \u0628\u0639\u062f'] };
 
@@ -437,7 +440,13 @@
       for (let pg = 1; pg <= 5; pg++) {
         const ld = dom(await html(v('SearchURL') + '?classRoomId=' + v('ClassRoomId') + '&subjectId=' + v('SubjectId') + '&lectureId=' + v('LectureId') + '&studentAttendDateTicks=' + v('DateAttendTicks') + '&attendStatusId=&studentName=&pageNumber=' + pg, true));
         const trs = [...ld.querySelectorAll('tbody tr')].filter(tr => tr.cells.length >= 2);
-        trs.forEach(tr => { const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim(); if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tr.cells[1].innerText) }); });
+        trs.forEach(tr => {
+          const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim();
+          /* \u0627\u0644\u062d\u0627\u0644\u0629 \u0645\u0646 \u0643\u0644 \u062e\u0627\u0646\u0627\u062a \u0627\u0644\u0635\u0641 \u0628\u0639\u062f \u0627\u0644\u0627\u0633\u0645 (\u0648\u0645\u0646 \u0639\u0646\u0627\u0648\u064a\u0646 \u0627\u0644\u0634\u0627\u0631\u0627\u062a)\u060c \u0644\u0627 \u0645\u0646 \u0627\u0644\u062e\u0627\u0646\u0629 \u0627\u0644\u062b\u0627\u0646\u064a\u0629 \u0648\u062d\u062f\u0647\u0627 */
+          const cTx = c => { const se = c.querySelector('select'); if (se) return (se.selectedOptions[0] || {}).textContent || ''; const ck = c.querySelector('input[type=radio]:checked'); if (ck) { const lb = ck.closest('label') || c.querySelector('label[for="' + ck.id + '"]'); return lb ? lb.textContent : ''; } return c.innerText || c.textContent || ''; };
+          const tx = [...tr.cells].slice(1).map(c => cTx(c) + ' ' + [...c.querySelectorAll('[title],[data-original-title]')].map(x => x.getAttribute('title') || x.getAttribute('data-original-title')).join(' ')).join(' | ').replace(/\s+/g, ' ').trim().slice(0, 80);
+          if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tx), tx });
+        });
         if (trs.length < 20) break;
         await sleep(250);
       }
@@ -461,11 +470,11 @@
         for (const c of cells) {
           const cell = D.classes[c.cn][c.per]; i++;
           const k = done[c.href];
-          if (!past && k && now - (k.chk || 0) < 30 * 60 * 1000 && cell.s !== 'todo') continue;
+          if (!past && k && k.pv === PV && now - (k.chk || 0) < 30 * 60 * 1000 && cell.s !== 'todo') continue;
           if (!past && k && cell.s === 'todo') cell.s = k.s || 'same', cell.n = k.n, cell.by = k.by;
           try {
             const { v, ver, teacher } = await readView(c.href);
-            if (!past && k && k.ver === ver) { k.chk = now; if (cell.s === 'todo') cell.s = 'same'; save(S); continue; }
+            if (!past && k && k.ver === ver && k.pv === PV) { k.chk = now; if (cell.s === 'todo') cell.s = 'same'; save(S); continue; }
             say(bar, `${past ? '\u0646\u0642\u0644 ' + date : '\u0645\u0632\u0627\u0645\u0646\u0629'}: ${i} \u0645\u0646 ${cells.length}\u2026`);
             const rows = await readList(v);
             const r = await api('madPush', { date: v('jDateVal'), period: Number(v('LectureId')), classroomId: v('ClassRoomId'), className: c.cn, teacherName: teacher, rows, past: past ? 1 : 0 });
@@ -475,7 +484,7 @@
             else {
               Object.assign(cell, { s: r.changed ? 'ok' : 'same', n: r.absent, by: r.by || '', d: r.diff || [] , m: r.changed ? '\u0622\u062e\u0631 \u0646\u0642\u0644 ' + hm() : '' });
               if (r.changed) sent++;
-              if (!past) { done[c.href] = { ver, chk: now, s: cell.s, n: r.absent, by: cell.by }; save(S); }
+              if (!past) { done[c.href] = { ver, pv: PV, chk: now, s: cell.s, n: r.absent, by: cell.by }; save(S); }
             }
           } catch (e) { if (e instanceof Expired) throw e; errs++; Object.assign(cell, { s: 'err', m: e.message }); }
           if (view === date) drawGrid();

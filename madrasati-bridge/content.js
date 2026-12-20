@@ -151,7 +151,10 @@
       try { const j = JSON.parse(t); return j.html || ''; } catch (e) { return t; }
     };
     const dom = h => new DOMParser().parseFromString(h, 'text/html');
-    const stOf = s => /متأخر/.test(s) ? 'L' : /غائب/.test(s) ? (/بدون/.test(s) ? 'A' : (/بعذر/.test(s) ? 'AE' : 'A')) : 'P';
+    /* حالة الطالب من نص صفحة العرض في مدرستي. (خطأ 2026-12-20: كانت تبحث عن «غائب» فقط فوصل كل الطلاب «حاضر»)
+     * PV يتغير مع كل تعديل للقراءة حتى تُعاد قراءة حصص اليوم التي نُقلت بالقراءة القديمة. */
+    const PV = 2;
+    const stOf = s => { s = String(s || '').replace(/[\u064B-\u0652\u0640]/g, ''); return /تأخر|متاخر|متأخر/.test(s) ? 'L' : /غائب|غياب|غايب|absent/i.test(s) ? (/بعذر|مستأذن|excused/i.test(s) && !/بدون|بلا عذر/.test(s) ? 'AE' : 'A') : 'P'; };
     const STN = { P: 'حاضر', A: 'غائب', L: 'متأخر', E: 'مستأذن', '-': '' };
     const CELL = { ok: ['#11753a', '#dff3e6', '✓', 'نُقل للتطبيق'], same: ['#11753a', '#f1faf4', '=', 'لا تغيير'], err: ['#b3261e', '#fde7e5', '✗', 'خطأ'], none: ['#667', '#f2f3f5', '–', 'لم يُرصد في مدرستي'], wait: ['#9a6700', '#fff4d6', '⏳', 'بانتظار موافقتك في مدرستي'], skip: ['#1d5fa8', '#e6effa', '◆', 'مرصودة في التطبيق (لم تُغيَّر)'], todo: ['#556', '#fff', '…', 'لم تُقرأ بعد'] };
 
@@ -384,7 +387,13 @@
       for (let pg = 1; pg <= 5; pg++) {
         const ld = dom(await html(v('SearchURL') + '?classRoomId=' + v('ClassRoomId') + '&subjectId=' + v('SubjectId') + '&lectureId=' + v('LectureId') + '&studentAttendDateTicks=' + v('DateAttendTicks') + '&attendStatusId=&studentName=&pageNumber=' + pg, true));
         const trs = [...ld.querySelectorAll('tbody tr')].filter(tr => tr.cells.length >= 2);
-        trs.forEach(tr => { const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim(); if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tr.cells[1].innerText) }); });
+        trs.forEach(tr => {
+          const name = tr.cells[0].innerText.replace(/\s+/g, ' ').trim();
+          /* الحالة من كل خانات الصف بعد الاسم (ومن عناوين الشارات)، لا من الخانة الثانية وحدها */
+          const cTx = c => { const se = c.querySelector('select'); if (se) return (se.selectedOptions[0] || {}).textContent || ''; const ck = c.querySelector('input[type=radio]:checked'); if (ck) { const lb = ck.closest('label') || c.querySelector('label[for="' + ck.id + '"]'); return lb ? lb.textContent : ''; } return c.innerText || c.textContent || ''; };
+          const tx = [...tr.cells].slice(1).map(c => cTx(c) + ' ' + [...c.querySelectorAll('[title],[data-original-title]')].map(x => x.getAttribute('title') || x.getAttribute('data-original-title')).join(' ')).join(' | ').replace(/\s+/g, ' ').trim().slice(0, 80);
+          if (name && !rows.some(r => r.name === name)) rows.push({ mid: 'n:' + name, name, st: stOf(tx), tx });
+        });
         if (trs.length < 20) break;
         await sleep(250);
       }
@@ -408,11 +417,11 @@
         for (const c of cells) {
           const cell = D.classes[c.cn][c.per]; i++;
           const k = done[c.href];
-          if (!past && k && now - (k.chk || 0) < 30 * 60 * 1000 && cell.s !== 'todo') continue;
+          if (!past && k && k.pv === PV && now - (k.chk || 0) < 30 * 60 * 1000 && cell.s !== 'todo') continue;
           if (!past && k && cell.s === 'todo') cell.s = k.s || 'same', cell.n = k.n, cell.by = k.by;
           try {
             const { v, ver, teacher } = await readView(c.href);
-            if (!past && k && k.ver === ver) { k.chk = now; if (cell.s === 'todo') cell.s = 'same'; save(S); continue; }
+            if (!past && k && k.ver === ver && k.pv === PV) { k.chk = now; if (cell.s === 'todo') cell.s = 'same'; save(S); continue; }
             say(bar, `${past ? 'نقل ' + date : 'مزامنة'}: ${i} من ${cells.length}…`);
             const rows = await readList(v);
             const r = await api('madPush', { date: v('jDateVal'), period: Number(v('LectureId')), classroomId: v('ClassRoomId'), className: c.cn, teacherName: teacher, rows, past: past ? 1 : 0 });
@@ -422,7 +431,7 @@
             else {
               Object.assign(cell, { s: r.changed ? 'ok' : 'same', n: r.absent, by: r.by || '', d: r.diff || [] , m: r.changed ? 'آخر نقل ' + hm() : '' });
               if (r.changed) sent++;
-              if (!past) { done[c.href] = { ver, chk: now, s: cell.s, n: r.absent, by: cell.by }; save(S); }
+              if (!past) { done[c.href] = { ver, pv: PV, chk: now, s: cell.s, n: r.absent, by: cell.by }; save(S); }
             }
           } catch (e) { if (e instanceof Expired) throw e; errs++; Object.assign(cell, { s: 'err', m: e.message }); }
           if (view === date) drawGrid();

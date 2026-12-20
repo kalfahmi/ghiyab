@@ -122,6 +122,21 @@ function madPer_($p) {
   return str_($per);
 }
 
+/* حالة الطالب من نص صفحة العرض في مدرستي (تُرسله الأداة من 0.5.2). يُقرأ هنا أيضاً حتى يُصلح أي تغيّر في نص مدرستي من الخادم.
+ * خطأ 2026-12-20: الأداة كانت تبحث عن «غائب» فقط فوصل كل الطلاب «حاضر» ولم تعمل قاعدة الحصص الأربع. */
+function madSt_($t) {
+  $t = preg_replace('/[\x{064B}-\x{0652}\x{0640}]/u', '', str_($t));
+  if (preg_match('/تأخر|متاخر|متأخر/u', $t)) return 'L';
+  if (preg_match('/غائب|غياب|غايب|absent/iu', $t)) return (preg_match('/بعذر|مستأذن|excused/iu', $t) && !preg_match('/بدون|بلا عذر/u', $t)) ? 'AE' : 'A';
+  return 'P';
+}
+/* نصوص الحالة التي وصلت من مدرستي (للتشخيص): حتى 40 نصاً مختلفاً */
+function madTxSeen_($rows) {
+  $seen = json_decode(str_(propGet_('MAD_TX') ?: '[]'), true) ?: []; $n0 = count($seen);
+  foreach ($rows as $r) { $t = sl_(trim(str_($r['tx'] ?? '')), 0, 80); if ($t !== '' && count($seen) < 40 && !in_array($t, $seen, true)) $seen[] = $t; }
+  if (count($seen) !== $n0) propSet_('MAD_TX', json_encode($seen, JSON_UNESCAPED_UNICODE));
+}
+
 /* ---------- مدرستي => التطبيق ---------- */
 function madPush_($u, $p) {
   $date = madDate_($p); $per = madPer_($p);
@@ -135,6 +150,7 @@ function madPush_($u, $p) {
     if ($u->role !== 'admin') err_('نقل الأيام السابقة متاح لحساب مسؤول النظام فقط');
     if (strcmp($date, today_()) > 0 || strcmp($date, addDays_(today_(), -30)) < 0) err_('يمكن نقل آخر 30 يوماً فقط');
   }
+  try { madTxSeen_($rows); } catch (Throwable $e) { }
   list($k, $bm, $newClass) = madClass_($u, $p, $rows, $date, $per);
   $cur = []; foreach (read_('Periods') as $r) if ($r->date === $date && $r->classKey === $k && $r->period === $per) $cur[$r->studentId] = $r->status;
   $had = any_(read_('PeriodRounds'), function ($r) use ($date, $k, $per) { return $r->date === $date && $r->classKey === $k && $r->period === $per; });
@@ -145,7 +161,7 @@ function madPush_($u, $p) {
   foreach ($rows as $r) {
     $mid = str_($r['mid'] ?? ''); $sid = $bm[$mid] ?? null;
     if ($sid === null) { $unmatched[] = str_($r['name']); continue; }
-    $st = str_($r['st'] ?? 'P');
+    $st = truthy_($r['tx'] ?? '') ? madSt_($r['tx']) : str_($r['st'] ?? 'P');
     if (isset($dA[$sid]) && ($cur[$sid] ?? '') !== 'E') $st = 'A';
     if ($st === 'A' || $st === 'AE') { if (($cur[$sid] ?? '') === 'E') $exc[] = $sid; else $absent[] = $sid; }
     elseif ($st === 'L' || ($cur[$sid] ?? '') === 'L') $late[] = $sid;   // التأخر يُحفظ في التطبيق فقط
@@ -178,10 +194,11 @@ function madPush_($u, $p) {
     }
     if ($best && $bs >= 0.6) $who = $best;
   }
-  global $NO_LATE_AUTO; $NO_LATE_AUTO = $past;   // اليوم السابق لا يُطلق سلّم التأخر بأثر رجعي
+  /* النقل من مدرستي لا يخضع لإغلاق الرصد الساعة 2 (الرصد تم في مدرستي في وقته) */
+  global $NO_LATE_AUTO, $MAD_SYNC; $NO_LATE_AUTO = $past; $MAD_SYNC = true;   // اليوم السابق لا يُطلق سلّم التأخر بأثر رجعي
   try { $res = savePeriod_($who, $args); }
-  catch (Exception $e) { if ($who === $u) { $NO_LATE_AUTO = false; throw $e; } $who = $u; $res = savePeriod_($u, $args); }
-  $NO_LATE_AUTO = false;
+  catch (Exception $e) { if ($who === $u) { $NO_LATE_AUTO = false; $MAD_SYNC = false; throw $e; } $who = $u; try { $res = savePeriod_($u, $args); } finally { $MAD_SYNC = false; } }
+  $NO_LATE_AUTO = false; $MAD_SYNC = false;
   $tn0 = str_($p['teacherName'] ?? '');
   withLock_(function () use ($date, $per, $k, $tn0, $who, $u, $past, $absent, $late, $diff) {
     append_('MadLog', [toRow_('MadLog', (object)['at' => now_(), 'date' => $date, 'period' => $per, 'classKey' => $k, 'teacher' => $tn0, 'by' => $who->username, 'via' => $u->username, 'src' => $past ? 'past' : 'sync', 'nA' => count($absent), 'nL' => count($late), 'diff' => json_encode($diff, JSON_UNESCAPED_UNICODE)])]);

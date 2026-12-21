@@ -463,16 +463,17 @@ function madCmp_($u, $p) {
   foreach (read_('MadLog') as $r) if ($r->date === $date && $r->period === '1') $p1[$r->classKey . '|' . $r->by][] = strtotime($r->at);
   foreach (read_('PeriodRounds') as $r) if ($r->date === $date && $r->period === '1') $p1[$r->classKey . '|' . $r->by][] = strtotime($r->at);
   $fromP1 = function ($r, $by) use ($p1) { $t = strtotime(str_($r->at)); if (!$t) return false; foreach ($p1[$r->classKey . '|' . $by] ?? [] as $x) if (abs($x - $t) <= 60) return true; return false; };
-  $adm = []; $daily = [];
+  $adm = []; $daily = []; $src = ['adm' => 0, 'p1' => 0, 'fd' => 0];
   foreach (read_('Daily') as $r) {
     if ($r->date !== $date || !isset($sc[$r->classKey])) continue;
     $daily[$r->studentId] = $r;
     $by = $r->by; $conv = '';
     if ($r->status !== 'A') { if (strpos(str_($r->prev ?: ''), 'A:') !== 0) continue; $by = substr($r->prev, 2); $conv = $r->status; }
-    if ($by === FD_BY) continue;
+    if ($by === FD_BY) { $src['fd']++; continue; }
     $role = $users[$by]->role ?? '';
-    if ($role === 'teacher' || $role === '') continue;
-    if ($fromP1($r, $by)) { $daily[$r->studentId] = (object)['by' => '', 'status' => 'P1']; continue; }
+    if ($role === 'teacher' || $role === '') { $src['p1']++; continue; }
+    if ($fromP1($r, $by)) { $src['p1']++; $daily[$r->studentId] = (object)['by' => '', 'status' => 'P1']; continue; }
+    $src['adm']++;
     $adm[$r->studentId] = ['by' => sn_($users[$by]->name ?? $by), 'at' => sl_(str_($r->at ?: ''), 11, 16), 'conv' => $conv];
   }
   $out = []; $cls = [];
@@ -496,5 +497,5 @@ function madCmp_($u, $p) {
   $tot = ['adm' => 0, 'match' => 0, 'admOnly' => 0, 'madDay' => 0, 'madPer' => 0, 'nomad' => 0];
   foreach ($out as $r) { $tot[$r['cat']]++; if ($r['adm']) $tot['adm']++; }
   $tot['madCls'] = count($madCls); $tot['cls'] = count($byCls);
-  return ['ok' => true, 'date' => $date, 'today' => today_(), 'dates' => $dates, 'tot' => $tot, 'classes' => array_values($byCls), 'teachers' => array_map(function ($ps) { return array_map(function ($x) { return $x['teacher']; }, $ps); }, $madCls), 'rows' => $out];
+  return ['ok' => true, 'date' => $date, 'today' => today_(), 'dates' => $dates, 'tot' => $tot, 'classes' => array_values($byCls), 'src' => $src, 'teachers' => array_map(function ($ps) { return array_map(function ($x) { return $x['teacher']; }, $ps); }, $madCls), 'rows' => $out];
 }

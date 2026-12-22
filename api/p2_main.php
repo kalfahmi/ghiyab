@@ -729,6 +729,7 @@ function alerts_($u) {
 }
 function setPAExcuse_($u, $p) {
   if (!(isMgr_($u) || $u->role === 'staff')) err_('غير مسموح');
+  if (!isMgr_($u) || depCls_($u)) stuOf_($u, $p);
   return withLock_(function () use ($u, $p) {
     $pa = read_('PeriodAbs'); $hit = 0;
     foreach ($pa as $r) if ($r->date === ($p['date'] ?? null) && $r->classKey === ($p['classKey'] ?? null) && $r->period === str_($p['period'] ?? null) && $r->studentId === ($p['id'] ?? null)) { $r->excuse = str_($p['excuse'] ?? ''); $r->exBy = $u->username; $hit = 1; }
@@ -741,8 +742,9 @@ function setPAExcuse_($u, $p) {
 }
 function missingStudents_($u) {
   mgr_($u);
-  $out = [];
+  $out = []; $dc = depCls_($u);
   foreach (students_() as $s) {
+    if ($dc && empty($dc[$s->classKey])) continue;
     $iss = [];
     if (preg_match('/[A-Za-z]/', $s->name ?: '')) $iss[] = 'الاسم بالإنجليزية';
     if (!preg_match('/^\d{10}$/', str_($s->id ?: ''))) $iss[] = 'رقم الهوية ناقص/غير صحيح';

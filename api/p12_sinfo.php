@@ -116,24 +116,28 @@ function siIp_() {
   $ip = $_SERVER['REMOTE_ADDR'] ?? 'cli'; $b = @inet_pton($ip);
   return $b !== false && strlen($b) === 16 ? bin2hex(substr($b, 0, 8)) : $ip; // IPv6: الشبكة /64 كجهاز واحد
 }
-function siRate_($kind, $limit, $ttl, $add = true, $global = false) {
+function siRate_($kind, $limit, $ttl, $global = false) {
   $k = 'pf' . $kind . '_' . ($global ? 'all' : md5(siIp_()));
-  $n = n0_(kvGet_($k) ?? 0);
-  if ($n >= $limit) err_('محاولات كثيرة، حاول بعد ربع ساعة');
-  if ($add) kvPut_($k, str_($n + 1), $ttl);
+  if (kvInc_($k, $ttl) > $limit) { kvDec_($k); err_('محاولات كثيرة، حاول بعد ربع ساعة'); }
+  return $k;
 }
+/* تُحسب كل محاولة رقماً خاطئاً قبل البحث، ثم تُلغى إن وُجد الطالب: 8 لكل جهاز، و300 من كل الأجهزة */
+function siGuess_() {
+  $f = siRate_('F', 8, 900);
+  try { return [$f, siRate_('G', 300, 900, true)]; } catch (Exception $e) { kvDec_($f); throw $e; }
+}
+function siGuessOk_($g) { foreach ($g as $k) kvDec_($k); }
 function siOpen_() { return propGet_('pfOpen') !== '0'; }
 
 /* ---------- الصفحة العامة (بلا دخول) ---------- */
 function pfLookup_($p) {
   if (!siOpen_()) return ['closed' => 1, 'school' => settings_()['schoolName']];
-  siRate_('F', 8, 900, false); // بعد 8 أرقام خاطئة يتوقف البحث كله ربع ساعة
-  siRate_('G', 300, 900, false, true); // وسقف عام للأرقام الخاطئة من كل الأجهزة (لو زُوّر عنوان الجهاز)
-  siRate_('L', 40, 900);
   $id = siId_($p['id'] ?? '');
   if (strlen($id) !== 10) return ['error' => 'رقم الهوية يتكون من 10 أرقام'];
+  siRate_('L', 40, 900); $g = siGuess_();
   $s = siStudent_($id);
-  if (!$s) { siRate_('G', 300, 900, true, true); siRate_('F', 8, 900); return ['error' => 'لم نجد طالباً بهذا الرقم، تأكد منه أو راجع المدرسة']; }
+  if (!$s) return ['error' => 'لم نجد طالباً بهذا الرقم، تأكد منه أو راجع المدرسة'];
+  siGuessOk_($g);
   $ci = classInfo_($s->classKey);
   $out = ['name' => $s->name, 'grade' => $ci['gradeName'], 'cls' => $s->cls, 'school' => settings_()['schoolName']];
   $r = siRec_($id);
@@ -143,11 +147,11 @@ function pfLookup_($p) {
 }
 function pfSubmit_($p) {
   if (!siOpen_()) err_('التعبئة مغلقة حالياً');
-  siRate_('F', 8, 900, false); siRate_('G', 300, 900, false, true);
-  siRate_('S', 10, 900);
+  siRate_('S', 10, 900); $g = siGuess_();
   $id = siId_($p['id'] ?? '');
   $s = siStudent_($id);
-  if (!$s) { siRate_('G', 300, 900, true, true); siRate_('F', 8, 900); err_('رقم الهوية غير صحيح'); }
+  if (!$s) err_('رقم الهوية غير صحيح');
+  siGuessOk_($g);
   $old = siRec_($id);
   if ($old && $old->reopen !== '1') return ['done' => ['by' => siFillerTxt_($old), 'at' => sl_($old->at, 0, 10)]];
   $filler = (string)($p['filler'] ?? '');

@@ -6,7 +6,7 @@ function saveSig_($u, $p) {
   if ($u->role !== 'admin' && $u->role !== 'principal') err_('رفع التوقيعات لمسؤول النظام والمدير فقط');
   $k = str_($p['key'] ?? ''); $d = str_($p['data'] ?? '');
   if ($k === '') err_('المفتاح مطلوب');
-  if ($d !== '' && (!preg_match('/^data:image\/(png|jpeg);base64,/', $d) || strlen($d) > 48000)) err_('صورة غير صالحة أو كبيرة');
+  if ($d !== '' && (strlen($d) > 48000 || !preg_match('#^data:image/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}\z#', $d))) err_('صورة غير صالحة أو كبيرة');
   return withLock_(function () use ($u, $k, $d) { $rows = af_(read_('Signatures'), function ($r) use ($k) { return $r->key !== $k; }); if ($d !== '') $rows[] = (object)['key' => $k, 'data' => $d]; rewrite_('Signatures', $rows); return sigs_($u); });
 }
 function followCase_($u, $p) {

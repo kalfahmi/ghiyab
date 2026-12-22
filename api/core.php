@@ -130,6 +130,17 @@ function kvPut_($k, $v, $ttl) {
   db_()->prepare($sql)->execute([$k, (string)$v, time() + (int)$ttl]);
   if (mt_rand(1, 200) === 1) db_()->prepare('DELETE FROM g__kv WHERE exp < ?')->execute([time()]);
 }
+// عدّاد يزيد بعملية واحدة في قاعدة البيانات، فلا تتجاوزه الطلبات المتزامنة. النافذة ثابتة من أول زيادة
+function kvInc_($k, $ttl) {
+  $t = time(); $e = $t + (int)$ttl;
+  if (isSqlite_()) db_()->prepare("INSERT INTO g__kv (k, v, exp) VALUES (?, '1', ?) ON CONFLICT(k) DO UPDATE SET v = CASE WHEN exp < ? THEN '1' ELSE CAST(CAST(v AS INTEGER) + 1 AS TEXT) END, exp = CASE WHEN exp < ? THEN excluded.exp ELSE exp END")->execute([$k, $e, $t, $t]);
+  else db_()->prepare("INSERT INTO g__kv (k, v, exp) VALUES (?, '1', ?) ON DUPLICATE KEY UPDATE v = IF(exp < ?, '1', CAST(v AS UNSIGNED) + 1), exp = IF(exp < ?, VALUES(exp), exp)")->execute([$k, $e, $t, $t]);
+  return (int)kvGet_($k);
+}
+function kvDec_($k) {
+  $n = isSqlite_() ? 'INTEGER' : 'UNSIGNED';
+  db_()->prepare("UPDATE g__kv SET v = CAST(v AS $n) - 1 WHERE k = ? AND CAST(v AS $n) > 0")->execute([$k]);
+}
 function kvDel_($k) { db_()->prepare('DELETE FROM g__kv WHERE k = ?')->execute([$k]); }
 
 /* ---------- ذاكرة ملفات للجداول الكبيرة (بنسخة لكل جدول) ---------- */

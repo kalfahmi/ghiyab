@@ -224,14 +224,15 @@ function sessGet_() {
 }
 function sessOut_($r) { if (!empty($r['token'])) { sessSet_($r['token']); $r['token'] = 'c'; } return $r; }
 function login_($p) {
-  $lk = 'lf_' . sl_(str_($p['u'] ?? ''), 0, 40); $fails = n0_(kvGet_($lk) ?? 0);
-  if ($fails >= 5) return ['error' => 'تم إيقاف الدخول لهذا الحساب مؤقتاً بسبب محاولات خاطئة متكررة. حاول بعد 15 دقيقة'];
-  $ik = 'li_' . md5(siIp_()); $if = n0_(kvGet_($ik) ?? 0); // حد واسع: أجهزة المدرسة قد تخرج بعنوان واحد
-  if ($if >= LOGIN_IP_MAX) return ['error' => 'محاولات دخول خاطئة كثيرة من هذا الجهاز أو الشبكة. حاول بعد 15 دقيقة'];
+  // تُحسب المحاولة قبل فحص الرقم السري ثم تُلغى إن كان صحيحاً، حتى لا تتجاوز الطلبات المتزامنة الحد
+  $lk = 'lf_' . sl_(str_($p['u'] ?? ''), 0, 40);
+  $ik = 'li_' . md5(siIp_()); // حد واسع: أجهزة المدرسة قد تخرج بعنوان واحد
+  if (kvInc_($ik, 900) > LOGIN_IP_MAX) { kvDec_($ik); return ['error' => 'محاولات دخول خاطئة كثيرة من هذا الجهاز أو الشبكة. حاول بعد 15 دقيقة']; }
+  if (kvInc_($lk, 900) > 5) { kvDec_($lk); kvDec_($ik); return ['error' => 'تم إيقاف الدخول لهذا الحساب مؤقتاً بسبب محاولات خاطئة متكررة. حاول بعد 15 دقيقة']; }
   $u = null;
   foreach (read_('Users') as $x) if ($x->username === ($p['u'] ?? null) && $x->active !== '0') { $u = $x; break; }
-  if (!$u || !passOk_($u, str_($p['p'] ?? ''))) { kvPut_($lk, str_($fails + 1), 900); kvPut_($ik, str_($if + 1), 900); return ['error' => 'اسم المستخدم أو الرقم السري غير صحيح']; }
-  kvDel_($lk);
+  if (!$u || !passOk_($u, str_($p['p'] ?? ''))) return ['error' => 'اسم المستخدم أو الرقم السري غير صحيح'];
+  kvDel_($lk); kvDec_($ik);
   $token = uuid_();
   kvPut_('t_' . $token, $u->username, 21600);
   return ['token' => $token];

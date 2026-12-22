@@ -155,6 +155,9 @@ function listStudents_($u, $p) {
   foreach (read_('Students') as $s) if (ck_($s->grade, $s->cls) === $ck) $out[] = ['id' => $s->id, 'name' => $s->name, 'grade' => num_($s->grade), 'cls' => num_($s->cls), 'phone' => $s->phone, 'active' => $s->active !== '0'];
   return ['list' => $out];
 }
+// رقم الطالب الجديد: أرقام أو حروف إنجليزية فقط. الأرقام المسجلة من قبل تبقى كما هي
+function stuIdOk_($id) { return (bool)preg_match('/^[0-9A-Za-z_-]{1,30}\z/', $id); }
+function allStu_($u) { if (depCls_($u)) err_('استيراد الطلاب والجوالات للوكيل غير المقيد بفصول وللمدير ومسؤول النظام'); }
 function saveStudent_($u, $p) {
   if (!isMgr_($u) && $u->role !== 'staff') err_('غير مسموح');
   if ((!isMgr_($u) || depCls_($u)) && !canSee_($u, ck_($p['grade'] ?? '', $p['cls'] ?? ''))) err_('خارج صلاحيتك');
@@ -162,6 +165,7 @@ function saveStudent_($u, $p) {
   return withLock_(function () use ($u, $p) {
     $id = jsTrim_(str_($p['id']));
     $all = read_('Students'); $x = first_($all, function ($s) use ($id) { return $s->id === $id; });
+    if (!$x && !stuIdOk_($id)) err_('رقم الهوية يُكتب بالأرقام الإنجليزية فقط');
     $oid = jsTrim_(str_($p['oldId'] ?? ''));
     if (!isMgr_($u) || depCls_($u)) foreach ($all as $s) if (($s->id === $id || ($oid !== '' && $s->id === $oid)) && !canSee_($u, ck_($s->grade, $s->cls))) err_('الطالب خارج صلاحيتك');
     // تغيير رقم الهوية لطالب موجود: يُنقل سجله كله إلى الرقم الجديد بدل إنشاء طالب ثانٍ (طلب المستخدم 2026-12-19)
@@ -348,17 +352,18 @@ function normPhone_($ph) {
   return $ph;
 }
 function importStudents_($u, $p) {
-  mgr_($u);
+  mgr_($u); allStu_($u);
   $rows = ($p['rows'] ?? []) ?: [];
   if (!$rows) err_('الملف لا يحتوي طلاباً');
   return withLock_(function () use ($rows, $p) {
-    $all = read_('Students'); $byId = []; $seen = []; $added = 0; $updated = 0;
+    $all = read_('Students'); $byId = []; $seen = []; $added = 0; $updated = 0; $bad = 0;
     foreach ($all as $s) $byId[$s->id] = $s;
     foreach ($rows as $r) {
       $id = jsTrim_(str_($r['id'] ?? ''));
       if ($id === '' || !n0_($r['grade'] ?? '') || !n0_($r['cls'] ?? '')) continue;
-      $seen[$id] = 1;
       $x = $byId[$id] ?? null;
+      if (!$x && !stuIdOk_($id)) { $bad++; continue; }
+      $seen[$id] = 1;
       if (!$x) { $x = (object)['id' => $id, 'phone' => '']; $all[] = $x; $byId[$id] = $x; $added++; } else $updated++;
       if (truthy_($r['name'] ?? '')) $x->name = jsTrim_(str_($r['name']));
       $x->grade = str_(num_($r['grade'])); $x->cls = str_(num_($r['cls'])); $x->active = '1';
@@ -368,11 +373,11 @@ function importStudents_($u, $p) {
     $off = 0;
     if (truthy_($p['deactivateMissing'] ?? '')) foreach ($all as $s) if (!isset($seen[$s->id]) && isset($importedGrades[$s->grade]) && $s->active !== '0') { $s->active = '0'; $off++; }
     rewrite_('Students', $all);
-    return ['ok' => true, 'added' => $added, 'updated' => $updated, 'deactivated' => $off, 'total' => count($seen)];
+    return ['ok' => true, 'added' => $added, 'updated' => $updated, 'deactivated' => $off, 'total' => count($seen), 'bad' => $bad];
   });
 }
 function importPhones_($u, $p) {
-  mgr_($u);
+  mgr_($u); allStu_($u);
   return withLock_(function () use ($p) {
     $all = read_('Students'); $byId = []; $ok = 0;
     foreach ($all as $s) $byId[$s->id] = $s;

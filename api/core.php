@@ -42,7 +42,7 @@ $SHEETS = [
   'StudentNotes' => ['id', 'sid', 'text', 'by', 'byU', 'at'],
   'StudentInfo'  => ['id', 'at', 'filler', 'fillerOther', 'fillerName', 'fillerPhone', 'data', 'src', 'reopen', 'by', 'edBy', 'edAt'],
 ];
-const SCHEMA_V = '14';
+const SCHEMA_V = '15';
 $SHEETS['PeriodsArc'] = $SHEETS['Periods'];
 $SHEETS['DailyArc'] = $SHEETS['Daily'];
 $SHEETS['MadRawArc'] = $SHEETS['MadRaw'];

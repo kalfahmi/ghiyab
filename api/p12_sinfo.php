@@ -142,10 +142,11 @@ function pfLookup_($p) {
 }
 function pfSubmit_($p) {
   if (!siOpen_()) err_('التعبئة مغلقة حالياً');
+  siRate_('F', 8, 900, false); siRate_('G', 300, 900, false, true);
   siRate_('S', 10, 900);
   $id = siId_($p['id'] ?? '');
   $s = siStudent_($id);
-  if (!$s) err_('رقم الهوية غير صحيح');
+  if (!$s) { siRate_('G', 300, 900, true, true); siRate_('F', 8, 900); err_('رقم الهوية غير صحيح'); }
   $old = siRec_($id);
   if ($old && $old->reopen !== '1') return ['done' => ['by' => siFillerTxt_($old), 'at' => sl_($old->at, 0, 10)]];
   $filler = (string)($p['filler'] ?? '');

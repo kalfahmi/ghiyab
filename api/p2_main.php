@@ -343,7 +343,7 @@ function classDaily_($u, $p) {
   return ['date' => $date, 'classKey' => $k, 'studyDay' => canRecU_($u, $date), 'rounds' => $rounds, 'students' => $students];
 }
 function saveDaily_($u, $p) {
-  if ($u->role === 'teacher' || $u->role === 'counselor' || $u->role === 'late') err_('رصد الغياب اليومي للإداريين');
+  if ($u->role === 'teacher' || $u->role === 'counselor' || $u->role === 'late' || $u->role === 'viewer') err_('رصد الغياب اليومي للإداريين');
   $k = $p['classKey'] ?? null; $date = normDate_($p['date'] ?? '') ?: today_(); $round = str_(truthy_($p['round'] ?? '') ? $p['round'] : 1);
   if (!canRecU_($u, $date)) err_('هذا اليوم ليس يوماً دراسياً – لا يمكن رصد الغياب');
   if (recClosed_($u, $date)) err_('انتهى وقت رصد الغياب اليومي (حتى الساعة 2 ظهراً)');

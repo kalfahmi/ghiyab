@@ -342,7 +342,7 @@ function behBoard_($u, $p) {
   }
   $open = [];
   foreach (read_('Referrals') as $r) if ($r->target === 'deputy' && $r->status === 'open' && isset($sm[$r->studentId]) && isset($sc[$sm[$r->studentId]->classKey]) && !isset($open[$r->studentId])) { $o = behRefOf_($r->studentId); if ($o) $open[$r->studentId] = $o; }
-  return ['open' => (object)jsObj_($open), 'rb' => (object)jsObj_($rb), 'sco' => (object)jsObj_($sco), 'base' => SC_BASE, 'pos' => SC_POS, 'st' => $st, 'list' => $list, 'viol' => $BEH_VIOL, 'steps' => (object)$BEH_STEPS, 'pts' => (object)$BEH_PTS, 'note' => $BEH_NOTE];
+  return ['open' => (object)jsObj_($open), 'rb' => (object)jsObj_($rb), 'sco' => (object)jsObj_(array_intersect_key($sco, array_flip(array_column($st, 'id')))), 'base' => SC_BASE, 'pos' => SC_POS, 'st' => $st, 'list' => $list, 'viol' => $BEH_VIOL, 'steps' => (object)$BEH_STEPS, 'pts' => (object)$BEH_PTS, 'note' => $BEH_NOTE];
 }
 function behLog_($u, $p) {
   global $BEH_STEPS, $BEH_PTS;
@@ -453,6 +453,7 @@ function behApply_($u, $p) {
   mgr_($u);
   $vid = truthy_($p['vid'] ?? '') ? $p['vid'] : null;
   $r0 = first_(read_('Referrals'), function ($x) use ($p) { return $x->id === ($p['rid'] ?? null) && $x->status === 'open'; });
+  if ($r0 && depCls_($u)) stuOf_($u, ['id' => $r0->studentId]);
   if ($vid && $r0 && preg_match(BEH_AUTO_RE, $r0->note ?: '', $m)) $res = ['k' => (int)$m[1], 'pts' => (int)$m[2], 'pre' => 1];
   else $res = $vid ? behLog_($u, ['id' => $p['id'] ?? null, 'vid' => $vid]) : ['k' => 0, 'pts' => 0];
   withLock_(function () use ($u, $p, $vid, $res) {
@@ -503,7 +504,7 @@ function pledgeSave_($u, $p) {
   $s = stuOf_($u, $p);
   $parent = sl_(jsTrim_(str_($p['parent'] ?? '')), 0, 80); $pid = substr(preg_replace('/\D/', '', str_($p['pid'] ?? '')), 0, 12); $sig = str_($p['sig'] ?? '');
   if ($parent === '') err_('اكتب اسم ولي الأمر');
-  if (strpos($sig, 'data:image/png;base64,') !== 0 || strlen($sig) > 45000) err_('التوقيع غير صالح أو كبير الحجم');
+  if (strlen($sig) > 45000 || !preg_match('#^data:image/png;base64,[A-Za-z0-9+/]+={0,2}\z#', $sig)) err_('التوقيع غير صالح أو كبير الحجم');
   $kinds = ['pledgeA' => 1, 'pledgeL' => 1, 'pledgeB' => 1, 'stuA' => 1, 'stuL' => 1, 'stuB' => 1];
   $kind = isset($kinds[$p['kind'] ?? '']) ? $p['kind'] : 'pledgeA'; $note = sl_(str_($p['note'] ?? ''), 0, 400);
   return withLock_(function () use ($u, $s, $kind, $parent, $pid, $sig, $note) {
@@ -655,7 +656,7 @@ function backupRestore_($u, $p) {
       if (!isset($data[$s]) || !is_array($data[$s])) continue;
       rewriteOne_($s, array_map(function ($o) { return (object)$o; }, $data[$s])); $t++; $n += count($data[$s]);
     }
-    resetCache_();
+    resetCache_(); rehashAll_(); // نسخة قديمة قد تحوي hashes قبل bcrypt
     return ['tables' => $t, 'rows' => $n, 'backup' => $pre];
   });
 }

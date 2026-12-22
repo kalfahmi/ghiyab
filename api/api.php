@@ -38,7 +38,13 @@ function api($token, $action, $p) {
   resetCache_();
   try {
     $p = is_array($p) ? $p : [];
-    if (propGet_('schemaV') !== SCHEMA_V) { ensureSchema_(); propSet_('schemaV', SCHEMA_V); }
+    if (propGet_('schemaV') !== SCHEMA_V) {
+      ensureSchema_();
+      withLock_(function () { // طلب واحد فقط يرقّي؛ البقية تنتظر ثم تجد الترقية تمت
+        if (propGet_('schemaV') === SCHEMA_V) return;
+        backupAll_('before-upgrade'); rehashAll_(); propSet_('schemaV', SCHEMA_V);
+      });
+    }
     if ($action === 'loginNames') return loginNames_();
     if ($action === 'login') return login_($p);
     if ($action === 'madLogin') return madLogin_($p);
@@ -52,6 +58,7 @@ function api($token, $action, $p) {
     if (!$user) return ['error' => 'AUTH'];
     if ($action !== 'bootstrap' && $action !== 'changePassword' && empty(pwDone_()[$user->username])) return ['error' => 'يجب تغيير الرقم السري أولاً'];
     if ($user->role === 'teacher' && in_array($action, ['alerts', 'report', 'weekly', 'home', 'dash', 'heatList', 'student', 'studentRecord', 'classDaily', 'lateList', 'badges'], true)) return ['error' => 'غير مصرح لدور المعلم'];
+    if ($action === 'logout') { kvDel_('t_' . $token); return ['ok' => true]; }
     onlineTouch_($user);
     $fn = $ACTIONS[$action] ?? null;
     if (!$fn) return ['error' => 'إجراء غير معروف'];
@@ -66,7 +73,7 @@ function api($token, $action, $p) {
     return $out;
   } catch (Throwable $e) {
     if (!($e instanceof Exception) || $e instanceof PDOException || $e instanceof ErrorException) error_log('[ghiyab] ' . $action . ': ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine());
-    $msg = $e instanceof PDOException ? 'خطأ في قاعدة البيانات، حاول مرة أخرى' : $e->getMessage();
+    $msg = $e instanceof PDOException ? 'خطأ في قاعدة البيانات، حاول مرة أخرى' : (($e instanceof Error || $e instanceof ErrorException) ? 'حدث خطأ غير متوقع، حاول مرة أخرى' : $e->getMessage());
     return ['error' => $msg];
   }
 }

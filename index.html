@@ -292,6 +292,7 @@ function doLogin(ev){
     $('lp').value=''; start();
   }).catch(function(e){$('lerr').textContent=e;}).then(function(){$('lb').disabled=false;});
 }
+function setTok(t){TOKEN=t;try{localStorage.setItem('abs_token',t);}catch(e){}}
 function logout(){TOKEN=null;STATE={};try{localStorage.removeItem('abs_token');}catch(e){} $('shell').classList.add('hidden');$('login').classList.remove('hidden');initLogin();}
 function start(){
   call('bootstrap').then(function(b){
@@ -316,7 +317,7 @@ function forcePwSave(b){
   if(n!==c){toast('الرقمان غير متطابقين');return;}
   if(n===o){toast('اختر رقماً مختلفاً عن الحالي');return;}
   b.disabled=true;
-  call('changePassword',{old:o,nw:n}).then(function(){toast('تم حفظ الرقم السري الجديد');start();}).catch(function(e){fail(e);b.disabled=false;});
+  call('changePassword',{old:o,nw:n}).then(function(r){setTok(r.token);toast('تم حفظ الرقم السري الجديد');start();}).catch(function(e){fail(e);b.disabled=false;});
 }
 
 /* ---------- التنقل ---------- */
@@ -642,7 +643,7 @@ function pageAccount(){
     '<label class="f">الرقم السري الحالي<input id="po" type="password" class="inp"></label><label class="f">الرقم السري الجديد<input id="pn" type="password" class="inp"></label>'+
     '<button class="btn" onclick="chPass(this)">حفظ</button></div><div><button class="btn sec" onclick="logout()">تسجيل الخروج</button></div><div class="credit">إعداد / أ. خالد الزهراني</div>';
 }
-function chPass(b){b.disabled=true;call('changePassword',{old:$('po').value,nw:$('pn').value}).then(function(){toast('تم تغيير الرقم السري');pageAccount();}).catch(function(e){fail(e);b.disabled=false;});}
+function chPass(b){b.disabled=true;call('changePassword',{old:$('po').value,nw:$('pn').value}).then(function(r){setTok(r.token);toast('تم تغيير الرقم السري');pageAccount();}).catch(function(e){fail(e);b.disabled=false;});}
 
 /* ---------- الإدارة ---------- */
 function pageAdmin(){STATE.at=STATE.at||'users';drawAdminTabs();}
@@ -911,7 +912,7 @@ function pageSRec(id){STATE.srid=id||STATE.srid;call('studentRecord',{id:STATE.s
     (d.referrals.length?d.referrals.map(function(r,i){return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+hdb(r.date)+'</td><td>'+(r.kind==='B'?'سلوكية':r.kind==='A'?'مواظبة':r.kind==='C'?'ضعف دراسي':'—')+'</td><td>'+h(r.reason||'—')+'</td><td>'+h(r.by)+'</td><td>'+r.targetName+'</td><td>'+h(r.resp)+'</td><td>'+(r.status==='open'?'بانتظار المعالجة':h(r.note||'تمت المعالجة'))+'</td></tr>';}).join(''):'<tr><td colspan="8">لا توجد إحالات</td></tr>')+'</table>');
   html+=sec('sx','الإجراءات المتخذة','<table><tr><th>م</th><th>التاريخ</th><th>النوع</th><th style="text-align:right">الإجراء</th><th>بواسطة</th></tr>'+
     (d.actions.length?d.actions.map(function(a,i){return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+hdb(a.date)+'</td><td>'+(a.kind==='B'?'سلوكية':a.kind==='A'?'مواظبة':a.kind==='C'?'ضعف دراسي':'—')+'</td><td style="text-align:right">'+h(hjTxt(a.action))+'</td><td>'+h(a.by)+'</td></tr>';}).join(''):'<tr><td colspan="5">لا توجد إجراءات</td></tr>')+'</table>');
-  html+=sec('sp','التعهدات الموقّعة إلكترونياً','<table><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>الموقّع</th><th style="text-align:right">البيانات</th><th>التوقيع</th></tr>'+(d.pledges&&d.pledges.length?d.pledges.map(function(p,i){return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+hdb(p.date)+'</td><td>'+h(PLG_T[p.kind]||'تعهد')+'</td><td>'+(/^stu/.test(p.kind)?'الطالب: ':'ولي الأمر: ')+h(p.parent)+'</td><td style="text-align:right">'+h(p.note||'—')+'</td><td><img src="'+p.sig+'" alt="" style="max-height:40px"></td></tr>';}).join(''):'<tr><td colspan="6">لا توجد تعهدات موقّعة</td></tr>')+'</table>');
+  html+=sec('sp','التعهدات الموقّعة إلكترونياً','<table><tr><th>م</th><th>التاريخ</th><th>النوع</th><th>الموقّع</th><th style="text-align:right">البيانات</th><th>التوقيع</th></tr>'+(d.pledges&&d.pledges.length?d.pledges.map(function(p,i){return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+hdb(p.date)+'</td><td>'+h(PLG_T[p.kind]||'تعهد')+'</td><td>'+(/^stu/.test(p.kind)?'الطالب: ':'ولي الأمر: ')+h(p.parent)+'</td><td style="text-align:right">'+h(p.note||'—')+'</td><td><img src="'+h(p.sig)+'" alt="" style="max-height:40px"></td></tr>';}).join(''):'<tr><td colspan="6">لا توجد تعهدات موقّعة</td></tr>')+'</table>');
   html+=sec('sv','زيارات المدرسة المرتبطة بالطالب','<table><tr><th>م</th><th>التاريخ</th><th>الوقت</th><th>الزائر</th><th>صلة القرابة</th><th style="text-align:right">سبب الزيارة</th><th>سجّلها</th></tr>'+(d.visits&&d.visits.length?d.visits.map(function(v,i){return '<tr><td>'+(i+1)+'</td><td style="white-space:nowrap">'+hdb(v.date)+'</td><td>'+h(v.time||'—')+'</td><td>'+h(v.visitor)+'</td><td>'+h(v.rel||'—')+'</td><td style="text-align:right">'+h(v.reason||'—')+'</td><td>'+h(v.by)+'</td></tr>';}).join(''):'<tr><td colspan="7">لا توجد زيارات</td></tr>')+'</table>');
   html+=sec('sp','الاستئذان (عدد المرات: '+((d.permits||[]).length)+')','<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>وقت الاستئذان</th><th>بواسطة</th></tr>'+((d.permits||[]).length?d.permits.map(function(a,i){return '<tr><td>'+(i+1)+'</td><td>'+dayName(a.date)+'</td><td style="white-space:nowrap">'+hijri(a.date)+'</td><td>'+h(a.time||'—')+'</td><td>'+h(a.by)+'</td></tr>';}).join(''):'<tr><td colspan="5">لا يوجد استئذان</td></tr>')+'</table>');
   html+=sec('sd','التأخر عن الانصراف','<table><tr><th>م</th><th>اليوم</th><th>التاريخ</th><th>وقت الانصراف</th><th>مدة التأخر</th><th>بواسطة</th></tr>'+(d.dism&&d.dism.length?d.dism.map(function(a,i){return '<tr><td>'+(i+1)+'</td><td>'+dayName(a.date)+'</td><td style="white-space:nowrap">'+hijri(a.date)+'</td><td>'+h(a.time||'—')+'</td><td>'+(a.mins?a.mins+' دقيقة':'—')+'</td><td>'+h(a.by)+'</td></tr>';}).join(''):'<tr><td colspan="6">لا يوجد تأخر عن الانصراف</td></tr>')+'</table>');
@@ -1086,7 +1087,7 @@ function hudRead(f){
   toast('جارٍ قراءة الملف…');
   var rd=new FileReader();
   rd.onload=function(){
-    loadPdfJs().then(function(lib){return lib.getDocument({data:new Uint8Array(rd.result)}).promise;})
+    loadPdfJs().then(function(lib){return lib.getDocument({data:new Uint8Array(rd.result),isEvalSupported:false}).promise;})
     .then(function(pdf){var ps=[];for(var i=1;i<=pdf.numPages;i++)ps.push(pdf.getPage(i).then(function(pg){return pg.getTextContent();}));return Promise.all(ps);})
     .then(function(cs){
       var lines=[];
@@ -2455,7 +2456,7 @@ function plgSign(){
 }
 function pledgesCard(s){
   var L=s.pledges||[];if(!L.length)return '';
-  return '<div class="card"><h3>التعهدات الموقّعة</h3>'+L.map(function(p){return '<div style="padding:6px 0;border-bottom:1px solid #EEF2F4"><div class="row between"><span>'+hdi(p.date)+' · '+h(PLG_T[p.kind]||'تعهد')+' · '+(/^stu/.test(p.kind)?'الطالب: ':'ولي الأمر: ')+h(p.parent)+(p.pid?' ('+h(p.pid)+')':'')+'</span>'+(BOOT.user.role==='admin'?'<button class="btn sec sm" onclick="plgDel(\''+h(p.id)+'\',\''+h(s.id)+'\')">حذف</button>':'')+'</div><img src="'+p.sig+'" alt="" style="max-height:60px;background:#fff;border:1px solid #DCE4E8;border-radius:6px;margin-top:4px"><div class="muted">'+h(p.by)+'</div></div>';}).join('')+'</div>';
+  return '<div class="card"><h3>التعهدات الموقّعة</h3>'+L.map(function(p){return '<div style="padding:6px 0;border-bottom:1px solid #EEF2F4"><div class="row between"><span>'+hdi(p.date)+' · '+h(PLG_T[p.kind]||'تعهد')+' · '+(/^stu/.test(p.kind)?'الطالب: ':'ولي الأمر: ')+h(p.parent)+(p.pid?' ('+h(p.pid)+')':'')+'</span>'+(BOOT.user.role==='admin'?'<button class="btn sec sm" onclick="plgDel(\''+h(p.id)+'\',\''+h(s.id)+'\')">حذف</button>':'')+'</div><img src="'+h(p.sig)+'" alt="" style="max-height:60px;background:#fff;border:1px solid #DCE4E8;border-radius:6px;margin-top:4px"><div class="muted">'+h(p.by)+'</div></div>';}).join('')+'</div>';
 }
 function plgDel(pid,sid){if(!confirm('حذف هذا التعهد نهائياً؟'))return;call('pledgeDel',{pid:pid}).then(function(){CC={};toast('حُذف التعهد');pageStudent();}).catch(fail);}
 /* ---------- الزيارات: سجل زوّار المدرسة ---------- */
@@ -2904,7 +2905,7 @@ function pushAsk(){var st=pushState();if(st==='granted'){pushSync().catch(functi
 var _b2=buildNav;buildNav=function(){_b2();saveTok();setTimeout(pushAsk,2500);try{var q=new URLSearchParams(location.search),pq=q.get('p');if(pq){history.replaceState(null,'',location.pathname);setTimeout(function(){goPush(pq);},300);}}catch(e){}};
 window.goPush=function(pg){var l=navItems();if(pg==='wait')pg=l.indexOf('period')>=0?'period':l[0];if(pg==='referrals'&&l.indexOf('referrals')<0)pg=l.indexOf('beh')>=0?'beh':l[0];if(l.indexOf(pg)<0)pg=l[0];go(pg);if(pg==='msgs')msgPoll();};
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.go&&TOKEN&&BOOT)goPush(e.data.go);});
-var _lo=logout;logout=function(){var tk=TOKEN;try{if(pushOk()&&tk)navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(x){if(x)fetch('api/api.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'pushUnsub',p:{endpoint:x.endpoint}})});}).catch(function(){});}catch(e){}_lo();saveTok();};
+var _st=setTok;setTok=function(t){_st(t);saveTok();};var _lo=logout;logout=function(){var tk=TOKEN,sent=!tk,out=function(){if(sent)return;sent=true;fetch('api/api.php',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'logout',p:{}})}).catch(function(){});};setTimeout(out,pushOk()?2000:0);try{if(pushOk()&&tk)navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(x){if(x)return fetch('api/api.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'pushUnsub',p:{endpoint:x.endpoint}})});}).catch(function(){}).then(out);}catch(e){}_lo();saveTok();};
 setInterval(msgPoll,60000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')msgPoll();});
 })();
@@ -3250,7 +3251,7 @@ function fixSubj(s){s=String(s||'').replace(/\u0000/g,'').replace(/\s+/g,' ').tr
   return best||s.replace(/^الإجتماعية$/,'الاجتماعية');}
 window.waitImport=function(){var i=document.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=function(){if(i.files[0])waitRead(i.files[0]);};i.click();};
 function waitRead(f){toast('جارٍ قراءة الملف…');var rd=new FileReader();
-  rd.onload=function(){loadPdfJs().then(function(lib){return lib.getDocument({data:new Uint8Array(rd.result)}).promise;})
+  rd.onload=function(){loadPdfJs().then(function(lib){return lib.getDocument({data:new Uint8Array(rd.result),isEvalSupported:false}).promise;})
     .then(function(pdf){var ps=[];for(var i=1;i<=pdf.numPages;i++)ps.push(pdf.getPage(i).then(function(pg){return pg.getTextContent().then(function(c){return {c:c,w:pg.view[2],h:pg.view[3]};});}));return Promise.all(ps);})
     .then(function(pages){var r=waitParse(pages);if(!r.blocks.length){toast('لم أجد في الملف سجل انتظار بالشكل المعروف');return;}waitPreview(r);}).catch(fail);};
   rd.readAsArrayBuffer(f);}

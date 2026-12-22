@@ -185,7 +185,24 @@ function studyDays_($from, $to) {
 
 /* ---------- الأمان والدخول ---------- */
 function newSalt_() { return substr(str_replace('-', '', uuid_()), 0, 16); }
-function hash_($salt, $pass) { return base64_encode(hash('sha256', $salt . '|' . $pass, true)); }
+function hashOld_($salt, $pass) { return base64_encode(hash('sha256', $salt . '|' . $pass, true)); }
+function hash_($salt, $pass) { return password_hash(hashOld_($salt, $pass), PASSWORD_BCRYPT, ['cost' => 10]); }
+function passOk_($x, $pass) {
+  $k = hashOld_($x->salt, $pass);
+  return strncmp($x->hash, '$2y$', 4) === 0 ? password_verify($k, $x->hash) : hash_equals($x->hash, $k);
+}
+// ترقية كل الـ hashes القديمة مرة واحدة دون معرفة كلمات المرور
+function rehashAll_() {
+  withLock_(function () {
+    $all = read_('Users');
+    foreach ($all as $x) if ($x->hash !== '' && strncmp($x->hash, '$2y$', 4) !== 0) $x->hash = password_hash($x->hash, PASSWORD_BCRYPT, ['cost' => 10]);
+    rewrite_('Users', $all);
+  });
+}
+function revoke_($username) {
+  db_()->prepare("DELETE FROM g__kv WHERE SUBSTR(k, 1, 2) = 't_' AND v = ?")->execute([$username]);
+  rewrite_('MadKeys', af_(read_('MadKeys'), function ($x) use ($username) { return $x->username !== $username; }));
+}
 function loginNames_() {
   global $ROLE_NAMES;
   $out = [];
@@ -197,7 +214,7 @@ function login_($p) {
   if ($fails >= 5) return ['error' => 'تم إيقاف الدخول لهذا الحساب مؤقتاً بسبب محاولات خاطئة متكررة. حاول بعد 15 دقيقة'];
   $u = null;
   foreach (read_('Users') as $x) if ($x->username === ($p['u'] ?? null) && $x->active !== '0') { $u = $x; break; }
-  if (!$u || !hash_equals($u->hash, hash_($u->salt, str_($p['p'] ?? '')))) { kvPut_($lk, str_($fails + 1), 900); return ['error' => 'اسم المستخدم أو الرقم السري غير صحيح']; }
+  if (!$u || !passOk_($u, str_($p['p'] ?? ''))) { kvPut_($lk, str_($fails + 1), 900); return ['error' => 'اسم المستخدم أو الرقم السري غير صحيح']; }
   kvDel_($lk);
   $token = uuid_();
   kvPut_('t_' . $token, $u->username, 21600);
@@ -222,8 +239,9 @@ function pwMark_($username, $done) {
   propSet_('PW_DONE', json_encode((object)$m, JSON_UNESCAPED_UNICODE));
 }
 function changePassword_($u, $p) {
-  if (hash_($u->salt, str_($p['old'] ?? '')) !== $u->hash) return ['error' => 'الرقم السري الحالي غير صحيح'];
+  if (!passOk_($u, str_($p['old'] ?? ''))) return ['error' => 'الرقم السري الحالي غير صحيح'];
   if (mb_strlen(str_($p['nw'] ?? '')) < 6) return ['error' => 'الرقم السري الجديد قصير (6 أحرف على الأقل)'];
+  if (in_array(str_($p['nw']), ['123456', '1234567', '12345678', '654321', '111111', '000000', '123123'], true)) return ['error' => 'الرقم السري سهل التخمين، اختر غيره'];
   if (str_($p['nw']) === str_($p['old'] ?? '')) return ['error' => 'اختر رقماً سرياً مختلفاً عن الحالي'];
   return withLock_(function () use ($u, $p) {
     $all = read_('Users');
@@ -231,7 +249,9 @@ function changePassword_($u, $p) {
     unset($x);
     rewrite_('Users', $all);
     pwMark_($u->username, true);
-    return ['ok' => true];
+    revoke_($u->username);
+    $token = uuid_(); kvPut_('t_' . $token, $u->username, 21600);
+    return ['ok' => true, 'token' => $token];
   });
 }
 

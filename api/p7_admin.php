@@ -132,7 +132,7 @@ function saveUser_($u, $p) {
     foreach (['fullName', 'nid', 'mobile', 'rank', 'spec', 'job', 'jobNo', 'degree', 'email'] as $k) if (isset($p[$k])) $x->$k = jsTrim_(str_($p[$k]));
     if ($isLab) $x->job = LAB_JOB; elseif (($x->job ?? '') === LAB_JOB) $x->job = '';
     if (isset($p['noWait'])) $x->noWait = truthy_($p['noWait']) ? '1' : '';
-    if (truthy_($p['password'] ?? '')) { $x->salt = newSalt_(); $x->hash = hash_($x->salt, str_($p['password'])); pwMark_($x->username, false); }
+    if (truthy_($p['password'] ?? '')) { $x->salt = newSalt_(); $x->hash = hash_($x->salt, str_($p['password'])); pwMark_($x->username, false); revoke_($x->username); }
     rewrite_('Users', $all);
     return ['ok' => true, 'list' => listUsers_()];
   });
@@ -156,13 +156,14 @@ function listStudents_($u, $p) {
   return ['list' => $out];
 }
 function saveStudent_($u, $p) {
-  if ($u->role === 'teacher') err_('غير مسموح');
+  if (!isMgr_($u) && $u->role !== 'staff') err_('غير مسموح');
   if ((!isMgr_($u) || depCls_($u)) && !canSee_($u, ck_($p['grade'] ?? '', $p['cls'] ?? ''))) err_('خارج صلاحيتك');
   if (!truthy_($p['id'] ?? '') || !truthy_($p['name'] ?? '') || !n0_($p['grade'] ?? '') || !n0_($p['cls'] ?? '')) err_('أكمل الهوية والاسم والصف والفصل');
-  return withLock_(function () use ($p) {
+  return withLock_(function () use ($u, $p) {
     $id = jsTrim_(str_($p['id']));
     $all = read_('Students'); $x = first_($all, function ($s) use ($id) { return $s->id === $id; });
     $oid = jsTrim_(str_($p['oldId'] ?? ''));
+    if (!isMgr_($u) || depCls_($u)) foreach ($all as $s) if (($s->id === $id || ($oid !== '' && $s->id === $oid)) && !canSee_($u, ck_($s->grade, $s->cls))) err_('الطالب خارج صلاحيتك');
     // تغيير رقم الهوية لطالب موجود: يُنقل سجله كله إلى الرقم الجديد بدل إنشاء طالب ثانٍ (طلب المستخدم 2026-12-19)
     if ($oid !== '' && $oid !== $id) {
       $o = first_($all, function ($s) use ($oid) { return $s->id === $oid; });
@@ -209,7 +210,7 @@ function moveStudent_($id, $classKey) {
 }
 function transferStudent_($u, $p) {
   mgr_($u);
-  $id = str_($p['id'] ?? '');
+  $id = str_($p['id'] ?? ''); if (depCls_($u)) stuOf_($u, ['id' => $id]);
   if (truthy_($p['out'] ?? '')) {
     return withLock_(function () use ($u, $id) {
       $all = read_('Students'); $x = first_($all, function ($st) use ($id) { return $st->id === $id; });
@@ -441,7 +442,7 @@ function weakPw_($u, $p) {
   $done = pwDone_(); $out = [];
   foreach (sortUsers_(read_('Users')) as $x) {
     if ($x->active === '0') continue;
-    $def = hash_equals((string)$x->hash, hash_($x->salt, '123456'));
+    $def = passOk_($x, '123456');
     if (!$def && !empty($done[$x->username])) continue;
     $out[] = ['name' => $x->name, 'roleName' => roleName_($x), 'def' => $def];
   }

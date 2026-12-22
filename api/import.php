@@ -90,7 +90,7 @@ function importWorkbook_($book) {
     }
     // من غيّر رقمه السري سابقاً لا يُطلب منه التغيير مجدداً (من بقي على 123456 يُطلب منه)
     $done = [];
-    foreach (read_('Users') as $u) if ($u->hash !== '' && !hash_equals($u->hash, hash_($u->salt, '123456'))) $done[$u->username] = 1;
+    foreach (read_('Users') as $u) if ($u->hash !== '' && !passOk_($u, '123456')) $done[$u->username] = 1;
     propSet_('PW_DONE', json_encode((object)$done, JSON_UNESCAPED_UNICODE));
     propSet_('SS_ID', 'mysql');
     propSet_('BF_P1', '1');

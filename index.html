@@ -1227,8 +1227,8 @@ function homeRibbon(d,x){
   var P=x.periods,cur=P.cur;
   return '<div class="zh-rib">'+P.list.map(function(q){
     var cls='up',tx='قادمة',tm=q.start;
-    if(q.p===cur){cls='nw';tm=q.start+' · الآن';tx=q.total?(q.done+' من '+q.total+' رُصدت'):'جارية';}
-    else if(q.p<cur){
+    if(q.p===cur&&P.live!==false){cls='nw';tm=q.start+' · الآن';tx=q.total?(q.done+' من '+q.total+' رُصدت'):'جارية';}
+    else if(q.p<cur||(q.p===cur&&P.live===false)){
       if(q.missing>0){cls='ms';tx=q.missing===1?('فصل '+h(q.miss[0]||'')+' لم يُرصد'):(q.missing+' فصول لم تُرصد');}
       else if(q.total&&q.done===q.total){cls='dn';tx='رُصدت · '+q.abs+' غائباً';}
       else tx='—';

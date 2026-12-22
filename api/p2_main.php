@@ -74,7 +74,9 @@ function dash_($u, $p) {
         $miss = af_($es, function ($e) { return !$e['done'] && $e['due']; });
         $pl[] = ['p' => $i, 'start' => hm2_($ps), 'total' => count($es), 'done' => cnt_($es, function ($e) { return $e['done']; }), 'missing' => count($miss), 'miss' => array_map(function ($e) { return $e['label']; }, array_slice($miss, 0, 2)), 'noT' => cnt_($es, function ($e) { return !empty($e['absentNoSub']); }), 'abs' => $abP[(string)$i] ?? 0];
       }
-      $periods = ['n' => $np, 'cur' => $cur, 'list' => $pl];
+      // هل الحصة الحالية ما زالت جارية؟ بعد نهاية آخر حصة لا تُعرض «الآن» (طلب المستخدم 2026-12-22)
+      $ce = $cur ? periodEnd_($date, $cur) : null;
+      $periods = ['n' => $np, 'cur' => $cur, 'live' => $cur && !($ce !== null && $nm !== null && $nm >= $ce), 'list' => $pl];
       $tAbs = [];
       foreach (teachersDay_($u, [])['teachers'] as $t) if (truthy_($t['saved'])) $tAbs[] = ['name' => $t['name'], 'st' => $t['saved'], 'time' => $t['time'], 'periods' => array_map(function ($q) { return ['p' => $q['period'], 'label' => $q['label'], 'sub' => $q['subName']]; }, $t['periods'])];
     } catch (Throwable $e) { $periods = null; $tAbs = null; }

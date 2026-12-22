@@ -209,12 +209,28 @@ function loginNames_() {
   foreach (sortUsers_(read_('Users')) as $u) if ($u->active !== '0') $out[] = ['u' => $u->username, 'name' => $u->name, 'role' => roleName_($u)];
   return $out;
 }
+const LOGIN_IP_MAX = 60;
+/* الجلسة في cookie لا يقرؤها JavaScript؛ المتصفح يرسل 'c' بدل الـ token */
+function sessHttps_() { return ($_SERVER['HTTPS'] ?? '') === 'on' || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'; }
+function sessName_() { return sessHttps_() ? '__Secure-ghiyab' : 'ghiyab_s'; }
+function sessSet_($token) {
+  if (php_sapi_name() === 'cli') return;
+  setcookie(sessName_(), $token, ['expires' => $token === '' ? 1 : time() + 30 * 86400, 'path' => rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/', 'secure' => sessHttps_(), 'httponly' => true, 'samesite' => 'Strict']);
+}
+function sessGet_() {
+  $o = $_SERVER['HTTP_ORIGIN'] ?? ''; $h = strtolower(preg_replace('/:\d+$/', '', $_SERVER['HTTP_HOST'] ?? ''));
+  if ($o !== '' && strtolower((string)parse_url($o, PHP_URL_HOST)) !== $h) return ''; // طلب من موقع آخر
+  $c = $_COOKIE[sessName_()] ?? ''; return is_string($c) ? $c : '';
+}
+function sessOut_($r) { if (!empty($r['token'])) { sessSet_($r['token']); $r['token'] = 'c'; } return $r; }
 function login_($p) {
   $lk = 'lf_' . sl_(str_($p['u'] ?? ''), 0, 40); $fails = n0_(kvGet_($lk) ?? 0);
   if ($fails >= 5) return ['error' => 'تم إيقاف الدخول لهذا الحساب مؤقتاً بسبب محاولات خاطئة متكررة. حاول بعد 15 دقيقة'];
+  $ik = 'li_' . md5(siIp_()); $if = n0_(kvGet_($ik) ?? 0); // حد واسع: أجهزة المدرسة قد تخرج بعنوان واحد
+  if ($if >= LOGIN_IP_MAX) return ['error' => 'محاولات دخول خاطئة كثيرة من هذا الجهاز أو الشبكة. حاول بعد 15 دقيقة'];
   $u = null;
   foreach (read_('Users') as $x) if ($x->username === ($p['u'] ?? null) && $x->active !== '0') { $u = $x; break; }
-  if (!$u || !passOk_($u, str_($p['p'] ?? ''))) { kvPut_($lk, str_($fails + 1), 900); return ['error' => 'اسم المستخدم أو الرقم السري غير صحيح']; }
+  if (!$u || !passOk_($u, str_($p['p'] ?? ''))) { kvPut_($lk, str_($fails + 1), 900); kvPut_($ik, str_($if + 1), 900); return ['error' => 'اسم المستخدم أو الرقم السري غير صحيح']; }
   kvDel_($lk);
   $token = uuid_();
   kvPut_('t_' . $token, $u->username, 21600);

@@ -112,8 +112,9 @@ function siFillerTxt_($r) { $w = $r->filler === 'أخرى' && $r->fillerOther !=
 
 /* حماية الصفحة العامة من تخمين أرقام الهوية */
 function siIp_() {
-  $x = ($_SERVER['REMOTE_ADDR'] ?? 'cli') . '|' . trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')[0]);
-  return substr($x, 0, 120);
+  // Hostinger يضع عنوان الزائر الحقيقي في REMOTE_ADDR؛ أما X-Forwarded-For فيستطيع الزائر كتابة أوله
+  $ip = $_SERVER['REMOTE_ADDR'] ?? 'cli'; $b = @inet_pton($ip);
+  return $b !== false && strlen($b) === 16 ? bin2hex(substr($b, 0, 8)) : $ip; // IPv6: الشبكة /64 كجهاز واحد
 }
 function siRate_($kind, $limit, $ttl, $add = true, $global = false) {
   $k = 'pf' . $kind . '_' . ($global ? 'all' : md5(siIp_()));
@@ -351,6 +352,24 @@ function siFilesDir_() {
   if (!is_file($d . '/.htaccess')) @file_put_contents($d . '/.htaccess', "Require all denied\n");
   return $d;
 }
+// يعيد كتابة الصورة من جديد: يحذف EXIF (ومنه موقع التصوير) وأي محتوى ملحق بها
+function siImg_($raw, $mime) {
+  if (!function_exists('imagecreatefromstring')) return $raw;
+  $i = @getimagesizefromstring($raw);
+  if (!$i || $i[0] * $i[1] > 60000000) err_('الصورة غير صالحة أو أبعادها كبيرة جداً');
+  $im = @imagecreatefromstring($raw); if (!$im) err_('الصورة غير صالحة');
+  if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+    $m = fopen('php://memory', 'r+b'); fwrite($m, $raw); rewind($m); $x = @exif_read_data($m); fclose($m);
+    $a = [3 => 180, 6 => -90, 8 => 90][(int)($x['Orientation'] ?? 1)] ?? 0;
+    if ($a) { $r = imagerotate($im, $a, 0); if ($r) $im = $r; }
+  }
+  ob_start();
+  if ($mime === 'image/jpeg') $ok = imagejpeg($im, null, 88);
+  else { imagepalettetotruecolor($im); imagealphablending($im, false); imagesavealpha($im, true); $ok = $mime === 'image/png' ? imagepng($im) : imagewebp($im, null, 88); }
+  $out = ob_get_clean();
+  if (!$ok || $out === '') err_('تعذّرت معالجة الصورة');
+  return $out;
+}
 function siFileIn_($f) {
   if (!is_array($f) || !is_string($f['data'] ?? null)) return null;
   $raw = base64_decode(preg_replace('/^data:[^,]*,/', '', $f['data']), true);
@@ -362,6 +381,7 @@ function siFileIn_($f) {
   elseif (strncmp($sig, "\x89PNG", 4) === 0) $mime = 'image/png';
   elseif (substr($raw, 0, 4) === 'RIFF' && substr($raw, 8, 4) === 'WEBP') $mime = 'image/webp';
   if (!$mime) err_('الملف المرفق يجب أن يكون صورة أو PDF');
+  if ($mime !== 'application/pdf') $raw = siImg_($raw, $mime);
   return ['raw' => $raw, 'mime' => $mime, 'name' => siClean_($f['name'] ?? 'ملف', 120)];
 }
 function siFileSave_($sid, $kind, $up, $by) {

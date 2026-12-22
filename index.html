@@ -234,7 +234,7 @@ function call0(action,payload){return new Promise(function(res,rej){
     fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:TOKEN,action:action,p:payload||{}}),cache:'no-store',credentials:'same-origin'})
     .then(function(x){if(!x.ok)throw new Error('HTTP '+x.status);return x.json();})
     .then(function(r){
-      if(r&&r.error){ if(r.error==='AUTH'){logout();rej('انتهت الجلسة، سجّل الدخول مرة أخرى');return;} rej(r.error);} else res(r);
+      if(r&&r.error){ if(r.error==='AUTH'){TOKEN=null;logout();rej('انتهت الجلسة، سجّل الدخول مرة أخرى');return;} rej(r.error);} else res(r);
     })
     .catch(function(e){ rej(navigator.onLine===false?'لا يوجد اتصال بالإنترنت':'تعذّر الاتصال بالخادم، حاول مرة أخرى'); });
   })();
@@ -287,7 +287,7 @@ function initLogin(){
 }
 function doLogin(ev){
   ev.preventDefault(); $('lb').disabled=true; $('lerr').textContent='';
-  call('login',{u:$('lu').value,p:$('lp').value}).then(function(r){
+  (window.LO_P||Promise.resolve()).then(function(){return call('login',{u:$('lu').value,p:$('lp').value});}).then(function(r){
     TOKEN=r.token; try{localStorage.setItem('abs_token',TOKEN);localStorage.setItem('abs_user',$('lu').value);}catch(e){}
     $('lp').value=''; start();
   }).catch(function(e){$('lerr').textContent=e;}).then(function(){$('lb').disabled=false;});
@@ -296,6 +296,7 @@ function setTok(t){TOKEN=t;try{localStorage.setItem('abs_token',t);}catch(e){}}
 function logout(){TOKEN=null;STATE={};try{localStorage.removeItem('abs_token');}catch(e){} $('shell').classList.add('hidden');$('login').classList.remove('hidden');initLogin();}
 function start(){
   call('bootstrap').then(function(b){
+    if(b.tok)setTok(b.tok);
     BOOT=b; $('login').classList.add('hidden'); $('shell').classList.remove('hidden');
     STATE={};
     $('tuser').innerHTML='<div class="welcome">مرحباً بك، '+h(b.user.name)+'<small>'+h(b.user.roleName)+'</small></div>';
@@ -693,7 +694,7 @@ function editSt(i){var s=STATE.sl[i];$('si').value=s.id;$('sn').value=s.name;$('
 function saveSt(b){b.disabled=true;call('saveStudent',{id:$('si').value,name:$('sn').value,grade:$('sg').value,cls:$('sc').value,phone:$('sp').value,active:$('sa').checked}).then(function(){toast('تم حفظ الطالب');refreshBoot();}).catch(function(e){fail(e);b.disabled=false;});}
 function refreshBoot(){call('bootstrap').then(function(b){BOOT=b;drawAdminTabs();});}
 
-function loadXLSX(){return new Promise(function(res,rej){if(window.XLSX)return res();var s=document.createElement('script');s.src='https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';s.onload=res;s.onerror=function(){rej('تعذّر تحميل قارئ ملفات Excel – تحقق من الإنترنت');};document.head.appendChild(s);});}
+function loadXLSX(){return new Promise(function(res,rej){if(window.XLSX)return res();var s=document.createElement('script');s.src='vendor/xlsx-0.20.3.min.js';s.onload=res;s.onerror=function(){rej('تعذّر تحميل قارئ ملفات Excel – تحقق من الإنترنت');};document.head.appendChild(s);});}
 function readWB(file){return loadXLSX().then(function(){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){try{res(XLSX.read(new Uint8Array(r.result),{type:'array'}));}catch(e){rej('تعذّرت قراءة الملف');}};r.readAsArrayBuffer(file);});});}
 function cellsOf(ws){var R=XLSX.utils.decode_range(ws['!ref']||'A1');return {R:R,c:function(r,c){var v=ws[XLSX.utils.encode_cell({r:r,c:c})];return v?String(v.w!=null?v.w:v.v).trim():'';}};}
 var GRADE_MAP={'الأول':1,'الاول':1,'الثاني':2,'الثالث':3,'الرابع':4,'الخامس':5,'السادس':6};
@@ -1081,7 +1082,7 @@ function sigEdu(S){return '<div class="sig"><div><b>'+h(S.eduDeputyTitle||'وك�
 
 /* ---------- استيراد حضور المعلمين من «حضوري» (PDF) ---------- */
 function hudImport(){var i=document.createElement('input');i.type='file';i.accept='application/pdf,.pdf';i.onchange=function(){if(i.files[0])hudRead(i.files[0]);};i.click();}
-function loadPdfJs(){return new Promise(function(ok,no){if(window.pdfjsLib)return ok(window.pdfjsLib);var b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/',s=document.createElement('script');s.src=b+'pdf.min.js';s.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=b+'pdf.worker.min.js';ok(window.pdfjsLib);};s.onerror=function(){no(new Error('تعذّر تحميل قارئ ملفات PDF – تحقق من الاتصال بالإنترنت'));};document.head.appendChild(s);});}
+function loadPdfJs(){return new Promise(function(ok,no){if(window.pdfjsLib)return ok(window.pdfjsLib);var b='vendor/',s=document.createElement('script');s.src=b+'pdf-3.11.174.min.js';s.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=b+'pdf.worker-3.11.174.min.js';ok(window.pdfjsLib);};s.onerror=function(){no(new Error('تعذّر تحميل قارئ ملفات PDF – تحقق من الاتصال بالإنترنت'));};document.head.appendChild(s);});}
 function arDig(s){return String(s).replace(/[٠-٩]/g,function(c){return c.charCodeAt(0)-1632;}).replace(/[۰-۹]/g,function(c){return c.charCodeAt(0)-1776;});}
 function hudRead(f){
   toast('جارٍ قراءة الملف…');
@@ -1576,7 +1577,7 @@ var _tf=drawTForm;drawTForm=function(d){_tf(d);var S=d.settings,t=d.t,msg;
 var _sm=drawSummon;drawSummon=function(s,date,time,reason){_sm(s,date,time,reason);STATE.pdfCtx={sheet:$('view').querySelector('.sheet'),phone:s.phone,msg:'خطاب استدعاء ولي أمر الطالب: '+s.name+' – '+BOOT.settings.schoolName,name:'خطاب استدعاء - '+s.name};};
 
 /* ---------- إرسال التقارير والنماذج PDF ---------- */
-function loadH2P(){return new Promise(function(ok,no){if(window.html2pdf)return ok();var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=function(){ok();};s.onerror=function(){no(new Error('تعذّر تحميل أداة PDF – تحقق من الاتصال'));};document.head.appendChild(s);});}
+function loadH2P(){return new Promise(function(ok,no){if(window.html2pdf)return ok();var s=document.createElement('script');s.src='vendor/html2pdf-0.14.0.min.js';s.onload=function(){ok();};s.onerror=function(){no(new Error('تعذّر تحميل أداة PDF – تحقق من الاتصال'));};document.head.appendChild(s);});}
 function sharePdf(b){
   var el=$('view').querySelector('.sheet');if(!el)return;
   var c=(STATE.pdfCtx&&STATE.pdfCtx.sheet===el)?STATE.pdfCtx:{};
@@ -2912,7 +2913,10 @@ function pushAsk(){var st=pushState();if(st==='granted'){pushSync().catch(functi
 var _b2=buildNav;buildNav=function(){_b2();saveTok();setTimeout(pushAsk,2500);try{var q=new URLSearchParams(location.search),pq=q.get('p');if(pq){history.replaceState(null,'',location.pathname);setTimeout(function(){goPush(pq);},300);}}catch(e){}};
 window.goPush=function(pg){var l=navItems();if(pg==='wait')pg=l.indexOf('period')>=0?'period':l[0];if(pg==='referrals'&&l.indexOf('referrals')<0)pg=l.indexOf('beh')>=0?'beh':l[0];if(l.indexOf(pg)<0)pg=l[0];go(pg);if(pg==='msgs')msgPoll();};
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.go&&TOKEN&&BOOT)goPush(e.data.go);});
-var _st=setTok;setTok=function(t){_st(t);saveTok();};var _lo=logout;logout=function(){var tk=TOKEN,sent=!tk,out=function(){if(sent)return;sent=true;fetch('api/api.php',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'logout',p:{}})}).catch(function(){});};setTimeout(out,pushOk()?2000:0);try{if(pushOk()&&tk)navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(x){if(x)return fetch('api/api.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:'pushUnsub',p:{endpoint:x.endpoint}})});}).catch(function(){}).then(out);}catch(e){}_lo();saveTok();};
+var _st=setTok;setTok=function(t){_st(t);saveTok();};var _lo=logout;logout=function(){var tk=TOKEN,P=function(a,p){return fetch('api/api.php',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tk,action:a,p:p})});};
+  if(tk){var un=pushOk()?navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription();}).then(function(x){if(x)return P('pushUnsub',{endpoint:x.endpoint});}).catch(function(){}):Promise.resolve();
+    window.LO_P=Promise.race([un,new Promise(function(r){setTimeout(r,1500);})]).then(function(){return P('logout',{});}).catch(function(){});}
+  _lo();saveTok();};
 setInterval(msgPoll,60000);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')msgPoll();});
 })();

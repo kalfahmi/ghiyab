@@ -178,13 +178,20 @@ function dash2_($u, $p) {
 /* ---------- الزيارات ---------- */
 function visitAcc_($u) { if ($u->role === 'teacher' || $u->role === 'viewer') err_('تسجيل الزيارات للإداريين'); }
 function byAtDesc_($a, $b) { return strcmp($a->at, $b->at) < 0 ? 1 : (strcmp($a->at, $b->at) > 0 ? -1 : 0); }
+// مرجع للطالب بدل رقم الهوية في قوائم الاختيار التي تظهر لكل الأدوار
+function stuRef_($id) {
+  static $k = null;
+  if ($k === null) { $k = propGet_('refKey'); if (!$k) { $k = bin2hex(random_bytes(16)); propSet_('refKey', $k); } }
+  return 'r' . substr(hash_hmac('sha256', (string)$id, $k), 0, 20);
+}
+function isStu_($s, $v) { return is_string($v) && ($s->id === $v || stuRef_($s->id) === $v); }
 function visits_($u, $p) {
   visitAcc_($u);
   $names = userNames_(); $td = today_();
   $l = af_(read_('Visits'), function ($r) use ($td) { return $r->date === $td; });
   ssort_($l, 'byAtDesc_');
-  $list = array_map(function ($r) use ($names) { return ['id' => $r->id, 'date' => $r->date, 'time' => $r->time, 'visitor' => $r->visitor, 'reason' => $r->reason, 'studentId' => $r->studentId, 'studentName' => $r->studentName, 'classLabel' => $r->classLabel, 'rel' => truthy_($r->rel) ? $r->rel : '', 'byName' => ($names[$r->by] ?? '') ?: $r->by]; }, array_slice($l, 0, 60));
-  $students = array_map(function ($s) { return ['id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label']]; }, students_());
+  $list = array_map(function ($r) use ($names) { return ['id' => $r->id, 'date' => $r->date, 'time' => $r->time, 'visitor' => $r->visitor, 'reason' => $r->reason, 'studentName' => $r->studentName, 'classLabel' => $r->classLabel, 'rel' => truthy_($r->rel) ? $r->rel : '', 'byName' => ($names[$r->by] ?? '') ?: $r->by]; }, array_slice($l, 0, 60));
+  $students = array_map(function ($s) { return ['id' => stuRef_($s->id), 'name' => $s->name, 'label' => classInfo_($s->classKey)['label']]; }, students_());
   return ['today' => today_(), 'list' => $list, 'students' => $students];
 }
 function visitSave_($u, $p) {
@@ -194,7 +201,7 @@ function visitSave_($u, $p) {
   if ($v === '') err_('اكتب اسم الزائر');
   if ($r === '') err_('اكتب سبب الزيارة');
   if (truthy_($p['studentId'] ?? '')) {
-    $s = first_(students_(), function ($x) use ($p) { return $x->id === $p['studentId']; });
+    $s = first_(students_(), function ($x) use ($p) { return isStu_($x, $p['studentId']); });
     if (!$s) err_('الطالب غير موجود');
   }
   $rel = sl_(jsTrim_(str_($p['rel'] ?? '')), 0, 40);
@@ -240,12 +247,12 @@ function dism_($u, $p) {
   ssort_($l, 'byAtDesc_');
   $list = array_map(function ($r) use ($names) { return ['id' => $r->id, 'date' => $r->date, 'time' => $r->time, 'studentName' => $r->studentName, 'classLabel' => $r->classLabel, 'note' => $r->note, 'byName' => ($names[$r->by] ?? '') ?: $r->by, 'role' => $r->role, 'mins' => n0_($r->mins)]; }, array_slice($l, 0, 60));
   $lm = dismLimit_(today_());
-  return ['studyDay' => isStudyDay_(today_()), 'lim' => $lm === null ? '' : mm_($lm), 'now' => sl_(now_(), 11, 16), 'list' => $list, 'students' => array_map(function ($s) { return ['id' => $s->id, 'name' => $s->name, 'label' => classInfo_($s->classKey)['label']]; }, dismStu_($u))];
+  return ['studyDay' => isStudyDay_(today_()), 'lim' => $lm === null ? '' : mm_($lm), 'now' => sl_(now_(), 11, 16), 'list' => $list, 'students' => array_map(function ($s) { return ['id' => stuRef_($s->id), 'name' => $s->name, 'label' => classInfo_($s->classKey)['label']]; }, dismStu_($u))];
 }
 function dismSave_($u, $p) {
   global $ROLE_NAMES;
   dismAcc_($u);
-  $s = first_(dismStu_($u), function ($x) use ($p) { return $x->id === ($p['studentId'] ?? null); }); $tm = jsTrim_(str_($p['time'] ?? ''));
+  $s = first_(dismStu_($u), function ($x) use ($p) { return isStu_($x, $p['studentId'] ?? null); }); $tm = jsTrim_(str_($p['time'] ?? ''));
   if (!$s) err_('اختر الطالب');
   if (!isStudyDay_(today_())) err_('اليوم ليس يوماً دراسياً');
   if (hm_($tm) === null) err_('اكتب وقت الانصراف');

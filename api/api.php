@@ -46,7 +46,8 @@ function api($token, $action, $p) {
       });
     }
     if ($action === 'loginNames') return loginNames_();
-    if ($action === 'login') return login_($p);
+    if ($action === 'login') return sessOut_(login_($p));
+    if ($token === 'c') $token = sessGet_();
     if ($action === 'madLogin') return madLogin_($p);
     // صفحة ولي الأمر العامة (بيانات الطالب) بلا دخول
     if ($action === 'pfLookup') return pfLookup_($p);
@@ -58,7 +59,7 @@ function api($token, $action, $p) {
     if (!$user) return ['error' => 'AUTH'];
     if ($action !== 'bootstrap' && $action !== 'changePassword' && empty(pwDone_()[$user->username])) return ['error' => 'يجب تغيير الرقم السري أولاً'];
     if ($user->role === 'teacher' && in_array($action, ['alerts', 'report', 'weekly', 'home', 'dash', 'heatList', 'student', 'studentRecord', 'classDaily', 'lateList', 'badges'], true)) return ['error' => 'غير مصرح لدور المعلم'];
-    if ($action === 'logout') { kvDel_('t_' . $token); return ['ok' => true]; }
+    if ($action === 'logout') { kvDel_('t_' . $token); sessSet_(''); return ['ok' => true]; }
     onlineTouch_($user);
     $fn = $ACTIONS[$action] ?? null;
     if (!$fn) return ['error' => 'إجراء غير معروف'];
@@ -68,6 +69,8 @@ function api($token, $action, $p) {
     $sweep();
     $snap = null; if (!in_array($action, ['backupRestore', 'wipeData'], true)) try { $snap = pushSnap_(); } catch (Throwable $e) {}
     $out = $fn($user, $p);
+    if ($action === 'changePassword') $out = sessOut_($out);
+    if ($action === 'bootstrap' && !$isKey && $token !== sessGet_()) { sessSet_($token); $out['tok'] = 'c'; } // جلسة قديمة في localStorage تنتقل إلى cookie
     if (in_array($action, ['quickRef', 'addAction', 'behViol'], true)) $sweep();
     if ($snap) { try { pushDiff_($snap); } catch (Throwable $e) { error_log('[ghiyab] pushDiff: ' . $e->getMessage()); } }
     return $out;

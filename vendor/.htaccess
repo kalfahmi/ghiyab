@@ -1,0 +1,4 @@
+# أسماء الملفات تحمل رقم الإصدار، فتُخزَّن طويلاً
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>

@@ -1,2 +1,4 @@
 api/config.local.php
 api/_cache/
+api/_backup/
+.env

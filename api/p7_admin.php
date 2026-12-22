@@ -448,6 +448,24 @@ function weakPw_($u, $p) {
   }
   return ['list' => $out, 'total' => count(af_(read_('Users'), function ($x) { return $x->active !== '0'; }))];
 }
+// رقم مؤقت عشوائي لكل حساب على 123456 (أو لكل من لم يغيّر رقمه عند all)؛ تُعرض الأرقام مرة واحدة ولا تُحفظ إلا كـ hash (طلب المستخدم 2026-12-22)
+function weakPwReset_($u, $p) {
+  if ($u->role !== 'admin') err_('لمسؤول النظام فقط');
+  $all = truthy_($p['all'] ?? '');
+  return withLock_(function () use ($u, $all) {
+    $done = pwDone_(); $users = read_('Users'); $out = [];
+    foreach (sortUsers_($users) as $x) {
+      if ($x->active === '0' || $x->username === $u->username) continue;
+      if (!passOk_($x, '123456') && !($all && empty($done[$x->username]))) continue;
+      $n = (string)random_int(10000000, 99999999);
+      $out[$x->username] = ['name' => $x->name, 'roleName' => roleName_($x), 'pw' => $n];
+    }
+    foreach ($users as $x) if (isset($out[$x->username])) { $x->salt = newSalt_(); $x->hash = hash_($x->salt, $out[$x->username]['pw']); }
+    if ($out) rewrite_('Users', $users);
+    foreach (array_keys($out) as $n) { pwMark_($n, false); revoke_($n); }
+    return ['list' => array_values($out)];
+  });
+}
 
 /* المعلمون المتاحون للانتظار: معلمو الوكيل الذين لم يأخذوا انتظاراً، الأقل حصصاً أولاً.
    إذا لم يبقَ منهم أحد: بقية معلمي المدرسة (x=2) ثم من أخذ انتظاراً اليوم (x=1)، والأقل حصصاً أولاً */

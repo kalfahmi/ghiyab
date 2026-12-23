@@ -209,6 +209,16 @@ function matchNid_($u, $p) {
     $r = (array)$r;
     $nid = str_($r['nid'] ?? ''); $rv = implode('', array_reverse(mb_str_split($nid))); $by = 'nid';
     $x = first_($users, function ($y) use ($nid, $rv) { return truthy_($y->nid) && ($y->nid === $nid || $y->nid === $rv); });
+    // رقم هوية مقروء من صورة: يُقبل فرق خانة أو خانتين إذا كان أقرب معلم واحد بفارق واضح عن غيره
+    if (!$x && truthy_($r['fz'] ?? '') && preg_match('/^\d{6,12}$/', $nid)) {
+      $best = null; $bd = 99; $sd = 99;
+      foreach ($users as $y) { if (!preg_match('/^\d{10}$/', str_($y->nid))) continue;
+        $a = $nid; $b = $y->nid; $d = abs(strlen($a) - strlen($b)); $n = min(strlen($a), strlen($b));
+        if ($d) { $d2 = 99; for ($o = 0; $o <= strlen($b) - $n; $o++) { $e = $d; for ($i = 0; $i < $n; $i++) if ($a[$i] !== $b[$i + $o]) $e++; $d2 = min($d2, $e); } $d = $d2; }
+        else for ($i = 0; $i < $n; $i++) if ($a[$i] !== $b[$i]) $d++;
+        if ($d < $bd) { $sd = $bd; $bd = $d; $best = $y; } elseif ($d < $sd) $sd = $d; }
+      if ($best && $bd <= 2 && $sd - $bd >= 2) { $x = $best; $by = $bd ? 'nidf' : 'nid'; }
+    }
     if (!$x && truthy_($r['name'] ?? '')) {
       $a = $nm($r['name']);
       $hits = af_($users, function ($y) use ($a, $nm, $srt) { $b = $nm(truthy_($y->fullName) ? $y->fullName : $y->name); return count($a) > 1 && count($b) > 1 && $a[0] === $b[0] && $srt($a[count($a) - 1]) === $srt($b[count($b) - 1]) && (count($a) < 3 || count($b) < 3 || $a[1] === $b[1]); });

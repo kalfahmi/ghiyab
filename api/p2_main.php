@@ -285,15 +285,24 @@ function home_($u, $p) {
   $sc = scope_($u); $scSet = [];
   foreach ($sc as $k) $scSet[$k] = 1;
   $studs = af_(students_(), function ($s) use ($scSet) { return isset($scSet[$s->classKey]); });
-  $A = 0; $L = 0; $E = 0; $byGrade = [];
+  $A = 0; $L = 0; $E = 0; $byGrade = []; $absIds = [];
   $stu = []; foreach ($studs as $s) $stu[$s->id] = $s;
   foreach (read_('Daily') as $r) {
     if ($r->date !== $date || !isset($stu[$r->studentId])) continue;
-    if ($r->status === 'A' || ($r->status === 'E' && $r->prev === 'A')) { $A++; $g = $stu[$r->studentId]->grade; $byGrade[$g] = ($byGrade[$g] ?? 0) + 1; } elseif ($r->status === 'E') $E++; else $L++;
+    if ($r->status === 'A' || ($r->status === 'E' && $r->prev === 'A')) { $A++; $absIds[$r->studentId] = 1; $g = $stu[$r->studentId]->grade; $byGrade[$g] = ($byGrade[$g] ?? 0) + 1; } elseif ($r->status === 'E') $E++; else $L++;
   }
   $forgot = [];
-  foreach (fdOn_($date) as $id => $fk) { if (!isset($stu[$id])) continue; $A++; $g = $stu[$id]->grade; $byGrade[$g] = ($byGrade[$g] ?? 0) + 1; $forgot[] = ['id' => $id, 'name' => $stu[$id]->name, 'label' => classInfo_($fk)['label'], 'classKey' => $fk]; }
+  foreach (fdOn_($date) as $id => $fk) { if (!isset($stu[$id])) continue; $A++; $absIds[$id] = 1; $g = $stu[$id]->grade; $byGrade[$g] = ($byGrade[$g] ?? 0) + 1; $forgot[] = ['id' => $id, 'name' => $stu[$id]->name, 'label' => classInfo_($fk)['label'], 'classKey' => $fk]; }
   ssort_($forgot, function ($a, $b) { return (strcmp($a['label'], $b['label']) < 0 ? -1 : (strcmp($a['label'], $b['label']) > 0 ? 1 : 0)) ?: localeCmp_($a['name'], $b['name']); });
+  /* الغائبون بعذر كما في منصة مدرستي (طلب المستخدم 2026-12-23): من عدد الغياب أعلاه، ومسجّل «غائب بعذر» في حصة واحدة على الأقل.
+   * null = لم يصل من مدرستي أي رصد لهذا اليوم. */
+  $madExc = null; $excIds = [];
+  foreach (read_('MadRaw') as $r) {
+    if ($r->date !== $date || !isset($scSet[$r->classKey])) continue;
+    $madExc = 0;
+    foreach (explode(',', $r->exc) as $id) if (isset($absIds[$id])) $excIds[$id] = 1;
+  }
+  if ($madExc !== null) $madExc = count($excIds);
   $pdt = addDays_($date, -1); $pn = 0;
   while ($pn < 10 && !isStudyDay_($pdt)) { $pdt = addDays_($pdt, -1); $pn++; }
   $prev = ['date' => $pdt, 'absent' => 0, 'late' => 0, 'excused' => 0, 'depLate' => 0, 'visitors' => null]; $dm = []; $dmp = [];
@@ -318,7 +327,7 @@ function home_($u, $p) {
   $periodsMissing = 0; $pstat = null;
   if (isMgr_($u)) { $fe = followup_($u, ['date' => $date])['entries']; $periodsMissing = cnt_($fe, function ($e) { return !$e['done'] && $e['due']; }); $pstat = ['total' => count($fe), 'done' => cnt_($fe, function ($e) { return $e['done']; }), 'missing' => $periodsMissing, 'later' => cnt_($fe, function ($e) { return !$e['done'] && !$e['due']; }), 'flags' => cnt_($fe, function ($e) { return truthy_($e['flag'] ?? ''); })]; }
   return [
-    'date' => $date, 'studyDay' => isStudyDay_($date), 'total' => count($studs), 'absent' => $A, 'late' => $L, 'excused' => $E,
+    'date' => $date, 'studyDay' => isStudyDay_($date), 'total' => count($studs), 'absent' => $A, 'absExc' => $madExc, 'late' => $L, 'excused' => $E,
     'pct' => count($studs) ? jsRound_($A / count($studs) * 1000) / 10 : 0,
     'alerts' => $counts, 'grades' => $grades, 'missing' => $missing, 'periodsMissing' => $periodsMissing, 'pstat' => $pstat, 'teachers' => isMgr_($u) ? teacherStats_($date, $u) : null,
     'depLate' => count($dm), 'prev' => $prev, 'forgot' => $forgot,

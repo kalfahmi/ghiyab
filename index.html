@@ -3576,6 +3576,7 @@ window.zhHT=function(b,i){STATE.zhH=i;var w=b.closest('div').parentNode,P=w.quer
 .kc .kf{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .kc .kd{background:#EEF2F4;border-radius:12px;padding:2px 8px;font-size:12px;color:#52606A}
 .kc .kfg{display:inline-flex;align-items:center;gap:4px;margin-top:2px;align-self:flex-end;background:var(--kbg);color:var(--kc);border:1px dashed var(--kc);border-radius:12px;padding:3px 9px;font-size:12.5px;font-weight:700;cursor:pointer}
+.kc .kex{align-self:flex-end;color:var(--kc);font-size:14px;font-weight:700}
 .kc .kr{display:flex;align-items:center;gap:10px}
 .kc .kr .kp{font-size:12px;color:#6B7B83;line-height:1.5}
 .kc.k1{--kc:#E24B4B;--kbg:#FDECEC}
@@ -3619,9 +3620,10 @@ function homeKpis(d,x){
   var lab=function(t){return t+' <small>('+d.date+')</small>';};
   var fg=d.forgot||[];STATE.hForgot=fg;
   var fgc=fg.length&&d.studyDay?'<span class="kfg" onclick="fdShow()" title="غائبون في الحصص الأربع الأولى ولم يُرصد غيابهم في الغياب اليومي">⚠ منهم '+fg.length+' لم يُرصد غيابهم</span>':'';
+  var exc=d.studyDay&&d.absExc!=null?'<span class="kex" title="مسجّلون «غائب بعذر» في منصة مدرستي في حصة واحدة على الأقل">منهم ('+d.absExc+') بعذر</span>':'';
   var tot=(x&&x.total)||d.total||0,pn=pg?pg.n:0;
   return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;padding:14px 20px">'+
-    kpiCard(lab('الغياب'),d.studyDay?d.absent:'—','طالب',d.studyDay&&pv.absent!=null?pv.absent:null,'','','🚫',tr,'k1',fgc,tot)+
+    kpiCard(lab('الغياب'),d.studyDay?d.absent:'—','طالب',d.studyDay&&pv.absent!=null?pv.absent:null,'','','🚫',tr,'k1',exc+fgc,tot)+
     kpiCard(lab('التأخر'),d.late,'طالب',pv.late!=null?pv.late:null,'','','⏰',trL.length>1?trL:null,'k2','',tot)+
     kpiCard(lab('الاستئذان'),d.excused||0,'طالب',pv.excused!=null?pv.excused:null,'','','📝',null,'k3','',tot)+
     kpiCard(lab('غائب عن الحصة'),pn,'طالب',pg&&pg.prev!=null?pg.prev:null,'','','🚪',pg?pg.spark:null,'k4','',tot)+'</div>';

@@ -575,18 +575,22 @@ function backfillP1_() {
  * حتى يدخل في التنبيهات والتقارير وملف الطالب، ويستطيع الإداري تعديله بعد ذلك دون أن يُعاد. */
 const FD_BY = 'تلقائي – غائب عن جميع الحصص';
 const FD_FIRST = 4;   // عدد الحصص الأولى التي يُحكم بها على غياب اليوم الكامل
+const FD2_FROM = '2026-12-21';   // بداية قاعدة مدرستي (حضور أقل من النصف)
 const FD_BACKFILL = true; // true: أول تشغيل يحتسب الأيام السابقة أيضاً، false: من يوم النشر فقط
-function fdScan_($from, $to) {
+function fdScan_($from, $to, $only2 = false) {
   $inR = function ($d) use ($from, $to) { return strcmp($d, $from) >= 0 && strcmp($d, $to) <= 0; };
   $rounds = []; foreach (read_('PeriodRounds') as $r) if ($inR($r->date)) $rounds[$r->date . '|' . $r->classKey][str_($r->period)] = 1;
   $has = []; foreach (read_('Daily') as $r) if ($inR($r->date)) $has[$r->date . '|' . $r->studentId] = 1;
-  $abs = []; $other = [];
+  $abs = []; $other = []; $absE = [];
   foreach (read_('Periods') as $r) {
     if (!$inR($r->date)) continue;
     $kk = $r->date . '|' . $r->studentId;
+    if ($r->status === 'A' || $r->status === 'E') $absE[$kk][$r->classKey][str_($r->period)] = 1;
     if ($r->status === 'A') $abs[$kk][$r->classKey][str_($r->period)] = 1; elseif ((int)$r->period <= FD_FIRST) $other[$kk] = 1;
   }
-  $sm = studentMap_(); $out = [];
+  /* عدد حصص كل فصل في كل يوم من أيام الأسبوع (من الجدول) لقاعدة مدرستي */
+  $sch = []; foreach (read_('Schedule') as $r) $sch[str_($r->day) . '|' . $r->classKey][str_($r->period)] = 1;
+  $sm = studentMap_(); $out = []; $done = [];
   foreach ($abs as $kk => $byC) {
     if (isset($has[$kk]) || isset($other[$kk])) continue;
     [$d, $id] = explode('|', $kk, 2);
@@ -596,7 +600,21 @@ function fdScan_($from, $to) {
      * (يكفي رصد 3 من الأربع وكلها غائب). ما بعد الحصة الرابعة لا يؤثر (طلب المستخدم). */
     $first = 0; $all = true;
     foreach ($rp as $pp => $_) if ((int)$pp <= FD_FIRST) { $first++; if (!isset($ap[$pp])) { $all = false; break; } }
-    if ($all && $first >= FD_FIRST - 1) $out[] = ['date' => $d, 'studentId' => $id, 'classKey' => $k];
+    if ($all && $first >= FD_FIRST - 1) { if (!$only2) $out[] = ['date' => $d, 'studentId' => $id, 'classKey' => $k]; $done[$kk] = 1; }
+  }
+  /* قاعدة مدرستي (طلب المستخدم 2026-12-26): بعد رصد جميع حصص الفصل في اليوم، الطالب الذي حضر أقل من نصفها
+   * (غائب أو غائب بعذر في أكثر من نصف الحصص) = غائب يوماً كاملاً، كما في «الطلاب الغائبون كامل اليوم» في مدرستي.
+   * تُطبَّق من FD2_FROM (قبله كانت قراءة مدرستي معطلة). يبقى ما رصده الإداري يومياً (غياب/تأخر/استئذان) كما هو. */
+  foreach ($absE as $kk => $byC) {
+    if (isset($has[$kk]) || isset($done[$kk])) continue;
+    [$d, $id] = explode('|', $kk, 2);
+    if (strcmp($d, FD2_FROM) < 0) continue;
+    $s = $sm[$id] ?? null; if (!$s) continue;
+    $k = $s->classKey; $rp = $rounds[$d . '|' . $k] ?? []; $ap = $byC[$k] ?? [];
+    $need = $sch[(wday_($d) + 1) . '|' . $k] ?? [];
+    if (!$need || array_diff_key($need, $rp)) continue;   // لم تُرصد كل حصص الفصل بعد
+    $tot = count($rp); $nA = count(array_intersect_key($ap, $rp));
+    if ($tot >= 2 && ($tot - $nA) * 2 < $tot) $out[] = ['date' => $d, 'studentId' => $id, 'classKey' => $k];
   }
   return $out;
 }
@@ -610,8 +628,20 @@ function fdOn_($date) {
 function fdSweep_() {
   global $_cache;
   $t = today_(); $y = addDays_($t, -1); $last = propGet_('FD_LAST');
-  if ($last !== null && $last !== '' && strcmp($last, $y) >= 0) return;
   if (($last === null || $last === '') && !FD_BACKFILL) { propSet_('FD_LAST', $y); return; }
+  /* مرة واحدة: قاعدة مدرستي للأيام المنتهية من FD2_FROM (الأيام التي سبق احتسابها بالقاعدة القديمة) */
+  if (propGet_('FD2_DONE') !== '1' && $last !== null && $last !== '' && strcmp($last, FD2_FROM) >= 0) {
+    withLock_(function () use ($last) {
+      $add = fdScan_(FD2_FROM, $last, true);
+      if (!$add) return;
+      $at = now_(); $dd = read_('Daily');
+      foreach ($add as $x) $dd[] = (object)['date' => $x['date'], 'studentId' => $x['studentId'], 'classKey' => $x['classKey'], 'status' => 'A', 'by' => FD_BY, 'at' => $at, 'prev' => ''];
+      rewrite_('Daily', $dd);
+    });
+    propSet_('FD2_DONE', '1');
+    foreach (array_keys($_cache) as $k) if (strpos($k, '_fd_') === 0 || strpos($k, '_stats_') === 0) unset($_cache[$k]);
+  }
+  if ($last !== null && $last !== '' && strcmp($last, $y) >= 0) return;
   withLock_(function () use ($last, $y) {
     $from = ($last !== null && $last !== '') ? addDays_($last, 1) : '2000-01-01';
     $add = fdScan_($from, $y);
